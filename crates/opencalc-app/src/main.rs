@@ -21,12 +21,15 @@ mod sheet;
 #[cfg(test)]
 mod smoke;
 mod theme;
+mod window_memory;
 
 use eframe::egui;
 
 /// Initial and minimum window width in logical pixels.
 pub const INITIAL_WIDTH: f32 = 1280.0;
 pub const MIN_WIDTH: f32 = 900.0;
+pub const INITIAL_HEIGHT: f32 = 780.0;
+pub const MIN_HEIGHT: f32 = 520.0;
 
 fn main() -> eframe::Result {
     // `opencalc FILE...` opens those files. If OpenCalc is already running they go
@@ -43,11 +46,16 @@ fn main() -> eframe::Result {
         instance::Start::First(receiver) => receiver,
     };
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("OpenCalc")
-            .with_icon(logo::icon_data())
-            .with_inner_size([INITIAL_WIDTH, 780.0])
-            .with_min_inner_size([MIN_WIDTH, 520.0]),
+        viewport: window_memory::restore(
+            egui::ViewportBuilder::default()
+                .with_title("OpenCalc")
+                .with_icon(logo::icon_data())
+                .with_inner_size([INITIAL_WIDTH, INITIAL_HEIGHT])
+                .with_min_inner_size([MIN_WIDTH, MIN_HEIGHT]),
+        ),
+        // The window is remembered by `window_memory`, which keeps a maximized
+        // window's screen-sized frame out of the saved size.
+        persist_window: false,
         ..Default::default()
     };
     eframe::run_native(

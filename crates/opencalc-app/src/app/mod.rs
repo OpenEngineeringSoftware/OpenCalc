@@ -283,6 +283,10 @@ impl eframe::App for App {
             .map(|p| p.to_string_lossy().into_owned())
             .collect();
         storage.set_string("pinned", pinned.join("\n"));
+        crate::window_memory::save();
+        // eframe applies a "window" entry at startup even with `persist_window` off;
+        // blank any left by older versions, whose maximized size it would restore.
+        storage.set_string("window", String::new());
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
@@ -291,6 +295,7 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         restore_usable_size(ctx);
+        crate::window_memory::track(ctx);
         self.frame(ctx);
     }
 }
@@ -303,10 +308,10 @@ fn restore_usable_size(ctx: &egui::Context) {
         return;
     };
     let minimised = ctx.input(|i| i.viewport().minimized).unwrap_or(false);
-    if !minimised && (inner.width() < crate::MIN_WIDTH || inner.height() < 520.0) {
+    if !minimised && (inner.width() < crate::MIN_WIDTH || inner.height() < crate::MIN_HEIGHT) {
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
             crate::INITIAL_WIDTH,
-            780.0,
+            crate::INITIAL_HEIGHT,
         )));
     }
 }
