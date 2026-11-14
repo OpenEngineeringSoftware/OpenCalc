@@ -106,6 +106,10 @@ pub(super) fn add_section_break(state: &mut AppState) {
         .iter()
         .position(|s| s.start_page == start);
     sheet.canvas.selection.clear();
+    // The new page is usually below the screen: scroll so its marker is in view.
+    let page = crate::canvas::page::page_rect(&sheet.doc.page(), start);
+    let zoom = sheet.view.zoom;
+    sheet.view.offset.y = (crate::canvas::page::GAP + 12.0) * zoom - page.min.y * zoom;
 }
 
 /// Remove the selected section break (one undo step).

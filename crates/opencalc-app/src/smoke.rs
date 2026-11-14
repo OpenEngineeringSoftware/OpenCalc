@@ -45,6 +45,7 @@ mod plots;
 mod properties;
 mod recent;
 mod rich_text;
+mod sections;
 mod shapes;
 mod tables;
 mod templates;
