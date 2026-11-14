@@ -82,11 +82,16 @@ impl Flow {
         let mut slices = Vec::with_capacity(pages);
         let mut flat = 0.0_f32;
         for k in 0..pages {
-            // Every page shows from its first content, or from where its top margin
-            // would end if that is higher: draft view has no header band, so the
-            // first page starts like the rest, and a break is followed by content.
+            // The first page is whole: it shows from the top of the paper, so nothing
+            // is cropped and moving a block never changes where it starts. A page after
+            // a break shows from its first content, or from where its top margin would
+            // end if that is higher.
             let page_top = k as f32 * stride;
-            let start = (page_top + margin).min(top[k]) - TOP_PAD;
+            let start = if k == 0 {
+                page_top
+            } else {
+                (page_top + margin).min(top[k]) - TOP_PAD
+            };
             let pad = if k + 1 == pages { TAIL } else { PAD };
             // A page that a break follows ends at the break's line, wherever it was put.
             // (A break with no place of its own, or none, ends a little under the
@@ -183,17 +188,28 @@ mod tests {
     }
 
     #[test]
-    fn one_page_shows_from_its_first_content_and_leaves_room_to_add() {
+    fn the_first_page_is_whole_and_leaves_room_to_add() {
         let doc = doc_with(&[100.0]);
         let f = flow(&doc, 1);
         let s = f.slice(0).unwrap();
-        let margin = PageSetup::default().margin();
         assert_eq!(s.flat, 0.0);
-        assert!(
-            (s.start - (margin - TOP_PAD)).abs() < 0.01,
-            "from the top margin on, not the paper's edge"
-        );
+        assert_eq!(s.start, 0.0, "from the top of the paper");
         assert!(s.end > 100.0 + TAIL - 1.0, "room under the last region");
+        // Moving the first block changes nothing about where the page starts.
+        let g = flow(&doc_with(&[300.0]), 1);
+        assert_eq!(g.slice(0).unwrap().start, 0.0);
+    }
+
+    #[test]
+    fn a_page_after_a_break_starts_at_its_content() {
+        let (_, h) = PageSetup::default().size();
+        let stride = h + GAP;
+        let margin = PageSetup::default().margin();
+        let f = flow(&doc_with(&[100.0, stride + margin + 200.0]), 2);
+        let s = f.slice(1).unwrap();
+        assert!((s.start - (stride + margin - TOP_PAD)).abs() < 0.01);
+        let f = flow(&doc_with(&[100.0, stride + 20.0]), 2);
+        assert!(f.slice(1).unwrap().start <= stride + 20.0 - TOP_PAD + 0.01);
     }
 
     #[test]
@@ -286,12 +302,8 @@ mod tests {
 
     #[test]
     fn content_above_the_top_margin_is_not_cut_off() {
-        // A region in the header band of page one: the slice starts above it.
         let f = flow(&doc_with(&[20.0]), 1);
-        assert!(f.slice(0).unwrap().start <= 20.0 - TOP_PAD + 0.01);
-        assert!(
-            f.to_flat(20.0) >= TOP_PAD - 0.01,
-            "kept clear of the sheet's top edge"
-        );
+        assert!(f.slice(0).unwrap().start <= 20.0);
+        assert!(f.to_flat(20.0) >= 20.0 - 0.01);
     }
 }
