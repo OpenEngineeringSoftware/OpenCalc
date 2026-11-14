@@ -9,7 +9,7 @@
 use opencalc_core::document::{PageSetup, Point, Region, RegionId, Section};
 
 use crate::canvas::adapt::{rect_of, Sizes};
-use crate::canvas::page::{break_y, text_height, text_top, GAP};
+use crate::canvas::page::{break_y, text_height, text_top, GAP, MIN_AT};
 
 /// A block as the planning sees it: where it is and how tall.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -127,7 +127,8 @@ pub fn plan(setup: &PageSetup, blocks: &[Block], sections: &[Section], cursor_y:
         line = line.min(first);
     }
     let mut new = Section::new("", start);
-    new.at = Some((line - text_top(setup, k)).clamp(0.0, text_height(setup)));
+    new.at =
+        Some((line - text_top(setup, k)).clamp(MIN_AT.min(text_height(setup)), text_height(setup)));
     list.push(new);
     Plan {
         start,
@@ -187,10 +188,11 @@ pub fn plan_move(
     let on_page = |k: usize| blocks.iter().filter(move |b| page_of(setup, b.y) == k);
     let first_top = |list: &[&Block]| list.iter().map(|b| b.y).fold(f32::INFINITY, f32::min);
     if page_of(setup, line_y) <= above {
+        let least = top + MIN_AT.min(text_height(setup));
         let y = if page_of(setup, line_y) < above {
-            top
+            least
         } else {
-            line_y.clamp(top, top + text_height(setup))
+            line_y.clamp(least, top + text_height(setup))
         };
         let moving: Vec<&Block> = on_page(above).filter(|b| b.y >= y).collect();
         let here: Vec<&Block> = on_page(start).collect();
@@ -552,7 +554,7 @@ mod tests {
     fn a_line_on_a_far_page_counts_as_the_nearest_edge() {
         let (b, s) = dragged();
         let p = plan_move(&setup(), &b, &s, -500.0, STEP);
-        assert_eq!(p.at, 0.0, "the top of the page");
+        assert_eq!(p.at, MIN_AT, "one line down from the top of the page");
         assert!(
             y(&p.moves, 1).unwrap() > text_top(&setup(), 1) - 1.0,
             "all of page one goes"

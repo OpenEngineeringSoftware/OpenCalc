@@ -376,3 +376,32 @@ fn what_was_sent_to_the_next_page_comes_back_when_the_line_is_dragged_down_again
         "a is somewhere sensible"
     );
 }
+
+#[test]
+fn in_draft_view_the_line_and_the_break_stop_at_the_same_place() {
+    let mut h = Harness::new();
+    h.settle();
+    h.app.state.snap = false;
+    let b = blocks(&h);
+    break_between(&mut h, b[2].1, b[3].1);
+    h.command(CommandId::ViewDraftView);
+    h.command(CommandId::GoToPage(0));
+    // Far above the top of the page: the line is one line down and no block is left above.
+    let setup = h.sheet().doc.page();
+    drag_break_to(&mut h, crate::canvas::page::text_top(&setup, 0) - 200.0);
+    assert!(
+        (at_y(&h) - crate::canvas::page::text_top(&setup, 0) - crate::canvas::page::MIN_AT).abs()
+            < 0.01,
+        "{}",
+        at_y(&h)
+    );
+    // Where the line is drawn is where the page above it ends.
+    let sheet = h.sheet();
+    let flow = sheet.view.flow.as_ref().unwrap();
+    let end = flow.slice(0).unwrap().end;
+    let line = crate::canvas::page::break_y(&setup, &sheet.doc.sections()[0]);
+    assert!(
+        (end - line).abs() < 0.01,
+        "page ends at {end}, line at {line}"
+    );
+}

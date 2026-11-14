@@ -207,13 +207,21 @@ pub fn text_height(setup: &PageSetup) -> f32 {
     (setup.size().1 - 2.0 * setup.margin()).max(0.0)
 }
 
+/// The least of a page's text area above a break's line: one line of text, so the line
+/// can never be dragged to where it and the page above it have no height to show.
+pub const MIN_AT: f32 = 24.0;
+
 /// Document y of a section break's line. It is on the page above the one the section
 /// starts, at the break's own place there (`Section::at`), or at the foot of that page's
 /// text area when it has none.
 pub fn break_y(setup: &PageSetup, section: &Section) -> f32 {
     let above = section.start_page.saturating_sub(1);
     let height = text_height(setup);
-    text_top(setup, above) + section.at.unwrap_or(height).clamp(0.0, height)
+    text_top(setup, above)
+        + section
+            .at
+            .unwrap_or(height)
+            .clamp(MIN_AT.min(height), height)
 }
 
 /// The strip above page `k` on the screen: the gap between pages in page view, the

@@ -34,10 +34,10 @@ pub fn caption(s: &Section) -> String {
     }
 }
 
-/// Where the line goes in a draft view's break strip: a little above the middle, with
-/// the words under it.
+/// Where the line goes in a draft view's break strip: its top edge, which is where the
+/// page above ends, with the words under it in the shaded strip.
 pub fn line_y(strip: Rect) -> f32 {
-    strip.top() + strip.height() * 0.4
+    strip.top()
 }
 
 /// A break being dragged, as it was when the drag began.
@@ -214,11 +214,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_line_is_in_the_upper_middle_of_a_strip_with_room_under_it_for_the_words() {
+    fn the_line_is_at_the_top_of_a_strip_with_room_under_it_for_the_words() {
         use eframe::egui::pos2;
         let strip = Rect::from_min_max(pos2(0.0, 100.0), pos2(800.0, 124.0));
         let y = line_y(strip);
-        assert!(y > strip.top() + 5.0 && y < strip.center().y, "{y}");
+        assert_eq!(y, strip.top());
         assert!(
             strip.bottom() - y >= CAPTION_ROOM,
             "the caption fits under the line"

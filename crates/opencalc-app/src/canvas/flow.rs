@@ -95,11 +95,11 @@ impl Flow {
                 .iter()
                 .find(|s| s.start_page == k + 1 && s.at.is_some())
             {
+                // The line is where the page ends, however little is above it.
                 Some(s) => break_y(setup, s),
-                None if bottom[k].is_finite() => bottom[k] + pad,
-                None => start,
+                None if bottom[k].is_finite() => (bottom[k] + pad).max(start + MIN_SLICE),
+                None => start + MIN_SLICE,
             };
-            let end = end.max(start + MIN_SLICE);
             slices.push(Slice { start, end, flat });
             flat += (end - start) + BREAK;
         }
