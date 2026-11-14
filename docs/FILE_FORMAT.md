@@ -275,7 +275,9 @@ at most 120 characters. They are printed in the margins, so a margin under about
 
 `sections` is a list of section breaks. Each has `start_page` (the page it starts on,
 counting from 0; at least 1, because page 0 starts the worksheet), an optional `name`
-(at most 60 characters) and an optional `headers` (same form as section 6a; absent
+(at most 60 characters), an optional `at` (where the break is on the page above it: the distance
+down from that page's top margin, in layout units; absent means at the foot of the text area) and
+an optional `headers` (same form as section 6a; absent
 means the worksheet's own). A section runs to the page before the next break. With a
 `headers` of its own, "different first page" means the first page of that section.
 Sections are display only: no region moves and no result changes. On load the list is

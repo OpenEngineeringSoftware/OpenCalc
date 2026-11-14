@@ -197,6 +197,25 @@ pub fn margin_box(page: Rect, margin: f32) -> Rect {
     page.shrink(margin.min(page.width().min(page.height()) / 2.0))
 }
 
+/// Document y of the top of page `k`'s text area: its top margin.
+pub fn text_top(setup: &PageSetup, k: usize) -> f32 {
+    k as f32 * (setup.size().1 + GAP) + setup.margin()
+}
+
+/// The height of a page's text area, inside the top and bottom margins.
+pub fn text_height(setup: &PageSetup) -> f32 {
+    (setup.size().1 - 2.0 * setup.margin()).max(0.0)
+}
+
+/// Document y of a section break's line. It is on the page above the one the section
+/// starts, at the break's own place there (`Section::at`), or at the foot of that page's
+/// text area when it has none.
+pub fn break_y(setup: &PageSetup, section: &Section) -> f32 {
+    let above = section.start_page.saturating_sub(1);
+    let height = text_height(setup);
+    text_top(setup, above) + section.at.unwrap_or(height).clamp(0.0, height)
+}
+
 /// The strip above page `k` on the screen: the gap between pages in page view, the
 /// break line in draft view. Section markers sit in it.
 pub fn break_strip(view: &CanvasView, setup: &PageSetup, origin: Pos2, k: usize) -> Rect {

@@ -29,6 +29,7 @@ enum RunKey {
     Page,
     Headers,
     Sections,
+    Break(usize),
     Format(RegionId),
     Label(RegionId),
 }
@@ -54,6 +55,7 @@ impl RunKey {
             Edit::SetPageSetup(_) => Some(RunKey::Page),
             Edit::SetHeaders(_) => Some(RunKey::Headers),
             Edit::SetSections(_) => Some(RunKey::Sections),
+            Edit::SetBreak { index, .. } => Some(RunKey::Break(*index)),
             Edit::SetResultFormat { id, .. } => Some(RunKey::Format(*id)),
             Edit::SetLabel { id, .. } => Some(RunKey::Label(*id)),
             Edit::InsertRegions { .. }

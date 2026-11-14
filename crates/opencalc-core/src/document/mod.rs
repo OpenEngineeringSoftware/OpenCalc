@@ -47,7 +47,8 @@ pub use rich::{
     restyle as restyle_runs, Run, RunStyle, TEXT_COLOURS,
 };
 pub use section::{
-    page_text, sanitised as sanitised_sections, section_at, Section, MAX_SECTIONS, MAX_SECTION_NAME,
+    clean_at, page_text, sanitised as sanitised_sections, section_at, Section, MAX_SECTIONS,
+    MAX_SECTION_NAME,
 };
 pub use shape::{
     Arrowhead, Dash, ShapeKind, ShapeSpec, MAX_RADIUS, MAX_SIDES, MAX_STROKE, MIN_SIDES,

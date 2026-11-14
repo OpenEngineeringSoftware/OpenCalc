@@ -88,10 +88,11 @@ pub(super) fn zoom_by(state: &mut AppState, factor: f32) {
 
 /// Put a section break at the insertion point: the crosshair, or just under what is
 /// selected. A new page starts there, and what was below the point moves onto it
-/// (see `section_break`). One undo step. The break is selected, the view scrolled to it,
-/// and the insertion point put at the top of the new page to carry on writing.
+/// (see `section_break`). One undo step. The break is selected, the view scrolled to its
+/// line, and the insertion point put at the top of the new page to carry on writing.
 pub(super) fn add_section_break(state: &mut AppState) {
     let Some(i) = state.active else { return };
+    let viewport = state.viewport.height();
     let sheet = &mut state.sheets[i];
     let sizes = &sheet.canvas.sizes;
     let cursor_y = sheet
@@ -103,8 +104,8 @@ pub(super) fn add_section_break(state: &mut AppState) {
         .reduce(f32::max)
         .unwrap_or(sheet.canvas.insert_at.y);
     let setup = sheet.doc.page();
-    let plan =
-        super::section_break::plan(&setup, sheet.doc.regions(), sheet.doc.sections(), cursor_y);
+    let blocks = super::section_break::blocks(sheet.doc.regions(), sizes);
+    let plan = super::section_break::plan(&setup, &blocks, sheet.doc.sections(), cursor_y);
     let mut edits = Vec::new();
     if !plan.moves.is_empty() {
         edits.push(Edit::ShiftRegions { moves: plan.moves });
@@ -122,9 +123,14 @@ pub(super) fn add_section_break(state: &mut AppState) {
     sheet.canvas.selection.clear();
     let page = crate::canvas::page::page_rect(&setup, start);
     sheet.canvas.insert_at = eframe::egui::Pos2::new(setup.margin(), page.min.y + setup.margin());
-    // The new page is usually below the screen: scroll so its marker is in view.
-    let zoom = sheet.view.zoom;
-    sheet.view.offset.y = (crate::canvas::page::GAP + 12.0) * zoom - page.min.y * zoom;
+    // Scroll so the break's line is a little way down the window.
+    let line = sheet
+        .doc
+        .sections()
+        .get(sheet.canvas.section.unwrap_or(0))
+        .map_or(page.min.y, |s| crate::canvas::page::break_y(&setup, s));
+    let flat = sheet.view.flow.as_ref().map_or(line, |f| f.to_flat(line));
+    sheet.view.offset.y = viewport * 0.35 - flat * sheet.view.zoom;
 }
 
 /// Remove the selected section break (one undo step).

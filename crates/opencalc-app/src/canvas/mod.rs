@@ -27,7 +27,7 @@ pub mod plot;
 mod pointer;
 pub mod resize;
 mod result;
-mod section_markers;
+pub(crate) mod section_markers;
 pub(crate) mod separate;
 mod shape;
 mod table;
@@ -99,8 +99,8 @@ pub struct CanvasUi {
     /// The selected section marker (index into the worksheet's sections). Selecting
     /// a region or the blank page lets it go.
     pub section: Option<usize>,
-    /// While a section break is dragged: the document height of the pointer.
-    pub break_drag: Option<f32>,
+    /// While a section break is dragged: what it was when the drag began.
+    pub break_drag: Option<section_markers::BreakDrag>,
     pub editing: Option<RegionId>,
     /// Characters to select when the editor next opens (a template just inserted).
     pub preselect: Option<(usize, usize)>,
@@ -243,7 +243,7 @@ pub fn show(
     // the view, so this is all it takes for painting and the pointer to agree.
     view.flow = env
         .draft
-        .then(|| flow::Flow::build(&env.page, regions, &st.sizes, pages));
+        .then(|| flow::Flow::build(&env.page, regions, &st.sizes, env.sections, pages));
     pointer::navigate(ui, &resp, origin, view);
     st.snapper = view::Snapper::new(st.grid.step(), &env.page);
 

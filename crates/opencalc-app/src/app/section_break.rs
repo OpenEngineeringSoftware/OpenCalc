@@ -1,24 +1,46 @@
-//! Putting a section break at the insertion point.
+//! Section breaks: putting one at the insertion point, and moving one by dragging it.
 //!
-//! A break starts a new page. Everything below the insertion point on its page moves to
-//! the top of the new page, the pages after it each move down one, and any breaks
-//! after it move with them. Nothing above the insertion point is touched. This is pure
-//! arithmetic on positions, so it is tested without a window.
+//! A break starts a new page, and remembers where it is on the page above (its blue
+//! line is drawn there). The blocks below the line are on the new page. Putting a break
+//! in moves everything below the insertion point onto a fresh page; dragging the line
+//! moves the blocks it passes from one side to the other. This is pure arithmetic on
+//! positions, so it is tested without a window.
 
 use opencalc_core::document::{PageSetup, Point, Region, RegionId, Section};
 
 use crate::canvas::adapt::{rect_of, Sizes};
-use crate::canvas::page::GAP;
+use crate::canvas::page::{break_y, text_height, text_top, GAP};
 
-/// What inserting a break changes.
-#[derive(Debug, PartialEq)]
-pub struct Plan {
-    /// The page the new section starts on (from 0).
-    pub start: usize,
-    /// Regions that move, and where to.
-    pub moves: Vec<(RegionId, Point)>,
-    /// The section list afterwards: the new break, and the later ones moved on a page.
-    pub sections: Vec<Section>,
+/// A block as the planning sees it: where it is and how tall.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Block {
+    pub id: RegionId,
+    pub x: f32,
+    pub y: f32,
+    pub h: f32,
+}
+
+impl Block {
+    fn bottom(&self) -> f32 {
+        self.y + self.h
+    }
+
+    fn at(&self, y: f32) -> (RegionId, Point) {
+        (self.id, Point::new(self.x, y))
+    }
+}
+
+/// Every region as a block.
+pub fn blocks(regions: &[Region], sizes: &Sizes) -> Vec<Block> {
+    regions
+        .iter()
+        .map(|r| Block {
+            id: r.id,
+            x: r.pos.x,
+            y: r.pos.y,
+            h: rect_of(r, sizes).height(),
+        })
+        .collect()
 }
 
 /// Which page (from 0) document height `y` falls on; the gap belongs to the page above.
@@ -31,37 +53,52 @@ pub fn page_of(setup: &PageSetup, y: f32) -> usize {
     }
 }
 
-/// The plan for a break at document height `cursor_y`.
-pub fn plan(setup: &PageSetup, regions: &[Region], sections: &[Section], cursor_y: f32) -> Plan {
+/// How far under a block a break's line rests when it is put in beside that block.
+const LINE_CLEARANCE: f32 = 4.0;
+
+/// What putting in a break changes.
+#[derive(Debug, PartialEq)]
+pub struct Plan {
+    /// The page the new section starts on (from 0).
+    pub start: usize,
+    /// Blocks that move, and where to.
+    pub moves: Vec<(RegionId, Point)>,
+    /// The section list afterwards: the new break, and the later ones moved on a page.
+    pub sections: Vec<Section>,
+}
+
+/// The plan for a break at document height `cursor_y`: everything below it on its page
+/// goes to the top of a new page, the pages after it each move down one, and any breaks
+/// after it move with them. Nothing above it is touched.
+pub fn plan(setup: &PageSetup, blocks: &[Block], sections: &[Section], cursor_y: f32) -> Plan {
     let stride = setup.size().1 + GAP;
     let k = page_of(setup, cursor_y);
     let start = k + 1;
-    // The first region below the cursor on this page lands on the new page's top
-    // margin, so what follows the break starts where a page starts. Moving the rest by
-    // the same amount keeps every distance, and a whole-grid-step shift keeps them
-    // on the grid when the regions were.
-    let below = |r: &&Region| r.pos.y >= cursor_y && page_of(setup, r.pos.y) == k;
-    let first = regions
+    // The first block below the cursor lands on the new page's top margin, so what
+    // follows the break starts where a page starts. Moving the rest by the same amount
+    // keeps every distance, and so their place on the grid.
+    let below = |b: &&Block| b.y >= cursor_y && page_of(setup, b.y) == k;
+    let first = blocks
         .iter()
         .filter(below)
-        .map(|r| r.pos.y)
+        .map(|b| b.y)
         .fold(f32::INFINITY, f32::min);
     let lift = if first.is_finite() {
-        start as f32 * stride + setup.margin() - first
+        text_top(setup, start) - first
     } else {
         0.0
     };
-    let moves = regions
+    let moves = blocks
         .iter()
-        .filter_map(|r| {
-            let dy = if below(&r) {
+        .filter_map(|b| {
+            let dy = if below(&b) {
                 lift
-            } else if page_of(setup, r.pos.y) > k {
+            } else if page_of(setup, b.y) > k {
                 stride
             } else {
                 return None;
             };
-            Some((r.id, Point::new(r.pos.x, r.pos.y + dy)))
+            Some(b.at(b.y + dy))
         })
         .collect();
     let mut list: Vec<Section> = sections
@@ -74,7 +111,24 @@ pub fn plan(setup: &PageSetup, regions: &[Region], sections: &[Section], cursor_
             s
         })
         .collect();
-    list.push(Section::new("", start));
+    // The line goes where the cursor is, but not through a block: if the cursor is inside
+    // the height of a block above it, the line rests just under that block, and never
+    // below the first block that moves.
+    let above_bottom = blocks
+        .iter()
+        .filter(|b| b.y < cursor_y && page_of(setup, b.y) == k)
+        .map(Block::bottom)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let mut line = cursor_y;
+    if above_bottom.is_finite() && line < above_bottom + LINE_CLEARANCE {
+        line = above_bottom + LINE_CLEARANCE;
+    }
+    if first.is_finite() {
+        line = line.min(first);
+    }
+    let mut new = Section::new("", start);
+    new.at = Some((line - text_top(setup, k)).clamp(0.0, text_height(setup)));
+    list.push(new);
     Plan {
         start,
         moves,
@@ -85,182 +139,212 @@ pub fn plan(setup: &PageSetup, regions: &[Region], sections: &[Section], cursor_
 /// Space left between the blocks that meet at a moved break, in grid steps.
 const GAP_STEPS: f32 = 2.0;
 
-/// What dragging the break that starts page `start` to document height `pointer_y`
-/// moves. The break stays on its page; the blocks next to it change sides.
+/// Where a dragged break ends up.
+#[derive(Debug, PartialEq)]
+pub struct MovePlan {
+    /// The break's new place on the page above (see `Section::at`).
+    pub at: f32,
+    /// Every block on the two pages next to the break, with where it goes. Blocks that
+    /// do not move are listed too, so one undo puts everything back.
+    pub moves: Vec<(RegionId, Point)>,
+}
+
+/// Where dragging `section`'s break so that its line is at document height `line_y`
+/// leaves the blocks. `blocks` are as they were when the drag began, so a drag can go
+/// back and forth.
 ///
-/// - The pointer is on the page above, higher than some of its blocks: those blocks go
+/// - The line on the page above, higher than some of that page's blocks: those blocks go
 ///   onto the break's page, ahead of what is there, which moves down to make room.
-/// - The pointer is on the break's page, lower than some of its blocks: those blocks go
-///   up to the end of the page above, and the rest of the page closes up.
+/// - The line lower on that page: nothing changes sides. The line moves where it is put.
+/// - The line pulled down onto the break's page: the blocks it passes go up to the page
+///   above, below the line's old place, and the line follows them.
 ///
 /// Distances between the blocks that move are kept, and so is their place on the grid.
-/// A pointer on a farther page counts as the nearest edge of the two pages.
+/// A line put on a farther page counts as the nearest edge of the two pages.
 pub fn plan_move(
     setup: &PageSetup,
-    regions: &[Region],
-    sizes: &Sizes,
-    start: usize,
-    pointer_y: f32,
+    blocks: &[Block],
+    section: &Section,
+    line_y: f32,
     step: f32,
-) -> Vec<(RegionId, Point)> {
-    if start == 0 || step <= 0.0 || step.is_nan() {
-        return Vec::new();
+) -> MovePlan {
+    let start = section.start_page;
+    let above = start.saturating_sub(1);
+    let line0 = break_y(setup, section);
+    let near = |b: &&Block| {
+        let p = page_of(setup, b.y);
+        p == above || p == start
+    };
+    let keep = MovePlan {
+        at: line0 - text_top(setup, above),
+        moves: blocks.iter().filter(near).map(|b| b.at(b.y)).collect(),
+    };
+    if start == 0 || step <= 0.0 || step.is_nan() || line_y.is_nan() {
+        return keep;
     }
-    let stride = setup.size().1 + GAP;
-    let above = start - 1;
-    // The top of a page's text area, where its grid starts.
-    let top_of = |k: usize| k as f32 * stride + setup.margin();
+    let top = text_top(setup, above);
     let gap = step * GAP_STEPS;
-    let on_page = |k: usize| regions.iter().filter(move |r| page_of(setup, r.pos.y) == k);
-    let bottom = |r: &Region| rect_of(r, sizes).max.y;
-    let first_top = |list: &[&Region]| list.iter().map(|r| r.pos.y).fold(f32::INFINITY, f32::min);
-    let pk = page_of(setup, pointer_y);
-    if pk <= above {
-        // Up: blocks of the page above, from the pointer down, go onto this page.
-        let from = if pk < above {
-            f32::NEG_INFINITY
+    let on_page = |k: usize| blocks.iter().filter(move |b| page_of(setup, b.y) == k);
+    let first_top = |list: &[&Block]| list.iter().map(|b| b.y).fold(f32::INFINITY, f32::min);
+    if page_of(setup, line_y) <= above {
+        let y = if page_of(setup, line_y) < above {
+            top
         } else {
-            pointer_y
+            line_y.clamp(top, top + text_height(setup))
         };
-        let moving: Vec<&Region> = on_page(above).filter(|r| r.pos.y >= from).collect();
+        let moving: Vec<&Block> = on_page(above).filter(|b| b.y >= y).collect();
+        let here: Vec<&Block> = on_page(start).collect();
+        let mut moves: Vec<(RegionId, Point)> = on_page(above)
+            .filter(|b| b.y < y)
+            .map(|b| b.at(b.y))
+            .collect();
         if moving.is_empty() {
-            return Vec::new();
-        }
-        let first = first_top(&moving);
-        let last = moving
-            .iter()
-            .map(|r| bottom(r))
-            .fold(f32::NEG_INFINITY, f32::max);
-        let here: Vec<&Region> = on_page(start).collect();
-        let target = if here.is_empty() {
-            top_of(start)
+            moves.extend(here.iter().map(|b| b.at(b.y)));
         } else {
-            first_top(&here)
-        };
-        // How far what is already here makes way: the moved span and a gap, in whole steps.
-        let slot = ((last - first + gap) / step).ceil() * step;
-        let lift = target - first;
-        moving
-            .iter()
-            .map(|r| (r.id, Point::new(r.pos.x, r.pos.y + lift)))
-            .chain(
-                here.iter()
-                    .map(|r| (r.id, Point::new(r.pos.x, r.pos.y + slot))),
-            )
-            .collect()
+            let first = first_top(&moving);
+            let last = moving
+                .iter()
+                .map(|b| b.bottom())
+                .fold(f32::NEG_INFINITY, f32::max);
+            let target = if here.is_empty() {
+                text_top(setup, start)
+            } else {
+                first_top(&here)
+            };
+            // How far what is already here makes way: the moved span and a gap, in whole steps.
+            let slot = ((last - first + gap) / step).ceil() * step;
+            moves.extend(moving.iter().map(|b| b.at(b.y + target - first)));
+            moves.extend(here.iter().map(|b| b.at(b.y + slot)));
+        }
+        return MovePlan { at: y - top, moves };
+    }
+    // Down: blocks of this page, down to the line, go up to the page above.
+    let to = if page_of(setup, line_y) > start {
+        f32::INFINITY
     } else {
-        // Down: blocks of this page, down to the pointer, go up to the page above.
-        let to = if pk > start { f32::INFINITY } else { pointer_y };
-        let (moving, rest): (Vec<&Region>, Vec<&Region>) =
-            on_page(start).partition(|r| r.pos.y < to);
-        if moving.is_empty() {
-            return Vec::new();
-        }
-        let first = first_top(&moving);
-        let end_above = on_page(above).map(bottom).fold(f32::NEG_INFINITY, f32::max);
-        let new_top = if end_above.is_finite() {
-            top_of(above) + ((end_above + gap - top_of(above)) / step).ceil().max(0.0) * step
-        } else {
-            top_of(above)
-        };
-        let lift = new_top - first;
-        // What stays closes up into the place the first moved block had.
-        let close = if rest.is_empty() {
-            0.0
-        } else {
-            first - first_top(&rest)
-        };
-        moving
-            .iter()
-            .map(|r| (r.id, Point::new(r.pos.x, r.pos.y + lift)))
-            .chain(
-                rest.iter()
-                    .map(|r| (r.id, Point::new(r.pos.x, r.pos.y + close))),
-            )
-            .collect()
+        line_y
+    };
+    let (moving, rest): (Vec<&Block>, Vec<&Block>) = on_page(start).partition(|b| b.y < to);
+    if moving.is_empty() {
+        return keep;
+    }
+    let first = first_top(&moving);
+    // They continue the page above from where the line was, a couple of steps under it,
+    // on the grid.
+    let new_top = top + ((line0 + gap - top) / step).ceil().max(0.0) * step;
+    let lift = new_top - first;
+    let bottom = moving
+        .iter()
+        .map(|b| b.bottom() + lift)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let mut moves: Vec<(RegionId, Point)> = on_page(above).map(|b| b.at(b.y)).collect();
+    moves.extend(moving.iter().map(|b| b.at(b.y + lift)));
+    moves.extend(rest.iter().map(|b| b.at(b.y)));
+    MovePlan {
+        at: (bottom + gap / 2.0 - top).clamp(0.0, text_height(setup)),
+        moves,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opencalc_core::document::{RegionKind, Worksheet};
-    use opencalc_core::edit::Edit;
 
-    fn sheet(ys: &[f32]) -> (Worksheet, Vec<RegionId>) {
-        let mut doc = Worksheet::new("t");
-        let mut ids = Vec::new();
-        for (n, y) in ys.iter().enumerate() {
-            let r = doc.new_region(RegionKind::math("a := 1"), Point::new(100.0, *y));
-            ids.push(r.id);
-            doc.apply(Edit::InsertRegions {
-                regions: vec![(n, r)],
-            })
-            .unwrap();
+    const STEP: f32 = 12.0;
+
+    fn setup() -> PageSetup {
+        PageSetup::default()
+    }
+
+    fn block(n: u64, y: f32) -> Block {
+        Block {
+            id: RegionId(n),
+            x: 100.0,
+            y,
+            h: 30.0,
         }
-        (doc, ids)
     }
 
-    fn stride(doc: &Worksheet) -> f32 {
-        doc.page().size().1 + GAP
+    fn stride() -> f32 {
+        setup().size().1 + GAP
     }
 
-    fn moved(plan: &Plan, id: RegionId) -> Option<f32> {
-        plan.moves.iter().find(|(i, _)| *i == id).map(|(_, p)| p.y)
+    fn y(moves: &[(RegionId, Point)], n: u64) -> Option<f32> {
+        moves
+            .iter()
+            .find(|(i, _)| *i == RegionId(n))
+            .map(|(_, p)| p.y)
     }
+
+    // ---- putting a break in
 
     #[test]
     fn the_content_below_the_cursor_goes_to_the_top_of_the_new_page_and_the_rest_stays() {
-        let (doc, ids) = sheet(&[100.0, 200.0, 300.0]);
-        let p = plan(&doc.page(), doc.regions(), &[], 250.0);
+        let b = [block(1, 100.0), block(2, 200.0), block(3, 300.0)];
+        let p = plan(&setup(), &b, &[], 250.0);
         assert_eq!(p.start, 1);
-        assert_eq!(moved(&p, ids[0]), None, "above the cursor: untouched");
-        assert_eq!(moved(&p, ids[1]), None);
-        let top = stride(&doc) + doc.page().margin();
-        assert_eq!(
-            moved(&p, ids[2]),
-            Some(top),
-            "first one below: at the margin"
-        );
+        assert_eq!(y(&p.moves, 1), None, "above the cursor: untouched");
+        assert_eq!(y(&p.moves, 2), None);
+        assert_eq!(y(&p.moves, 3), Some(text_top(&setup(), 1)));
     }
 
     #[test]
-    fn distances_between_the_moved_regions_are_kept() {
-        let (doc, ids) = sheet(&[100.0, 300.0, 360.0]);
-        let p = plan(&doc.page(), doc.regions(), &[], 200.0);
-        let (a, b) = (moved(&p, ids[1]).unwrap(), moved(&p, ids[2]).unwrap());
-        assert!((b - a - 60.0).abs() < 0.001);
+    fn the_break_remembers_where_it_is_on_its_page() {
+        let p = plan(&setup(), &[block(1, 100.0)], &[], 250.0);
+        let at = p.sections[0].at.unwrap();
+        assert!((at - (250.0 - text_top(&setup(), 0))).abs() < 0.001, "{at}");
+    }
+
+    #[test]
+    fn the_line_does_not_go_through_a_block() {
+        // The cursor is inside the height of block 1 (100 to 130); block 2 is below.
+        let b = [block(1, 100.0), block(2, 200.0)];
+        let p = plan(&setup(), &b, &[], 120.0);
+        let line = p.sections[0].at.unwrap() + text_top(&setup(), 0);
+        assert!(
+            (130.0..=200.0).contains(&line),
+            "just under block 1: {line}"
+        );
+        assert_eq!(y(&p.moves, 1), None, "block 1 stays above it");
+        assert!(y(&p.moves, 2).is_some(), "block 2 goes below it");
+    }
+
+    #[test]
+    fn a_cursor_in_the_clear_gap_between_blocks_is_used_as_it_is() {
+        let b = [block(1, 100.0), block(2, 300.0)];
+        let p = plan(&setup(), &b, &[], 220.0);
+        let line = p.sections[0].at.unwrap() + text_top(&setup(), 0);
+        assert!((line - 220.0).abs() < 0.001, "{line}");
+    }
+
+    #[test]
+    fn distances_between_the_moved_blocks_are_kept() {
+        let b = [block(1, 100.0), block(2, 300.0), block(3, 360.0)];
+        let p = plan(&setup(), &b, &[], 200.0);
+        let (a, c) = (y(&p.moves, 2).unwrap(), y(&p.moves, 3).unwrap());
+        assert!((c - a - 60.0).abs() < 0.001);
     }
 
     #[test]
     fn later_pages_move_down_exactly_one_page() {
-        let s = sheet(&[100.0]).0;
-        let (_, h) = s.page().size();
-        let later = h + GAP + 150.0;
-        let (doc, ids) = sheet(&[100.0, 400.0, later]);
-        let p = plan(&doc.page(), doc.regions(), &[], 250.0);
-        assert_eq!(moved(&p, ids[2]), Some(later + stride(&doc)));
-        assert!(
-            moved(&p, ids[1]).unwrap() > stride(&doc),
-            "page one's tail is on page two"
-        );
+        let later = stride() + 150.0;
+        let b = [block(1, 100.0), block(2, 400.0), block(3, later)];
+        let p = plan(&setup(), &b, &[], 250.0);
+        assert_eq!(y(&p.moves, 3), Some(later + stride()));
     }
 
     #[test]
     fn a_break_at_the_end_of_the_content_just_adds_the_page() {
-        let (doc, _) = sheet(&[100.0, 200.0]);
-        let p = plan(&doc.page(), doc.regions(), &[], 900.0);
+        let p = plan(&setup(), &[block(1, 100.0), block(2, 200.0)], &[], 900.0);
         assert!(p.moves.is_empty());
-        assert_eq!(p.sections, vec![Section::new("", 1)]);
+        assert_eq!(p.sections.len(), 1);
+        assert_eq!(p.sections[0].start_page, 1);
     }
 
     #[test]
     fn breaks_after_the_cursor_move_on_with_their_content_and_earlier_ones_stay() {
-        let (doc, _) = sheet(&[100.0]);
         let existing = [Section::new("Early", 1), Section::new("Late", 3)];
-        // The cursor is on page two (index 1).
-        let y = stride(&doc) + 100.0;
-        let p = plan(&doc.page(), doc.regions(), &existing, y);
+        let p = plan(&setup(), &[block(1, 100.0)], &existing, stride() + 100.0);
         let starts: Vec<(&str, usize)> = p
             .sections
             .iter()
@@ -271,19 +355,151 @@ mod tests {
 
     #[test]
     fn a_break_on_a_later_page_starts_the_page_after_it() {
-        let (doc, _) = sheet(&[100.0]);
-        let y = 2.0 * stride(&doc) + 50.0;
-        assert_eq!(plan(&doc.page(), doc.regions(), &[], y).start, 3);
+        let p = plan(&setup(), &[block(1, 100.0)], &[], 2.0 * stride() + 50.0);
+        assert_eq!(p.start, 3);
     }
 
     #[test]
     fn the_gap_belongs_to_the_page_above() {
-        let (doc, _) = sheet(&[]);
-        let (_, h) = doc.page().size();
-        assert_eq!(page_of(&doc.page(), h + 5.0), 0);
-        assert_eq!(page_of(&doc.page(), h + GAP + 1.0), 1);
-        assert_eq!(page_of(&doc.page(), -10.0), 0);
-        assert_eq!(page_of(&doc.page(), f32::NAN), 0);
+        let (_, h) = setup().size();
+        assert_eq!(page_of(&setup(), h + 5.0), 0);
+        assert_eq!(page_of(&setup(), h + GAP + 1.0), 1);
+        assert_eq!(page_of(&setup(), -10.0), 0);
+        assert_eq!(page_of(&setup(), f32::NAN), 0);
+    }
+
+    // ---- dragging one
+
+    /// Blocks 1, 2 and 3 on page one at 100, 200 and 300, block 4 at the top of page
+    /// two, and a break at 360 on page one.
+    fn dragged() -> ([Block; 4], Section) {
+        let top2 = text_top(&setup(), 1);
+        let mut s = Section::new("", 1);
+        s.at = Some(360.0 - text_top(&setup(), 0));
+        (
+            [
+                block(1, 100.0),
+                block(2, 200.0),
+                block(3, 300.0),
+                block(4, top2),
+            ],
+            s,
+        )
+    }
+
+    #[test]
+    fn dragging_up_past_a_block_sends_it_to_the_next_page_ahead_of_what_is_there() {
+        let (b, s) = dragged();
+        let p = plan_move(&setup(), &b, &s, 250.0, STEP);
+        assert_eq!(y(&p.moves, 1), Some(100.0));
+        assert_eq!(y(&p.moves, 2), Some(200.0), "above the line: untouched");
+        let top2 = text_top(&setup(), 1);
+        assert_eq!(
+            y(&p.moves, 3),
+            Some(top2),
+            "block 3 takes the top of page two"
+        );
+        let shift = y(&p.moves, 4).unwrap() - top2;
+        assert!(shift > 30.0, "block 4 makes way");
+        assert!(
+            (shift / STEP - (shift / STEP).round()).abs() < 1e-3,
+            "on the grid: {shift}"
+        );
+    }
+
+    #[test]
+    fn the_line_goes_exactly_where_it_is_put() {
+        let (b, s) = dragged();
+        let p = plan_move(&setup(), &b, &s, 250.0, STEP);
+        assert!(
+            (p.at - (250.0 - text_top(&setup(), 0))).abs() < 0.001,
+            "{}",
+            p.at
+        );
+        // And in blank space below the last block, where nothing changes sides.
+        let q = plan_move(&setup(), &b, &s, 600.0, STEP);
+        assert!((q.at - (600.0 - text_top(&setup(), 0))).abs() < 0.001);
+        assert_eq!(y(&q.moves, 3), Some(300.0), "nothing moved");
+        assert_eq!(y(&q.moves, 4), Some(text_top(&setup(), 1)));
+    }
+
+    #[test]
+    fn dragging_further_up_sends_more_blocks_and_keeps_their_distances() {
+        let (b, s) = dragged();
+        let p = plan_move(&setup(), &b, &s, 150.0, STEP);
+        assert!((y(&p.moves, 3).unwrap() - y(&p.moves, 2).unwrap() - 100.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_drag_can_go_back_where_it_came_from() {
+        let (b, s) = dragged();
+        // Up past two blocks, then back down: planned from the start each time.
+        let _ = plan_move(&setup(), &b, &s, 150.0, STEP);
+        let back = plan_move(&setup(), &b, &s, 360.0, STEP);
+        assert_eq!(y(&back.moves, 3), Some(300.0));
+        assert_eq!(y(&back.moves, 4), Some(text_top(&setup(), 1)));
+    }
+
+    #[test]
+    fn pulling_the_line_down_into_page_two_brings_the_block_it_passes_up() {
+        let (b, s) = dragged();
+        let below = text_top(&setup(), 1) + 5.0;
+        let p = plan_move(&setup(), &b, &s, below, STEP);
+        let new = y(&p.moves, 4).unwrap();
+        // Block 4 follows the line's old place on page one, a couple of steps below it.
+        assert!(new > 360.0 && new < 360.0 + 4.0 * STEP, "{new}");
+        assert_eq!(
+            y(&p.moves, 3),
+            Some(300.0),
+            "page one's own blocks stay put"
+        );
+        // The line follows the block it pulled up.
+        let at = p.at + text_top(&setup(), 0);
+        assert!(at > new + 30.0 - 1.0, "under the block: {at} against {new}");
+    }
+
+    #[test]
+    fn the_rest_of_page_two_is_left_where_it_is_when_a_block_is_pulled_up() {
+        let (v, s) = dragged();
+        let top2 = text_top(&setup(), 1);
+        let all: Vec<Block> = v.iter().copied().chain([block(5, top2 + 200.0)]).collect();
+        let p = plan_move(&setup(), &all, &s, top2 + 40.0, STEP);
+        assert_eq!(
+            y(&p.moves, 5),
+            Some(top2 + 200.0),
+            "no jump for the block below"
+        );
+    }
+
+    #[test]
+    fn a_line_in_the_gap_or_with_nothing_to_hand_over_leaves_the_blocks() {
+        let (b, s) = dragged();
+        let (_, h) = setup().size();
+        let p = plan_move(&setup(), &b, &s, h + 5.0, STEP);
+        assert_eq!(y(&p.moves, 3), Some(300.0));
+        assert_eq!(y(&p.moves, 4), Some(text_top(&setup(), 1)));
+        // Level with page two's margin, above its first block: nothing to pull up.
+        let q = plan_move(&setup(), &b, &s, text_top(&setup(), 1) - 0.5, STEP);
+        assert_eq!(y(&q.moves, 4), Some(text_top(&setup(), 1)));
+    }
+
+    #[test]
+    fn a_line_on_a_far_page_counts_as_the_nearest_edge() {
+        let (b, s) = dragged();
+        let p = plan_move(&setup(), &b, &s, -500.0, STEP);
+        assert_eq!(p.at, 0.0, "the top of the page");
+        assert!(
+            y(&p.moves, 1).unwrap() > text_top(&setup(), 1) - 1.0,
+            "all of page one goes"
+        );
+    }
+
+    #[test]
+    fn a_break_on_the_first_page_cannot_be_moved() {
+        let (b, _) = dragged();
+        let first = Section::new("", 0);
+        let p = plan_move(&setup(), &b, &first, 100.0, STEP);
+        assert_eq!(y(&p.moves, 1), Some(100.0));
     }
 }
 
@@ -335,6 +551,10 @@ mod command_tests {
         assert_eq!(s.sheets[0].doc.sections().len(), 1);
         assert_eq!(s.sheets[0].doc.sections()[0].start_page, 1);
         assert_eq!(s.sheets[0].canvas.section, Some(0));
+        let at = s.sheets[0].doc.sections()[0]
+            .at
+            .expect("it knows where it is");
+        assert!((at + margin - 250.0).abs() < 0.01, "at the cursor: {at}");
     }
 
     #[test]
@@ -388,136 +608,5 @@ mod command_tests {
             s.sheets[0].canvas.insert_at,
             Pos2::new(margin, page_top(&s, 1) + margin)
         );
-    }
-}
-
-/// Dragging a break between blocks.
-#[cfg(test)]
-mod move_tests {
-    use super::*;
-    use opencalc_core::document::{RegionKind, Worksheet};
-    use opencalc_core::edit::Edit;
-
-    const STEP: f32 = 12.0;
-
-    /// Blocks A, B and C on page one at 100, 200 and 300, and D at the top of page two.
-    fn sheet() -> (Worksheet, [RegionId; 4]) {
-        let mut doc = Worksheet::new("t");
-        let stride = doc.page().size().1 + GAP;
-        let top = stride + doc.page().margin();
-        let ys = [100.0, 200.0, 300.0, top];
-        let mut ids = [RegionId(0); 4];
-        for (n, y) in ys.into_iter().enumerate() {
-            let r = doc.new_region(RegionKind::math("a := 1"), Point::new(100.0, y));
-            ids[n] = r.id;
-            doc.apply(Edit::InsertRegions {
-                regions: vec![(n, r)],
-            })
-            .unwrap();
-        }
-        (doc, ids)
-    }
-
-    fn run(doc: &Worksheet, pointer_y: f32) -> Vec<(RegionId, Point)> {
-        plan_move(
-            &doc.page(),
-            doc.regions(),
-            &Sizes::new(),
-            1,
-            pointer_y,
-            STEP,
-        )
-    }
-
-    fn y(moves: &[(RegionId, Point)], id: RegionId) -> Option<f32> {
-        moves.iter().find(|(i, _)| *i == id).map(|(_, p)| p.y)
-    }
-
-    #[test]
-    fn dragging_up_past_a_block_sends_it_to_the_next_page_ahead_of_what_is_there() {
-        let (doc, [a, b, c, d]) = sheet();
-        // The pointer is between B and C, on page one.
-        let m = run(&doc, 250.0);
-        assert_eq!(y(&m, a), None);
-        assert_eq!(y(&m, b), None);
-        let top = doc.regions()[3].pos.y;
-        assert_eq!(y(&m, c), Some(top), "C takes the top of page two");
-        assert!(y(&m, d).unwrap() > top + 20.0, "D makes way for it");
-        // D moved by whole grid steps, so it is still on the lattice.
-        let shift = y(&m, d).unwrap() - top;
-        assert!(
-            (shift / STEP - (shift / STEP).round()).abs() < 1e-3,
-            "{shift}"
-        );
-    }
-
-    #[test]
-    fn dragging_further_up_sends_more_blocks_and_keeps_their_distances() {
-        let (doc, [_, b, c, _]) = sheet();
-        let m = run(&doc, 150.0);
-        assert!((y(&m, c).unwrap() - y(&m, b).unwrap() - 100.0).abs() < 0.001);
-    }
-
-    #[test]
-    fn dragging_down_into_page_two_pulls_the_blocks_above_the_pointer_up_to_page_one() {
-        let (doc, [_, _, c, d]) = sheet();
-        let below_d = doc.regions()[3].pos.y + 5.0;
-        let m = run(&doc, below_d);
-        let new_d = y(&m, d).unwrap();
-        assert!(
-            new_d > 300.0 && new_d < 600.0,
-            "D follows C on page one: {new_d}"
-        );
-        assert_eq!(y(&m, c), None, "page one's own blocks stay put");
-    }
-
-    #[test]
-    fn the_rest_of_the_page_closes_up_after_a_block_leaves_it() {
-        let (mut doc, [_, _, _, d]) = sheet();
-        let stride = doc.page().size().1 + GAP;
-        let second = doc.new_region(
-            RegionKind::math("b := 2"),
-            Point::new(100.0, stride + 200.0),
-        );
-        let e = second.id;
-        doc.apply(Edit::InsertRegions {
-            regions: vec![(4, second)],
-        })
-        .unwrap();
-        let d_top = doc.region(d).unwrap().pos.y;
-        let m = run(&doc, d_top + 40.0);
-        assert_eq!(y(&m, e), Some(d_top), "E takes the place D had");
-    }
-
-    #[test]
-    fn a_pointer_in_the_gap_or_above_the_first_block_moves_nothing() {
-        let (doc, _) = sheet();
-        let (_, h) = doc.page().size();
-        assert!(
-            run(&doc, h + 5.0).is_empty(),
-            "the gap is the page above's end"
-        );
-        let top = doc.regions()[3].pos.y;
-        assert!(
-            run(&doc, top - 0.5).is_empty(),
-            "nothing above the pointer to pull up"
-        );
-    }
-
-    #[test]
-    fn a_pointer_on_a_far_page_counts_as_the_nearest_edge() {
-        let (doc, [a, b, c, _]) = sheet();
-        let m = run(&doc, -500.0);
-        assert!(
-            y(&m, a).is_some() && y(&m, b).is_some() && y(&m, c).is_some(),
-            "all of page one goes"
-        );
-    }
-
-    #[test]
-    fn a_break_on_the_first_page_cannot_be_moved() {
-        let (doc, _) = sheet();
-        let m = plan_move(&doc.page(), doc.regions(), &Sizes::new(), 0, 100.0, STEP);
-        assert!(m.is_empty());
     }
 }

@@ -15,7 +15,7 @@ pub const MAX_SECTIONS: usize = 64;
 /// The longest section name, in characters.
 pub const MAX_SECTION_NAME: usize = 60;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Section {
     /// Shown on the page view and as `{section}` in headers and footers.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -26,6 +26,19 @@ pub struct Section {
     /// This section's own header and footer. `None` uses the worksheet's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headers: Option<HeaderFooter>,
+    /// Where the break is on the page above it: the distance down from that page's top
+    /// margin, in document units. The blue line is drawn there. `None`: at the foot of
+    /// the page's text area.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<f32>,
+}
+
+/// The furthest down a break may be put: well past any page.
+pub const MAX_AT: f32 = 1.0e6;
+
+/// A break position made safe: finite, and not above the top margin.
+pub fn clean_at(at: Option<f32>) -> Option<f32> {
+    at.filter(|v| v.is_finite()).map(|v| v.clamp(0.0, MAX_AT))
 }
 
 impl Section {
@@ -34,6 +47,7 @@ impl Section {
             name: name.to_owned(),
             start_page,
             headers: None,
+            at: None,
         }
     }
 }
@@ -53,6 +67,7 @@ pub fn sanitised(sections: &[Section]) -> Vec<Section> {
                 .collect(),
             start_page: s.start_page,
             headers: s.headers.as_ref().map(HeaderFooter::sanitised),
+            at: clean_at(s.at),
         })
         .collect();
     out.sort_by_key(|s| s.start_page);

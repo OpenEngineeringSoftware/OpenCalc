@@ -10,6 +10,7 @@
 
 mod content;
 mod history;
+mod layout;
 
 use crate::document::{
     FontStyle, HeaderFooter, PageSetup, PictureSpec, PlotSpec, Point, Region, RegionId, RegionKind,
@@ -133,6 +134,14 @@ pub enum Edit {
     SetHeaders(Box<HeaderFooter>),
     /// Replace the section breaks. Display only; the list is cleaned on the way in.
     SetSections(Vec<Section>),
+    /// Move one break on its page and the blocks that change sides with it, as one
+    /// edit, so dragging a break is one undo step. `moves` should list every block that
+    /// may move (the inverse puts back what it lists); locked blocks move too.
+    SetBreak {
+        index: usize,
+        at: Option<f32>,
+        moves: Vec<(RegionId, Point)>,
+    },
     /// Replace the worksheet's own unit definitions.
     SetCustomUnits(Vec<UnitDef>),
     /// Rename the worksheet.
@@ -155,6 +164,8 @@ pub enum EditError {
     WrongKind(RegionId),
     #[error("region {0:?} is locked")]
     Locked(RegionId),
+    #[error("no section break number {0}")]
+    NoSuchSection(usize),
     #[error("invalid unit definitions: {0}")]
     BadUnits(#[from] RegistryError),
 }
@@ -240,6 +251,7 @@ impl Worksheet {
                 &mut self.headers,
                 h.sanitised(),
             )))),
+            Edit::SetBreak { index, at, moves } => self.set_break(*index, *at, moves),
             Edit::SetSections(list) => Ok(Edit::SetSections(std::mem::replace(
                 &mut self.sections,
                 crate::document::sanitised_sections(list),
@@ -363,32 +375,6 @@ impl Worksheet {
             undo.push((*id, std::mem::replace(&mut region.z, *z)));
         }
         Ok(Edit::SetZ { moves: undo })
-    }
-
-    /// Move the regions; with `respect_locks`, a locked one stops the whole move. The
-    /// result is what puts them back.
-    fn move_regions(
-        &mut self,
-        moves: &[(RegionId, Point)],
-        respect_locks: bool,
-    ) -> Result<Vec<(RegionId, Point)>, EditError> {
-        for (k, (id, _)) in moves.iter().enumerate() {
-            if moves[..k].iter().any(|(other, _)| other == id) {
-                return Err(EditError::Duplicate(*id));
-            }
-            if self.region(*id).is_none() {
-                return Err(EditError::NoSuchRegion(*id));
-            }
-            if respect_locks {
-                self.unlocked(*id)?;
-            }
-        }
-        let mut undo = Vec::with_capacity(moves.len());
-        for (id, to) in moves {
-            let region = self.region_mut(*id)?;
-            undo.push((*id, std::mem::replace(&mut region.pos, *to)));
-        }
-        Ok(undo)
     }
 }
 

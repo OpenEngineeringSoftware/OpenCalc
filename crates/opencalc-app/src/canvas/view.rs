@@ -312,7 +312,7 @@ mod tests {
             })
             .unwrap();
         }
-        let flow = Flow::build(&setup, doc.regions(), &Default::default(), 2);
+        let flow = Flow::build(&setup, doc.regions(), &Default::default(), &[], 2);
         let view = CanvasView {
             zoom: 1.5,
             offset: Vec2::new(30.0, 40.0),

@@ -12,10 +12,10 @@
 use std::sync::Arc;
 
 use eframe::egui::Rect;
-use opencalc_core::document::{PageSetup, Region};
+use opencalc_core::document::{PageSetup, Region, Section};
 
 use super::adapt::{rect_of, Sizes};
-use super::page::GAP;
+use super::page::{break_y, GAP};
 
 /// The height of the break line between two pages, in document units.
 pub const BREAK: f32 = GAP;
@@ -61,7 +61,13 @@ fn owner(y: f32, stride: f32, pages: usize) -> usize {
 
 impl Flow {
     /// The slices for `pages` pages (at least one) holding `regions`.
-    pub fn build(setup: &PageSetup, regions: &[Region], sizes: &Sizes, pages: usize) -> Flow {
+    pub fn build(
+        setup: &PageSetup,
+        regions: &[Region],
+        sizes: &Sizes,
+        sections: &[Section],
+        pages: usize,
+    ) -> Flow {
         let pages = pages.max(1);
         let stride = setup.size().1 + GAP;
         let margin = setup.margin();
@@ -82,10 +88,16 @@ impl Flow {
             let page_top = k as f32 * stride;
             let start = (page_top + margin).min(top[k]) - TOP_PAD;
             let pad = if k + 1 == pages { TAIL } else { PAD };
-            let end = if bottom[k].is_finite() {
-                bottom[k] + pad
-            } else {
-                start
+            // A page that a break follows ends at the break's line, wherever it was put.
+            // (A break with no place of its own, or none, ends a little under the
+            // lowest block.)
+            let end = match sections
+                .iter()
+                .find(|s| s.start_page == k + 1 && s.at.is_some())
+            {
+                Some(s) => break_y(setup, s),
+                None if bottom[k].is_finite() => bottom[k] + pad,
+                None => start,
             };
             let end = end.max(start + MIN_SLICE);
             slices.push(Slice { start, end, flat });
@@ -150,7 +162,7 @@ impl Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opencalc_core::document::{Point, RegionKind, Worksheet};
+    use opencalc_core::document::{Point, RegionKind, Section, Worksheet};
     use opencalc_core::edit::Edit;
 
     fn doc_with(ys: &[f32]) -> Worksheet {
@@ -167,7 +179,7 @@ mod tests {
 
     fn flow(doc: &Worksheet, pages: usize) -> Flow {
         // Regions' own sizes are fine: the sizes map is empty, so `rect_of` falls back.
-        Flow::build(&doc.page(), doc.regions(), &Sizes::new(), pages)
+        Flow::build(&doc.page(), doc.regions(), &Sizes::new(), &[], pages)
     }
 
     #[test]
@@ -182,6 +194,33 @@ mod tests {
             "from the top margin on, not the paper's edge"
         );
         assert!(s.end > 100.0 + TAIL - 1.0, "room under the last region");
+    }
+
+    #[test]
+    fn a_page_a_break_follows_ends_at_the_break_line_wherever_it_is() {
+        let (_, h) = PageSetup::default().size();
+        let stride = h + GAP;
+        let doc = doc_with(&[100.0, stride + 120.0]);
+        let setup = doc.page();
+        let mut brk = Section::new("", 1);
+        for at in [150.0, 400.0] {
+            brk.at = Some(at);
+            let f = Flow::build(&setup, doc.regions(), &Sizes::new(), &[brk.clone()], 2);
+            let end = f.slice(0).unwrap().end;
+            assert!(
+                (end - (setup.margin() + at)).abs() < 0.01,
+                "the page ends at the line, not under the last block: {end}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_break_with_no_place_leaves_the_page_ending_under_its_content() {
+        let (_, h) = PageSetup::default().size();
+        let doc = doc_with(&[100.0, h + GAP + 120.0]);
+        let brk = Section::new("", 1);
+        let f = Flow::build(&doc.page(), doc.regions(), &Sizes::new(), &[brk], 2);
+        assert!(f.slice(0).unwrap().end < h / 2.0);
     }
 
     #[test]

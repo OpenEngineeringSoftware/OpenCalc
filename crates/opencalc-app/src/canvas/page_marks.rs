@@ -65,23 +65,11 @@ pub fn paint_numbers(
     }
     for k in 0..pages {
         let screen = view.rect_to_screen(page_rect(setup, k), origin);
-        // A section break's line runs through the middle of the gap, so the label
-        // goes under the line, on the same row as the break's own caption.
-        let broken = sections.iter().any(|s| s.start_page == k + 1);
-        let (y, size) = if broken {
-            let strip = super::page::break_strip(view, setup, origin, k + 1);
-            (
-                super::section_markers::line_y(strip) + 2.0,
-                super::section_markers::CAPTION_SIZE,
-            )
-        } else {
-            (screen.bottom() + 2.0, type_size::SMALL)
-        };
         painter.text(
-            Pos2::new(screen.right(), y),
+            Pos2::new(screen.right(), screen.bottom() + 2.0),
             Align2::RIGHT_TOP,
             page_label(sections, k),
-            FontId::proportional(size),
+            FontId::proportional(type_size::SMALL),
             colour,
         );
     }
