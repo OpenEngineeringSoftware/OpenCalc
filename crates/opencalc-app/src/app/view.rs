@@ -36,6 +36,8 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
         UnitsDefine | UnitsManage => state.units_open = true,
         UnitsClose => state.units_open = false,
         DocPageSetup => state.page_setup_open = true,
+        DocSectionBreak => super::actions::add_section_break(state),
+        DocSectionRemove => super::actions::remove_section_break(state),
         DocPageSetupClose => {
             state.page_setup_open = false;
             if let Some(i) = state.active {

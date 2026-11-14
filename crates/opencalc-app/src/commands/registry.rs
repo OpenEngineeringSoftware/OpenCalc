@@ -128,6 +128,8 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
             | ViewZoomFit
             | ViewZoom100
             | DocPageSetup
+            | DocSectionBreak
+            | DocSectionRemove
             | ViewPageView
             | ViewDraftView
             | EditUndo

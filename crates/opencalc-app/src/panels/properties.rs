@@ -5,7 +5,9 @@
 
 use eframe::egui::{self, Context, Frame, RichText};
 
-use super::{picture_window, plot_window, shape_controls, table_window, text_window, Commands};
+use super::{
+    picture_window, plot_window, section_panel, shape_controls, table_window, text_window, Commands,
+};
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::theme::type_size;
@@ -13,6 +15,7 @@ use crate::theme::type_size;
 /// What the panel is showing settings for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    Section,
     Shape,
     Plot,
     Table,
@@ -23,6 +26,7 @@ pub enum Kind {
 impl Kind {
     pub fn title(self) -> &'static str {
         match self {
+            Kind::Section => "Section break",
             Kind::Shape => "Shape",
             Kind::Plot => "Plot",
             Kind::Table => "Table",
@@ -34,7 +38,9 @@ impl Kind {
 
 /// The settings the current selection calls for, if any.
 pub fn wanted(state: &AppState) -> Option<Kind> {
-    if shape_controls::selected_shape(state).is_some() {
+    if section_panel::selected(state).is_some() {
+        Some(Kind::Section)
+    } else if shape_controls::selected_shape(state).is_some() {
         Some(Kind::Shape)
     } else if plot_window::selected_plot(state).is_some() {
         Some(Kind::Plot)
@@ -73,6 +79,7 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
             egui::ScrollArea::both()
                 .auto_shrink([false, false])
                 .show(ui, |ui| match kind {
+                    Kind::Section => section_panel::body(ui, state, cmds, out),
                     Kind::Shape => shape_controls::body(ui, state, cmds, out),
                     Kind::Plot => plot_window::body(ui, state, out),
                     Kind::Table => table_window::body(ui, state, cmds, out),

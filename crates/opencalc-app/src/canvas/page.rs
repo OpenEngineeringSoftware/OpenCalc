@@ -8,7 +8,7 @@
 use eframe::egui::{
     epaint::Shadow, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
 };
-use opencalc_core::document::{page_text, Background, PageSetup, Region, PATTERN_SPACING};
+use opencalc_core::document::{page_text, Background, PageSetup, Region, Section, PATTERN_SPACING};
 
 use super::adapt::{rect_of, Sizes};
 use super::view::{CanvasView, MAX_ZOOM, MIN_ZOOM};
@@ -44,6 +44,13 @@ pub fn page_count(setup: &PageSetup, bottom: f32) -> usize {
     } else {
         k + 2
     }
+}
+
+/// Pages for content reaching down to `bottom` and for the section breaks: a break
+/// starts its page, so the page exists even when nothing is on it yet.
+pub fn pages_needed(setup: &PageSetup, bottom: f32, sections: &[Section]) -> usize {
+    let by_breaks = sections.last().map_or(0, |s| s.start_page.min(10_000) + 1);
+    page_count(setup, bottom).max(by_breaks)
 }
 
 /// Which page (from 0) a document y falls on or is nearest to, given `count` pages.
@@ -260,6 +267,20 @@ mod tests {
         assert_eq!(p0.size(), Vec2::new(w, h));
         assert_eq!(p1.min.y, h + GAP);
         assert_eq!(p1.min.x, 0.0);
+    }
+
+    #[test]
+    fn a_section_break_makes_its_page_even_when_it_is_empty() {
+        let setup = a4();
+        let breaks = [Section::new("Annex", 3)];
+        assert_eq!(pages_needed(&setup, 0.0, &[]), 1);
+        assert_eq!(pages_needed(&setup, 0.0, &breaks), 4);
+        let (_, h) = setup.size();
+        let tall = 5.0 * (h + GAP);
+        assert!(
+            pages_needed(&setup, tall, &breaks) >= 5,
+            "content can need more"
+        );
     }
 
     #[test]

@@ -26,6 +26,7 @@ pub mod plot;
 mod pointer;
 pub mod resize;
 mod result;
+mod section_markers;
 pub(crate) mod separate;
 mod shape;
 mod table;
@@ -94,6 +95,9 @@ pub enum CanvasCmd {
 /// Ephemeral per-sheet UI state. Not part of the document.
 pub struct CanvasUi {
     pub selection: Vec<RegionId>,
+    /// The selected section marker (index into the worksheet's sections). Selecting
+    /// a region or the blank page lets it go.
+    pub section: Option<usize>,
     pub editing: Option<RegionId>,
     /// Characters to select when the editor next opens (a template just inserted).
     pub preselect: Option<(usize, usize)>,
@@ -140,6 +144,7 @@ impl Default for CanvasUi {
     fn default() -> Self {
         CanvasUi {
             selection: Vec::new(),
+            section: None,
             editing: None,
             preselect: None,
             text_sel: None,
@@ -228,7 +233,11 @@ pub fn show(
     st.snapper = view::Snapper::new(st.grid.step(), &env.page, env.draft);
 
     // The pages, and the grid inside their margins. Pages exist as far down as content reaches.
-    let pages = page::page_count(&env.page, page::content_bottom(regions, &st.sizes));
+    let pages = page::pages_needed(
+        &env.page,
+        page::content_bottom(regions, &st.sizes),
+        env.sections,
+    );
     for screen in page::paint(&painter, rect, view, origin, &env.page, pages, env) {
         if env.show_grid {
             let on_page = painter.with_clip_rect(screen.intersect(rect));
@@ -260,6 +269,7 @@ pub fn show(
     }
 
     page_marks::paint(&painter, env, regions, &st.sizes, view, origin, pages);
+    section_markers::show(ui, &resp, (env, view, origin), st, pages, &mut cmds);
     chrome::selection(&painter, env.paper, regions, view, origin, st);
 
     overlay::marks(ui, &painter, view, origin, regions, st, theme);

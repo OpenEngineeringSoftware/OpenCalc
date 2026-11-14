@@ -230,6 +230,8 @@ commands! {
     ViewSnap: "view.snap", "Snap", icons::SNAP;
     DocPageSetup: "doc.page_setup", "Page setup", icons::FIT;
     DocPageSetupClose: "doc.page_setup_close", "Close Page setup", icons::CLOSE;
+    DocSectionBreak: "doc.section_break", "Section Break", icons::SEPARATE;
+    DocSectionRemove: "doc.section_remove", "Remove Section Break", icons::DELETE;
     ViewPageView: "view.page_view", "Page View", icons::FIT;
     ViewDraftView: "view.draft_view", "Draft View", icons::LIST;
     ViewFunctions: "view.functions", "Functions", icons::NAMES;
@@ -276,9 +278,10 @@ impl CommandId {
             | ThemeNeutral | ThemeSlate | UnitsSi | UnitsUscs | UnitsCgs | HelpAbout
             | HelpAboutClose | SelectSheet(_) | CloseSheet(_) | ZoomTo(_) | PagePaper(_)
             | PageLandscape(_) | PageMarginMm(_) | DocPageSetup | DocPageSetupClose
-            | ViewPageView | ViewDraftView | InsertGreek | InsertSymbol(_) | InsertRectangle
-            | InsertEllipse | InsertLine | InsertTriangle | InsertDiamond | InsertPolygon
-            | ArrangeToFront | ArrangeForward | ArrangeBackward | ArrangeToBack => true,
+            | DocSectionBreak | DocSectionRemove | ViewPageView | ViewDraftView | InsertGreek
+            | InsertSymbol(_) | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle
+            | InsertDiamond | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward
+            | ArrangeToBack => true,
             HelpGuide => false,
         }
     }

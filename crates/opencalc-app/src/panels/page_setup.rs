@@ -78,7 +78,6 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands, edits: &mut Vec
             print_background(ui, page, edits);
             let own = |h: HeaderFooter| Edit::SetHeaders(Box::new(h));
             headers(ui, state, "hf", sheet.doc.headers(), &own, edits);
-            super::page_sections::show(ui, state, sheet.doc.sections(), edits);
         });
     if !open {
         out.push(CommandId::DocPageSetupClose);

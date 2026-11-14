@@ -465,6 +465,41 @@ mod tests {
     }
 
     #[test]
+    fn a_section_break_goes_on_the_next_page_is_selected_and_undoes() {
+        let mut s = state();
+        run(&mut s, CommandId::DocSectionBreak);
+        assert_eq!(s.sheets[0].doc.sections().len(), 1);
+        assert_eq!(s.sheets[0].doc.sections()[0].start_page, 1);
+        assert_eq!(
+            s.sheets[0].canvas.section,
+            Some(0),
+            "its marker is selected"
+        );
+        // A second one goes to the next free page, not on top of the first.
+        run(&mut s, CommandId::DocSectionBreak);
+        let starts: Vec<usize> = s.sheets[0]
+            .doc
+            .sections()
+            .iter()
+            .map(|b| b.start_page)
+            .collect();
+        assert_eq!(starts, [1, 2]);
+        run(&mut s, CommandId::EditUndo);
+        assert_eq!(s.sheets[0].doc.sections().len(), 1, "one undo step each");
+    }
+
+    #[test]
+    fn removing_the_selected_break_clears_the_selection() {
+        let mut s = state();
+        run(&mut s, CommandId::DocSectionBreak);
+        run(&mut s, CommandId::DocSectionRemove);
+        assert!(s.sheets[0].doc.sections().is_empty());
+        assert_eq!(s.sheets[0].canvas.section, None);
+        run(&mut s, CommandId::EditUndo);
+        assert_eq!(s.sheets[0].doc.sections().len(), 1);
+    }
+
+    #[test]
     fn options_opens_and_closes() {
         let mut s = state();
         assert!(!s.options_open);

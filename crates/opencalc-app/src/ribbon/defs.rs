@@ -249,6 +249,7 @@ fn view() -> Tab {
                 "Page",
                 vec![
                     Column::Large(it(CommandId::DocPageSetup)),
+                    Column::Large(it(CommandId::DocSectionBreak)),
                     stack(&[CommandId::ViewPageView, CommandId::ViewDraftView]),
                 ],
             ),
@@ -459,6 +460,7 @@ mod tests {
             CommandId::AppOptionsDefaults, // the Options window
             CommandId::FileClearRecent,    // the Options window
             CommandId::DocPageSetupClose,  // the Page setup window
+            CommandId::DocSectionRemove,   // the Properties panel of a section break
             CommandId::ThemeNeutral,       // the Options window
             CommandId::ThemeSlate,         // the Options window
             CommandId::DialogSave,         // the unsaved-changes dialog

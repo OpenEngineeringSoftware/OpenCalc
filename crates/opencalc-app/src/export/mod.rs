@@ -146,7 +146,11 @@ pub fn render_pages(
             }
         }
     });
-    let count = page::page_count(&setup, page::content_bottom(doc.regions(), &sizes));
+    let count = page::pages_needed(
+        &setup,
+        page::content_bottom(doc.regions(), &sizes),
+        doc.sections(),
+    );
     if count > MAX_PAGES {
         return Err(format!(
             "the worksheet runs to {count} pages; at most {MAX_PAGES} can be exported at once"

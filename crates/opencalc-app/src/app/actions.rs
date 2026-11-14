@@ -1,6 +1,6 @@
 //! The small state changes that `dispatch` hands off to: unit system, page setup, separating regions, the drawing tool and zoom.
 
-use opencalc_core::document::{PageSetup, ShapeKind};
+use opencalc_core::document::{PageSetup, Section, ShapeKind};
 use opencalc_core::edit::Edit;
 use opencalc_core::registry::UnitSystem;
 
@@ -83,5 +83,43 @@ pub(super) fn zoom_by(state: &mut AppState, factor: f32) {
     let (centre, origin) = (state.viewport.center(), state.viewport.min);
     if let Some(i) = state.active {
         state.sheets[i].view.zoom_about(centre, origin, factor);
+    }
+}
+
+/// Start a new section on the page after the one in view (the next free page if a
+/// section already starts there), and select its marker. The page exists from then on.
+pub(super) fn add_section_break(state: &mut AppState) {
+    let Some(i) = state.active else { return };
+    let mut start = state.page.0.max(1);
+    let sheet = &mut state.sheets[i];
+    let mut list = sheet.doc.sections().to_vec();
+    while list.iter().any(|s| s.start_page == start) {
+        start += 1;
+    }
+    list.push(Section::new("", start));
+    sheet.seal();
+    sheet.edit(Edit::SetSections(list));
+    sheet.seal();
+    sheet.canvas.section = sheet
+        .doc
+        .sections()
+        .iter()
+        .position(|s| s.start_page == start);
+    sheet.canvas.selection.clear();
+}
+
+/// Remove the selected section break (one undo step).
+pub(super) fn remove_section_break(state: &mut AppState) {
+    let Some(i) = state.active else { return };
+    let sheet = &mut state.sheets[i];
+    let Some(n) = sheet.canvas.section.take() else {
+        return;
+    };
+    let mut list = sheet.doc.sections().to_vec();
+    if n < list.len() {
+        list.remove(n);
+        sheet.seal();
+        sheet.edit(Edit::SetSections(list));
+        sheet.seal();
     }
 }
