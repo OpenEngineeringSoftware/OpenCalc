@@ -13,7 +13,7 @@ mod history;
 
 use crate::document::{
     FontStyle, HeaderFooter, PageSetup, PictureSpec, PlotSpec, Point, Region, RegionId, RegionKind,
-    ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
+    ResultFormat, Run, Section, ShapeSpec, Size, TableSpec, Worksheet,
 };
 use crate::registry::{RegistryError, UnitRegistry, UnitSystem};
 use crate::units::UnitDef;
@@ -125,6 +125,8 @@ pub enum Edit {
     SetPageSetup(PageSetup),
     /// Replace the header and footer text. Display only.
     SetHeaders(Box<HeaderFooter>),
+    /// Replace the section breaks. Display only; the list is cleaned on the way in.
+    SetSections(Vec<Section>),
     /// Replace the worksheet's own unit definitions.
     SetCustomUnits(Vec<UnitDef>),
     /// Rename the worksheet.
@@ -227,6 +229,10 @@ impl Worksheet {
                 &mut self.headers,
                 h.sanitised(),
             )))),
+            Edit::SetSections(list) => Ok(Edit::SetSections(std::mem::replace(
+                &mut self.sections,
+                crate::document::sanitised_sections(list),
+            ))),
             Edit::SetPageSetup(page) => Ok(Edit::SetPageSetup(std::mem::replace(
                 &mut self.page,
                 page.sanitised(),

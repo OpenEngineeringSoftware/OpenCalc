@@ -2,7 +2,7 @@
 //!
 //! Each of the two bands has a left, centre and right piece, and the first page
 //! may have its own. The text may hold fields that are filled in per page:
-//! `{page}`, `{pages}` and `{title}`. There is no date field on purpose: an export
+//! `{page}`, `{pages}`, `{title}` and `{section}`. There is no date field on purpose: an export
 //! made tomorrow should be the same as one made today.
 
 use serde::{Deserialize, Serialize};
@@ -27,8 +27,8 @@ impl PageText {
     }
 
     /// The three pieces with their fields filled in, left to right.
-    pub fn expanded(&self, page: usize, pages: usize, title: &str) -> [String; 3] {
-        [&self.left, &self.centre, &self.right].map(|t| expand(t, page, pages, title))
+    pub fn expanded(&self, page: usize, pages: usize, title: &str, section: &str) -> [String; 3] {
+        [&self.left, &self.centre, &self.right].map(|t| expand(t, page, pages, title, section))
     }
 
     fn cleaned(&self) -> PageText {
@@ -46,12 +46,13 @@ impl PageText {
     }
 }
 
-/// Fills in `{page}`, `{pages}` and `{title}`. Anything else in braces stays as
-/// typed. `page` counts from 1.
-pub fn expand(text: &str, page: usize, pages: usize, title: &str) -> String {
+/// Fills in `{page}`, `{pages}`, `{title}` and `{section}`. Anything else in braces
+/// stays as typed. `page` counts from 1.
+pub fn expand(text: &str, page: usize, pages: usize, title: &str, section: &str) -> String {
     text.replace("{page}", &page.to_string())
         .replace("{pages}", &pages.to_string())
         .replace("{title}", title)
+        .replace("{section}", section)
 }
 
 /// All the header and footer text of a worksheet.
@@ -103,10 +104,14 @@ mod tests {
     #[test]
     fn fields_are_filled_in_and_other_braces_stay() {
         assert_eq!(
-            expand("Page {page} of {pages} - {title} {x} {", 2, 5, "Beam"),
+            expand("Page {page} of {pages} - {title} {x} {", 2, 5, "Beam", ""),
             "Page 2 of 5 - Beam {x} {"
         );
-        assert_eq!(expand("", 1, 1, "t"), "");
+        assert_eq!(expand("", 1, 1, "t", ""), "");
+        assert_eq!(
+            expand("{section}: {page}", 3, 5, "t", "Appendix"),
+            "Appendix: 3"
+        );
     }
 
     #[test]

@@ -159,12 +159,14 @@ impl App {
         let state = &mut self.state;
         let paper = crate::theme::Theme::paper();
         let headers = state.sheets[sheet].doc.headers().clone();
+        let sections = state.sheets[sheet].doc.sections().to_vec();
         let title = state.sheets[sheet].doc.title().to_owned();
         let env = canvas::Env {
             theme: &state.theme,
             paper: &paper,
             page: state.sheets[sheet].doc.page(),
             headers: &headers,
+            sections: &sections,
             title: &title,
             output: &state.output,
             stale: state.results_stale(),

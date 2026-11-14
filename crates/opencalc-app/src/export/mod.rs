@@ -121,6 +121,7 @@ pub fn render_pages(
         paper: &paper,
         page: setup,
         headers: doc.headers(),
+        sections: doc.sections(),
         title: doc.title(),
         output: source.output,
         stale: false,

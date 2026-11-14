@@ -4,9 +4,7 @@
 //! Pure geometry is separate from painting so it is tested without a window.
 
 use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, StrokeKind};
-use opencalc_core::document::PageSetup;
-
-use opencalc_core::document::Region;
+use opencalc_core::document::{section_at, PageSetup, Region, Section};
 
 use super::adapt::{rect_of, Sizes};
 use super::page::{page_rect, GAP};
@@ -41,7 +39,8 @@ pub fn paint(
     if env.draft {
         return;
     }
-    paint_numbers(painter, view, origin, &env.page, pages, env.theme.text_weak);
+    let setup = (&env.page, env.sections);
+    paint_numbers(painter, view, origin, setup, pages, env.theme.text_weak);
     for r in regions {
         let doc_rect = rect_of(r, sizes);
         if crosses_page_edge(&env.page, doc_rect, pages) {
@@ -56,7 +55,7 @@ pub fn paint_numbers(
     painter: &Painter,
     view: &CanvasView,
     origin: Pos2,
-    setup: &PageSetup,
+    (setup, sections): (&PageSetup, &[Section]),
     pages: usize,
     colour: eframe::egui::Color32,
 ) {
@@ -68,10 +67,18 @@ pub fn paint_numbers(
         painter.text(
             Pos2::new(screen.right(), screen.bottom() + 2.0),
             Align2::RIGHT_TOP,
-            format!("Page {}", k + 1),
+            page_label(sections, k),
             FontId::proportional(type_size::SMALL),
             colour,
         );
+    }
+}
+
+/// "Page 3", or "Appendix - Page 3" inside a named section.
+pub fn page_label(sections: &[Section], k: usize) -> String {
+    match section_at(sections, k) {
+        Some(s) if !s.name.is_empty() => format!("{} - Page {}", s.name, k + 1),
+        _ => format!("Page {}", k + 1),
     }
 }
 
@@ -127,6 +134,18 @@ mod tests {
         assert!(!crosses_page_edge(&setup(), at(h + GAP, h + GAP + 40.0), 2));
         // A region that spans a whole page and its gap crosses at both edges.
         assert!(crosses_page_edge(&setup(), at(h - 5.0, h + GAP + 5.0), 2));
+    }
+
+    #[test]
+    fn the_label_names_the_section() {
+        let list = [Section::new("Appendix", 2), Section::new("", 4)];
+        assert_eq!(page_label(&list, 0), "Page 1");
+        assert_eq!(page_label(&list, 2), "Appendix - Page 3");
+        assert_eq!(
+            page_label(&list, 4),
+            "Page 5",
+            "an unnamed section adds nothing"
+        );
     }
 
     #[test]

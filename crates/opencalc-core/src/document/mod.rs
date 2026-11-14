@@ -14,6 +14,7 @@ mod plot_style;
 mod region;
 mod result_format;
 mod rich;
+mod section;
 mod shape;
 mod table;
 
@@ -45,6 +46,9 @@ pub use rich::{
     adjust as adjust_runs, all_have as runs_all_have, normalise as normalise_runs,
     restyle as restyle_runs, Run, RunStyle, TEXT_COLOURS,
 };
+pub use section::{
+    page_text, sanitised as sanitised_sections, section_at, Section, MAX_SECTIONS, MAX_SECTION_NAME,
+};
 pub use shape::{
     Arrowhead, Dash, ShapeKind, ShapeSpec, MAX_RADIUS, MAX_SIDES, MAX_STROKE, MIN_SIDES,
 };
@@ -75,6 +79,10 @@ pub struct Worksheet {
     /// Text printed in the top and bottom margins of each page.
     #[serde(default, skip_serializing_if = "HeaderFooter::is_default")]
     pub(crate) headers: HeaderFooter,
+    /// Named runs of pages after the first break; each may have its own header and
+    /// footer. Display only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) sections: Vec<Section>,
     /// Bumped by every applied edit. Not saved; lets caches notice change.
     #[serde(skip)]
     pub(crate) revision: u64,
@@ -93,6 +101,7 @@ impl PartialEq for Worksheet {
             && self.unit_system == other.unit_system
             && self.page == other.page
             && self.headers == other.headers
+            && self.sections == other.sections
             && self.custom_units == other.custom_units
     }
 }
@@ -107,6 +116,7 @@ impl Worksheet {
             custom_units: Vec::new(),
             page: PageSetup::default(),
             headers: HeaderFooter::default(),
+            sections: Vec::new(),
             revision: 0,
             eval_revision: 0,
         }
@@ -122,6 +132,11 @@ impl Worksheet {
 
     pub fn headers(&self) -> &HeaderFooter {
         &self.headers
+    }
+
+    /// The section breaks, in page order.
+    pub fn sections(&self) -> &[Section] {
+        &self.sections
     }
 
     pub fn unit_system(&self) -> UnitSystem {

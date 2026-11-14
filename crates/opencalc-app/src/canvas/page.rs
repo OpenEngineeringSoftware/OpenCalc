@@ -8,7 +8,7 @@
 use eframe::egui::{
     epaint::Shadow, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
 };
-use opencalc_core::document::{Background, PageSetup, Region, PATTERN_SPACING};
+use opencalc_core::document::{page_text, Background, PageSetup, Region, PATTERN_SPACING};
 
 use super::adapt::{rect_of, Sizes};
 use super::view::{CanvasView, MAX_ZOOM, MIN_ZOOM};
@@ -147,7 +147,7 @@ pub fn header_footer(
     if margin < MIN_BAND {
         return;
     }
-    let (header, footer) = env.headers.for_page(k);
+    let (header, footer, section) = page_text(env.headers, env.sections, k);
     let m = margin * zoom;
     let third = (page.width() - 2.0 * m) / 3.0;
     let font = FontId::proportional(BAND_TEXT * zoom);
@@ -158,7 +158,7 @@ pub fn header_footer(
         if band.is_blank() {
             continue;
         }
-        let pieces = band.expanded(k + 1, pages, env.title);
+        let pieces = band.expanded(k + 1, pages, env.title, section);
         for (n, text) in pieces.iter().enumerate() {
             if text.is_empty() {
                 continue;

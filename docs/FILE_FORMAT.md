@@ -68,6 +68,7 @@ suit version control. A reader must not rely on that.
 | `custom_units` | Units the worksheet defines (default none). See section 5. |
 | `page` | Paper, orientation and margin (default A4, portrait, 20 mm). See section 6. |
 | `headers` | Text for the top and bottom margins (default none; omitted when blank). See section 6a. |
+| `sections` | Section breaks: named runs of pages (default none; omitted when empty). See section 6b. |
 
 A region has an `id` (unique whole number), a `pos` (top-left corner) and a `size`,
 both in **document units of 1/96 inch**, and a `kind`. A text region may also have
@@ -264,10 +265,22 @@ has its default value. Exports are plain white unless `print_background` is true
 
 `headers` holds `header` and `footer`, each with `left`, `centre` and `right` text
 (any may be omitted), and `different_first` (default false) with `first_header` and
-`first_footer` for page 1. Text may hold the fields `{page}`, `{pages}` and `{title}`,
+`first_footer` for page 1. Text may hold the fields `{page}`, `{pages}`, `{title}` and
+`{section}` (the name of the section the page is in, empty before the first break),
 filled in when a page is drawn or exported; other braces stay as typed. Each piece is
 at most 120 characters. They are printed in the margins, so a margin under about
 7 mm shows none. There is deliberately no date field.
+
+### 6b. Sections
+
+`sections` is a list of section breaks. Each has `start_page` (the page it starts on,
+counting from 0; at least 1, because page 0 starts the worksheet), an optional `name`
+(at most 60 characters) and an optional `headers` (same form as section 6a; absent
+means the worksheet's own). A section runs to the page before the next break. With a
+`headers` of its own, "different first page" means the first page of that section.
+Sections are display only: no region moves and no result changes. On load the list is
+sorted, repeated start pages and page 0 are dropped, names are cut to length, and at
+most 64 are kept.
 
 ## 7. Limits and repairs
 

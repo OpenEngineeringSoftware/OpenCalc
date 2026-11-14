@@ -76,7 +76,9 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands, edits: &mut Vec
                 });
             ui.add_space(4.0);
             print_background(ui, page, edits);
-            headers(ui, state, sheet.doc.headers(), edits);
+            let own = |h: HeaderFooter| Edit::SetHeaders(Box::new(h));
+            headers(ui, state, "hf", sheet.doc.headers(), &own, edits);
+            super::page_sections::show(ui, state, sheet.doc.sections(), edits);
         });
     if !open {
         out.push(CommandId::DocPageSetupClose);
@@ -90,6 +92,7 @@ fn band(
     salt: &str,
     all: &HeaderFooter,
     pick: fn(&mut HeaderFooter) -> &mut PageText,
+    commit: &dyn Fn(HeaderFooter) -> Edit,
     edits: &mut Vec<CanvasCmd>,
 ) {
     let mut current = all.clone();
@@ -122,7 +125,7 @@ fn band(
                     1 => piece.centre = buffer,
                     _ => piece.right = buffer,
                 }
-                edits.push(CanvasCmd::Edit(Edit::SetHeaders(Box::new(next))));
+                edits.push(CanvasCmd::Edit(commit(next)));
             }
             if response.lost_focus() {
                 edits.push(CanvasCmd::Seal);
@@ -131,8 +134,16 @@ fn band(
     });
 }
 
-/// The header and footer section of the window.
-fn headers(ui: &mut egui::Ui, state: &AppState, all: &HeaderFooter, edits: &mut Vec<CanvasCmd>) {
+/// The header and footer editor. `commit` turns the changed setup into the edit that
+/// stores it (the worksheet's own, or one section's); `salt` keeps widget ids apart.
+pub(super) fn headers(
+    ui: &mut egui::Ui,
+    state: &AppState,
+    salt: &str,
+    all: &HeaderFooter,
+    commit: &dyn Fn(HeaderFooter) -> Edit,
+    edits: &mut Vec<CanvasCmd>,
+) {
     let heading = |ui: &mut egui::Ui, text: &str| {
         ui.label(
             RichText::new(text)
@@ -141,7 +152,10 @@ fn headers(ui: &mut egui::Ui, state: &AppState, all: &HeaderFooter, edits: &mut 
         );
     };
     ui.add_space(6.0);
-    heading(ui, "HEADER AND FOOTER  ({page}  {pages}  {title})");
+    heading(
+        ui,
+        "HEADER AND FOOTER  ({page}  {pages}  {title}  {section})",
+    );
     heading(
         ui,
         if all.different_first {
@@ -150,7 +164,14 @@ fn headers(ui: &mut egui::Ui, state: &AppState, all: &HeaderFooter, edits: &mut 
             "Header"
         },
     );
-    band(ui, "hf-header", all, |h| &mut h.header, edits);
+    band(
+        ui,
+        &format!("{salt}-header"),
+        all,
+        |h| &mut h.header,
+        commit,
+        edits,
+    );
     heading(
         ui,
         if all.different_first {
@@ -159,19 +180,40 @@ fn headers(ui: &mut egui::Ui, state: &AppState, all: &HeaderFooter, edits: &mut 
             "Footer"
         },
     );
-    band(ui, "hf-footer", all, |h| &mut h.footer, edits);
+    band(
+        ui,
+        &format!("{salt}-footer"),
+        all,
+        |h| &mut h.footer,
+        commit,
+        edits,
+    );
     let mut first = all.different_first;
     if ui.checkbox(&mut first, "Different first page").changed() {
         let mut next = all.clone();
         next.different_first = first;
-        edits.push(CanvasCmd::Edit(Edit::SetHeaders(Box::new(next))));
+        edits.push(CanvasCmd::Edit(commit(next)));
         edits.push(CanvasCmd::Seal);
     }
     if all.different_first {
         heading(ui, "Header, first page");
-        band(ui, "hf-first-header", all, |h| &mut h.first_header, edits);
+        band(
+            ui,
+            &format!("{salt}-first-header"),
+            all,
+            |h| &mut h.first_header,
+            commit,
+            edits,
+        );
         heading(ui, "Footer, first page");
-        band(ui, "hf-first-footer", all, |h| &mut h.first_footer, edits);
+        band(
+            ui,
+            &format!("{salt}-first-footer"),
+            all,
+            |h| &mut h.first_footer,
+            commit,
+            edits,
+        );
     }
 }
 

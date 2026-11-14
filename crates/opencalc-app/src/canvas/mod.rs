@@ -54,6 +54,8 @@ pub struct Env<'a> {
     /// Header and footer text, and the title its `{title}` field shows.
     pub headers: &'a opencalc_core::document::HeaderFooter,
     pub title: &'a str,
+    /// Section breaks: their names and own headers apply from their first page.
+    pub sections: &'a [opencalc_core::document::Section],
     pub output: &'a Output,
     /// Manual calculation and the results are out of date: draw them dimmed.
     pub stale: bool,

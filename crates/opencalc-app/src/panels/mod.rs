@@ -16,6 +16,7 @@ pub mod label;
 pub mod labels;
 pub mod matrix;
 pub mod options;
+pub mod page_sections;
 pub mod page_setup;
 pub mod picture_window;
 pub mod plot_view;
