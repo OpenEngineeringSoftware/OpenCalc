@@ -99,6 +99,8 @@ pub struct CanvasUi {
     /// The selected section marker (index into the worksheet's sections). Selecting
     /// a region or the blank page lets it go.
     pub section: Option<usize>,
+    /// While a section break is dragged: the document height of the pointer.
+    pub break_drag: Option<f32>,
     pub editing: Option<RegionId>,
     /// Characters to select when the editor next opens (a template just inserted).
     pub preselect: Option<(usize, usize)>,
@@ -146,6 +148,7 @@ impl Default for CanvasUi {
         CanvasUi {
             selection: Vec::new(),
             section: None,
+            break_drag: None,
             editing: None,
             preselect: None,
             text_sel: None,
@@ -269,7 +272,7 @@ pub fn show(
     }
 
     page_marks::paint(&painter, env, regions, &st.sizes, view, origin, pages);
-    section_markers::show(ui, &resp, (env, view, origin), st, pages, &mut cmds);
+    section_markers::show(ui, &resp, (env, view, origin), regions, st, &mut cmds);
     chrome::selection(&painter, env.paper, regions, view, origin, st);
 
     overlay::marks(ui, &painter, view, origin, regions, st, theme);

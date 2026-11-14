@@ -63,40 +63,6 @@ fn clicking_the_marker_selects_it_and_blank_page_lets_go() {
 }
 
 #[test]
-fn dragging_the_marker_moves_the_break_to_another_page_in_one_undo_step() {
-    use opencalc_core::document::{Point, RegionKind};
-    let mut h = Harness::new();
-    h.settle();
-    let (_, page_h) = h.sheet().doc.page().size();
-    // Content far down, so that pages 1 to 3 all exist.
-    h.app.state.sheets[0].add(
-        RegionKind::math("a := 1"),
-        Point::new(40.0, 2.0 * (page_h + GAP) + 50.0),
-    );
-    h.settle();
-    h.command(CommandId::DocSectionBreak);
-    assert_eq!(h.sheet().doc.sections()[0].start_page, 1);
-    let from = marker(&h, 1);
-    let to = marker(&h, 2);
-    h.frame_with(vec![Event::PointerMoved(from)]);
-    h.frame_with(vec![press(from)]);
-    for step in 1..=10 {
-        let at = from + (to - from) * (step as f32 / 10.0);
-        h.frame_with(vec![Event::PointerMoved(at)]);
-    }
-    h.frame_with(vec![release(to)]);
-    h.frame();
-    assert_eq!(h.sheet().doc.sections()[0].start_page, 2, "moved to page 3");
-    assert_eq!(h.sheet().canvas.section, Some(0));
-    h.command(CommandId::EditUndo);
-    assert_eq!(
-        h.sheet().doc.sections()[0].start_page,
-        1,
-        "the whole drag is one step"
-    );
-}
-
-#[test]
 fn delete_removes_the_selected_break() {
     use eframe::egui::{Key, Modifiers};
     let mut h = Harness::new();
@@ -154,4 +120,149 @@ fn a_click_between_two_blocks_then_a_break_splits_the_page_there() {
             "{id:?} at {y}"
         );
     }
+}
+
+/// The sample's blocks from top to bottom: title, F, b, A, ...
+fn blocks(h: &Harness) -> Vec<(opencalc_core::document::RegionId, f32)> {
+    let mut v: Vec<_> = h
+        .sheet()
+        .doc
+        .regions()
+        .iter()
+        .map(|r| (r.id, r.pos.y))
+        .collect();
+    v.sort_by(|a, b| a.1.total_cmp(&b.1));
+    v
+}
+
+fn y_of(h: &Harness, id: opencalc_core::document::RegionId) -> f32 {
+    h.sheet().doc.region(id).unwrap().pos.y
+}
+
+/// Click on blank page between two blocks and press Section Break there.
+fn break_between(h: &mut Harness, above: f32, below: f32) {
+    let at = h.sheet().view.doc_to_screen(
+        Pos2::new(20.0, (above + below) / 2.0),
+        h.app.state.viewport.min,
+    );
+    h.frame_with(vec![Event::PointerMoved(at)]);
+    h.frame_with(vec![press(at)]);
+    h.frame_with(vec![release(at)]);
+    h.frame();
+    h.command(CommandId::DocSectionBreak);
+}
+
+/// Press on the break's line, drag to document height `doc_y`, let go.
+fn drag_break_to(h: &mut Harness, doc_y: f32) {
+    let origin = h.app.state.viewport.min;
+    let strip = crate::canvas::page::break_strip(&h.sheet().view, &h.sheet().doc.page(), origin, 1);
+    let from = Pos2::new(strip.left() + 40.0, strip.center().y);
+    let to = h
+        .sheet()
+        .view
+        .doc_to_screen(Pos2::new(120.0, doc_y), origin);
+    h.frame_with(vec![Event::PointerMoved(from)]);
+    h.frame_with(vec![press(from)]);
+    for step in 1..=10 {
+        let at = from + (to - from) * (step as f32 / 10.0);
+        h.frame_with(vec![Event::PointerMoved(at)]);
+    }
+    h.frame_with(vec![release(to)]);
+    h.frame();
+    h.frame();
+}
+
+/// Zoomed out, with the gap between pages one and two in the middle of the window.
+fn look_at_the_gap(h: &mut Harness) {
+    h.command(CommandId::ZoomTo(40));
+    let (_, page_h) = h.sheet().doc.page().size();
+    let zoom = h.sheet().view.zoom;
+    h.app.state.sheets[0].view.offset.y = h.app.state.viewport.height() / 2.0 - page_h * zoom;
+    h.frame();
+}
+
+#[test]
+fn dragging_the_break_up_sends_the_block_it_passes_to_the_next_page_in_one_undo_step() {
+    let mut h = Harness::new();
+    h.settle();
+    h.app.state.snap = false;
+    let b = blocks(&h);
+    let (title, f, bar, a) = (b[0], b[1], b[2], b[3]);
+    break_between(&mut h, bar.1, a.1);
+    look_at_the_gap(&mut h);
+    let before: Vec<_> = blocks(&h);
+    // Up to between F and the block under it.
+    drag_break_to(&mut h, (f.1 + bar.1) / 2.0);
+    assert_eq!(y_of(&h, title.0), title.1);
+    assert_eq!(y_of(&h, f.0), f.1, "above the pointer: untouched");
+    let top = before.iter().find(|(id, _)| *id == a.0).unwrap().1;
+    assert_eq!(
+        y_of(&h, bar.0),
+        top,
+        "the block it passed takes the top of page two"
+    );
+    assert!(y_of(&h, a.0) > top, "what was there makes way");
+    assert_eq!(
+        h.sheet().canvas.section,
+        Some(0),
+        "the break is still selected"
+    );
+    assert_eq!(h.sheet().canvas.break_drag, None);
+    h.command(CommandId::EditUndo);
+    for (id, y) in before {
+        assert_eq!(y_of(&h, id), y, "one undo puts every block back");
+    }
+    assert_eq!(h.sheet().doc.sections().len(), 1, "and keeps the break");
+}
+
+#[test]
+fn dragging_the_break_down_pulls_the_block_it_passes_up_to_the_page_above() {
+    let mut h = Harness::new();
+    h.settle();
+    h.app.state.snap = false;
+    let b = blocks(&h);
+    let (bar, a) = (b[2], b[3]);
+    break_between(&mut h, bar.1, a.1);
+    look_at_the_gap(&mut h);
+    let a_now = y_of(&h, a.0);
+    // Down to just under the first block of page two.
+    drag_break_to(&mut h, a_now + 10.0);
+    let (_, page_h) = h.sheet().doc.page().size();
+    assert!(
+        y_of(&h, a.0) < page_h && y_of(&h, a.0) > bar.1,
+        "A is on page one now, after b: {}",
+        y_of(&h, a.0)
+    );
+    assert_eq!(y_of(&h, bar.0), bar.1, "b stays");
+}
+
+#[test]
+fn dragging_a_break_that_would_move_nothing_changes_nothing() {
+    let mut h = Harness::new();
+    h.settle();
+    h.app.state.snap = false;
+    let b = blocks(&h);
+    break_between(&mut h, b[2].1, b[3].1);
+    look_at_the_gap(&mut h);
+    let before = blocks(&h);
+    let (_, page_h) = h.sheet().doc.page().size();
+    // Into the gap itself: neither side has a block to hand over.
+    drag_break_to(&mut h, page_h + 8.0);
+    assert_eq!(blocks(&h), before);
+}
+
+#[test]
+fn the_same_drag_works_in_draft_view() {
+    let mut h = Harness::new();
+    h.settle();
+    h.app.state.snap = false;
+    let b = blocks(&h);
+    let (f, bar, a) = (b[1], b[2], b[3]);
+    break_between(&mut h, bar.1, a.1);
+    h.command(CommandId::ViewDraftView);
+    h.command(CommandId::GoToPage(0));
+    let top = y_of(&h, a.0);
+    drag_break_to(&mut h, (f.1 + bar.1) / 2.0);
+    assert_eq!(y_of(&h, bar.0), top, "b went to page two, as in page view");
+    assert_eq!(y_of(&h, f.0), f.1);
 }

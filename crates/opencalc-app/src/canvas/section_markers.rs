@@ -1,25 +1,28 @@
-//! Section break markers: a tab in the gap above the page a section starts on. Click
-//! one to select it (its settings open in the Properties panel), drag it to another
-//! page, press Delete to remove it.
+//! Section break markers: a blue line where one page ends and the next begins, with its
+//! name under it. Click it to select it (its settings open in the Properties panel),
+//! drag it up or down between the blocks to change what is on each side of it, press
+//! Delete to remove it.
+//!
+//! The same line is drawn in page view (across the gap between the pages) and in draft
+//! view (across the break). A drag shows a line following the pointer and tints the
+//! blocks that will change sides; the blocks move when the pointer is let go, as one
+//! undo step.
 
 use eframe::egui::{
-    Align2, FontId, Key, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui,
+    Align2, Color32, CursorIcon, FontId, Key, Painter, Pos2, Rect, Response, Sense, Stroke, Ui,
 };
-use opencalc_core::document::Section;
+use opencalc_core::document::{Region, Section};
 use opencalc_core::edit::Edit;
 
-use super::page::{break_strip, page_at};
+use super::adapt::rect_of;
+use super::page::break_strip;
 use super::view::CanvasView;
 use super::{CanvasCmd, CanvasUi, Env};
-use crate::theme::type_size;
+use crate::app::section_break::{page_of, plan_move};
 
-/// Below this many screen pixels the tab is too thin to hold text.
-const TEXT_ROOM: f32 = 12.0;
-/// Page view's caption under the line: its size, and the room it needs below the line.
+/// The caption under the line: its size, and the room it needs below the line.
 pub const CAPTION_SIZE: f32 = 10.0;
 const CAPTION_ROOM: f32 = 10.0;
-/// How much of the page width the tab takes, from the left edge.
-const TAB_SHARE: f32 = 0.6;
 
 /// What a marker says.
 pub fn caption(s: &Section) -> String {
@@ -30,28 +33,25 @@ pub fn caption(s: &Section) -> String {
     }
 }
 
-/// Where `sections[i]` ends up in the list after it moves to `start`: the list is kept
-/// in page order.
-pub fn index_after_move(sections: &[Section], i: usize, start: usize) -> usize {
-    sections
-        .iter()
-        .enumerate()
-        .filter(|(n, s)| *n != i && s.start_page < start)
-        .count()
+/// Where the line goes in the strip it is drawn in: a little above the middle, with the
+/// words under it.
+pub fn line_y(strip: Rect) -> f32 {
+    strip.top() + strip.height() * 0.4
 }
 
-/// The page the pointer is over. In draft view that is the page whose slice, or break
-/// line above it, the pointer is in.
-fn target_page(view: &CanvasView, env: &Env, p: Pos2, origin: Pos2, pages: usize) -> usize {
-    match &view.flow {
-        Some(f) => f.page_at_flat(view.screen_to_flat(p, origin).y),
-        None => page_at(&env.page, view.screen_to_doc(p, origin).y, pages),
+/// The colours of whatever the strip lies on: the dark desk between the pages in page
+/// view, the paper in draft view.
+fn colours<'a>(env: &'a Env) -> &'a crate::theme::Theme {
+    if env.draft {
+        env.paper
+    } else {
+        env.theme
     }
 }
 
-/// Page view: a blue line across the gap between the pages, and what it is under it.
+/// A blue line across the strip, and what the break is called under it.
 fn paint_line(painter: &Painter, env: &Env, strip: Rect, s: &Section, selected: bool) {
-    let theme = env.theme;
+    let theme = colours(env);
     if selected {
         painter.rect_filled(strip, 0.0, theme.selection.gamma_multiply(0.14));
     }
@@ -69,37 +69,46 @@ fn paint_line(painter: &Painter, env: &Env, strip: Rect, s: &Section, selected: 
     }
 }
 
-/// Where the line goes in a gap: in the middle of it, which is where one page ends and
-/// the next begins, with the words under it.
-pub fn line_y(strip: Rect) -> f32 {
-    strip.top() + strip.height() * 0.4
-}
-
-/// Draft view: a tab at the left of the shaded break line, on the paper.
-fn paint_tab(painter: &Painter, env: &Env, bar: Rect, s: &Section, selected: bool) {
-    let theme = env.paper;
-    painter.rect_filled(
-        bar,
-        2.0,
-        theme
-            .selection
-            .gamma_multiply(if selected { 0.45 } else { 0.22 }),
+/// While a break is dragged: a dashed line at the pointer, and the blocks that will
+/// change sides tinted.
+fn paint_drag(
+    painter: &Painter,
+    (env, view, origin): (&Env, &CanvasView, Pos2),
+    regions: &[Region],
+    st: &CanvasUi,
+    strip: Rect,
+    pointer_y: f32,
+    start_page: usize,
+) {
+    let theme = colours(env);
+    let moves = plan_move(
+        &env.page,
+        regions,
+        &st.sizes,
+        start_page,
+        pointer_y,
+        st.grid.step(),
     );
-    if selected {
-        painter.rect_stroke(
-            bar,
-            2.0,
-            Stroke::new(1.5_f32, theme.selection),
-            StrokeKind::Inside,
-        );
+    // Tint the blocks that change page, not the ones that only shift to make room.
+    for (id, to) in &moves {
+        let Some(r) = regions.iter().find(|r| r.id == *id) else {
+            continue;
+        };
+        if page_of(&env.page, r.pos.y) != page_of(&env.page, to.y) {
+            let screen = view.rect_to_screen(rect_of(r, &st.sizes), origin);
+            painter.rect_filled(screen, 2.0, theme.selection.gamma_multiply(0.2));
+        }
     }
-    if bar.height() >= TEXT_ROOM {
-        painter.text(
-            bar.left_center() + eframe::egui::Vec2::new(6.0, 0.0),
-            Align2::LEFT_CENTER,
-            caption(s),
-            FontId::proportional(type_size::SMALL),
-            theme.text,
+    let y = view.doc_to_screen(Pos2::new(0.0, pointer_y), origin).y;
+    let line = Stroke::new(2.0_f32, theme.selection.gamma_multiply(0.9));
+    let ends = [Pos2::new(strip.left(), y), Pos2::new(strip.right(), y)];
+    painter.extend(eframe::egui::Shape::dashed_line(&ends, line, 6.0, 4.0));
+    if moves.is_empty() {
+        // Nothing would change sides here: the line says so by being faint.
+        painter.hline(
+            strip.x_range(),
+            y,
+            Stroke::new(2.0_f32, Color32::from_black_alpha(40)),
         );
     }
 }
@@ -109,31 +118,23 @@ fn paint_tab(painter: &Painter, env: &Env, bar: Rect, s: &Section, selected: boo
 pub fn show(
     ui: &mut Ui,
     canvas: &Response,
-    (env, view, origin): (&Env, &CanvasView, Pos2),
+    scene: (&Env, &CanvasView, Pos2),
+    regions: &[Region],
     st: &mut CanvasUi,
-    pages: usize,
     cmds: &mut Vec<CanvasCmd>,
 ) {
+    let (env, view, origin) = scene;
     let list = env.sections;
     let mut hit = false;
+    let mut dragging: Option<(Rect, usize)> = None;
     for (i, s) in list.iter().enumerate() {
-        // The marker lives in the strip above the page: the gap in page view, the break
-        // line in draft view. The gap is all of it to click on; in draft view it is a tab
-        // at the left of the shaded break line.
+        // The strip above the page: the gap in page view, the break line in draft view.
         let strip = break_strip(view, &env.page, origin, s.start_page);
-        let bar = if env.draft {
-            Rect::from_min_max(
-                strip.min,
-                Pos2::new(strip.left() + strip.width() * TAB_SHARE, strip.bottom()),
-            )
-        } else {
-            strip
-        };
-        if !bar.intersects(ui.clip_rect()) {
+        if !strip.intersects(ui.clip_rect()) {
             continue;
         }
         let r = ui.interact(
-            bar,
+            strip,
             ui.id().with(("section-marker", i)),
             Sense::click_and_drag(),
         );
@@ -144,27 +145,33 @@ pub fn show(
         }
         if r.dragged() {
             if let Some(p) = r.interact_pointer_pos() {
-                let target = target_page(view, env, p, origin, pages).max(1);
-                if target != s.start_page && !list.iter().any(|o| o.start_page == target) {
-                    let mut next = list.to_vec();
-                    next[i].start_page = target;
-                    st.section = Some(index_after_move(list, i, target));
-                    cmds.push(CanvasCmd::Edit(Edit::SetSections(next)));
-                }
+                st.break_drag = Some(view.screen_to_doc(p, origin).y);
+                dragging = Some((strip, s.start_page));
             }
         }
         if r.drag_stopped() {
-            cmds.push(CanvasCmd::Seal);
+            if let Some(y) = st.break_drag.take() {
+                let moves = plan_move(
+                    &env.page,
+                    regions,
+                    &st.sizes,
+                    s.start_page,
+                    y,
+                    st.grid.step(),
+                );
+                if !moves.is_empty() {
+                    cmds.push(CanvasCmd::Edit(Edit::ShiftRegions { moves }));
+                }
+                cmds.push(CanvasCmd::Seal);
+            }
         }
         if r.hovered() || r.dragged() {
-            ui.ctx().set_cursor_icon(eframe::egui::CursorIcon::Grab);
+            ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
         }
-        let selected = st.section == Some(i);
-        if env.draft {
-            paint_tab(ui.painter(), env, bar, s, selected);
-        } else {
-            paint_line(ui.painter(), env, bar, s, selected);
-        }
+        paint_line(ui.painter(), env, strip, s, st.section == Some(i));
+    }
+    if let (Some((strip, page)), Some(y)) = (dragging, st.break_drag) {
+        paint_drag(ui.painter(), scene, regions, st, strip, y, page);
     }
     if canvas.clicked() && !hit {
         st.section = None;
@@ -189,13 +196,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_line_is_in_the_middle_of_the_gap_with_room_under_it_for_the_words() {
+    fn the_line_is_in_the_upper_middle_of_the_strip_with_room_under_it_for_the_words() {
         use eframe::egui::pos2;
-        let gap = Rect::from_min_max(pos2(0.0, 100.0), pos2(800.0, 124.0));
-        let y = line_y(gap);
-        assert!((y - gap.center().y).abs() < 3.0, "about halfway: {y}");
+        let strip = Rect::from_min_max(pos2(0.0, 100.0), pos2(800.0, 124.0));
+        let y = line_y(strip);
+        assert!(y > strip.top() + 5.0 && y < strip.center().y, "{y}");
         assert!(
-            gap.bottom() - y >= CAPTION_ROOM,
+            strip.bottom() - y >= CAPTION_ROOM,
             "the caption fits under the line"
         );
     }
@@ -204,17 +211,5 @@ mod tests {
     fn an_unnamed_break_says_so() {
         assert_eq!(caption(&Section::new("", 2)), "Section break");
         assert_eq!(caption(&Section::new("Annex", 2)), "Section: Annex");
-    }
-
-    #[test]
-    fn a_moved_break_keeps_its_place_in_the_order() {
-        let list = [
-            Section::new("a", 1),
-            Section::new("b", 3),
-            Section::new("c", 5),
-        ];
-        assert_eq!(index_after_move(&list, 0, 4), 1, "a moves past b");
-        assert_eq!(index_after_move(&list, 2, 2), 1, "c moves between a and b");
-        assert_eq!(index_after_move(&list, 1, 3), 1, "b stays");
     }
 }

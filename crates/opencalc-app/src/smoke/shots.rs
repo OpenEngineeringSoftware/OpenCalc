@@ -212,4 +212,23 @@ fn split_pictures() {
     h.command(CommandId::ViewDraftView);
     h.command(CommandId::GoToPage(0));
     save(&dir, "17-after-break-draft", &capture(&mut h));
+    // Mid-drag, in draft view: press on the line and move it up between two blocks.
+    let origin = h.app.state.viewport.min;
+    let strip = crate::canvas::page::break_strip(&h.sheet().view, &h.sheet().doc.page(), origin, 1);
+    let from = egui::pos2(strip.left() + 60.0, strip.center().y);
+    let to = h.sheet().view.doc_to_screen(
+        egui::pos2(120.0, (regions[1].1 + regions[2].1) / 2.0),
+        origin,
+    );
+    h.frame_with(vec![egui::Event::PointerMoved(from)]);
+    h.frame_with(vec![super::press(from)]);
+    for step in 1..=6 {
+        h.frame_with(vec![egui::Event::PointerMoved(
+            from + (to - from) * (step as f32 / 6.0),
+        )]);
+    }
+    save(&dir, "18-dragging-draft", &capture(&mut h));
+    h.frame_with(vec![super::release(to)]);
+    h.command(CommandId::ViewPageView);
+    save(&dir, "19-after-drag-page", &capture(&mut h));
 }

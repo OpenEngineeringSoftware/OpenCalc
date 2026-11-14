@@ -24,7 +24,7 @@ pub mod labels;
 mod options;
 pub(crate) mod page_thumbs;
 mod recovery;
-mod section_break;
+pub(crate) mod section_break;
 mod state;
 mod templates;
 pub mod thumbs;

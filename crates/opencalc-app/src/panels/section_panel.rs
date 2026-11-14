@@ -37,7 +37,7 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
     };
     ui.label(
         RichText::new(format!(
-            "Starts on page {}. Drag its marker on the page to move it.",
+            "Starts on page {}. Drag the line on the page between blocks to change what is above and below it.",
             section.start_page + 1
         ))
         .size(type_size::SMALL)

@@ -138,14 +138,6 @@ impl Flow {
         s.start + (flat - s.flat)
     }
 
-    /// The page whose slice, or break line above it, holds flat y `flat`.
-    pub fn page_at_flat(&self, flat: f32) -> usize {
-        self.slices
-            .iter()
-            .rposition(|s| s.flat - BREAK <= flat)
-            .unwrap_or(0)
-    }
-
     /// A document rectangle's flat counterpart.
     pub fn rect_to_flat(&self, r: Rect) -> Rect {
         Rect::from_min_max(
@@ -262,14 +254,5 @@ mod tests {
             f.to_flat(20.0) >= TOP_PAD - 0.01,
             "kept clear of the sheet's top edge"
         );
-    }
-
-    #[test]
-    fn the_break_line_belongs_to_the_page_below_it() {
-        let f = flow(&doc_with(&[100.0]), 2);
-        let (y0, y1) = f.break_above(1).unwrap();
-        assert_eq!(f.page_at_flat((y0 + y1) / 2.0), 1);
-        assert_eq!(f.page_at_flat(y0 - 1.0), 0);
-        assert_eq!(f.page_at_flat(y1 + 5.0), 1);
     }
 }

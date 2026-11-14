@@ -98,12 +98,29 @@ fn paint_flow_labels(painter: &Painter, view: &CanvasView, origin: Pos2, env: &E
         let Some((y0, y1)) = flow.break_above(k) else {
             continue;
         };
-        let right = view.flat_to_screen(Pos2::new(w, (y0 + y1) / 2.0), origin);
+        // A section break's line runs through the strip, so the label goes under it,
+        // on the row of the break's own caption.
+        let broken = env.sections.iter().any(|s| s.start_page == k);
+        let (anchor, y, font) = if broken {
+            let strip = super::page::break_strip(view, &env.page, origin, k);
+            (
+                Align2::RIGHT_TOP,
+                super::section_markers::line_y(strip) + 2.0,
+                FontId::proportional(super::section_markers::CAPTION_SIZE),
+            )
+        } else {
+            (
+                Align2::RIGHT_CENTER,
+                view.flat_to_screen(Pos2::new(w, (y0 + y1) / 2.0), origin).y,
+                font.clone(),
+            )
+        };
+        let x = view.flat_to_screen(Pos2::new(w, y0), origin).x - 6.0;
         painter.text(
-            right - eframe::egui::Vec2::new(6.0, 0.0),
-            Align2::RIGHT_CENTER,
+            Pos2::new(x, y),
+            anchor,
             page_label(env.sections, k - 1),
-            font.clone(),
+            font,
             colour,
         );
     }

@@ -7,6 +7,7 @@
 
 use opencalc_core::document::{PageSetup, Point, Region, RegionId, Section};
 
+use crate::canvas::adapt::{rect_of, Sizes};
 use crate::canvas::page::GAP;
 
 /// What inserting a break changes.
@@ -78,6 +79,105 @@ pub fn plan(setup: &PageSetup, regions: &[Region], sections: &[Section], cursor_
         start,
         moves,
         sections: opencalc_core::document::sanitised_sections(&list),
+    }
+}
+
+/// Space left between the blocks that meet at a moved break, in grid steps.
+const GAP_STEPS: f32 = 2.0;
+
+/// What dragging the break that starts page `start` to document height `pointer_y`
+/// moves. The break stays on its page; the blocks next to it change sides.
+///
+/// - The pointer is on the page above, higher than some of its blocks: those blocks go
+///   onto the break's page, ahead of what is there, which moves down to make room.
+/// - The pointer is on the break's page, lower than some of its blocks: those blocks go
+///   up to the end of the page above, and the rest of the page closes up.
+///
+/// Distances between the blocks that move are kept, and so is their place on the grid.
+/// A pointer on a farther page counts as the nearest edge of the two pages.
+pub fn plan_move(
+    setup: &PageSetup,
+    regions: &[Region],
+    sizes: &Sizes,
+    start: usize,
+    pointer_y: f32,
+    step: f32,
+) -> Vec<(RegionId, Point)> {
+    if start == 0 || step <= 0.0 || step.is_nan() {
+        return Vec::new();
+    }
+    let stride = setup.size().1 + GAP;
+    let above = start - 1;
+    // The top of a page's text area, where its grid starts.
+    let top_of = |k: usize| k as f32 * stride + setup.margin();
+    let gap = step * GAP_STEPS;
+    let on_page = |k: usize| regions.iter().filter(move |r| page_of(setup, r.pos.y) == k);
+    let bottom = |r: &Region| rect_of(r, sizes).max.y;
+    let first_top = |list: &[&Region]| list.iter().map(|r| r.pos.y).fold(f32::INFINITY, f32::min);
+    let pk = page_of(setup, pointer_y);
+    if pk <= above {
+        // Up: blocks of the page above, from the pointer down, go onto this page.
+        let from = if pk < above {
+            f32::NEG_INFINITY
+        } else {
+            pointer_y
+        };
+        let moving: Vec<&Region> = on_page(above).filter(|r| r.pos.y >= from).collect();
+        if moving.is_empty() {
+            return Vec::new();
+        }
+        let first = first_top(&moving);
+        let last = moving
+            .iter()
+            .map(|r| bottom(r))
+            .fold(f32::NEG_INFINITY, f32::max);
+        let here: Vec<&Region> = on_page(start).collect();
+        let target = if here.is_empty() {
+            top_of(start)
+        } else {
+            first_top(&here)
+        };
+        // How far what is already here makes way: the moved span and a gap, in whole steps.
+        let slot = ((last - first + gap) / step).ceil() * step;
+        let lift = target - first;
+        moving
+            .iter()
+            .map(|r| (r.id, Point::new(r.pos.x, r.pos.y + lift)))
+            .chain(
+                here.iter()
+                    .map(|r| (r.id, Point::new(r.pos.x, r.pos.y + slot))),
+            )
+            .collect()
+    } else {
+        // Down: blocks of this page, down to the pointer, go up to the page above.
+        let to = if pk > start { f32::INFINITY } else { pointer_y };
+        let (moving, rest): (Vec<&Region>, Vec<&Region>) =
+            on_page(start).partition(|r| r.pos.y < to);
+        if moving.is_empty() {
+            return Vec::new();
+        }
+        let first = first_top(&moving);
+        let end_above = on_page(above).map(bottom).fold(f32::NEG_INFINITY, f32::max);
+        let new_top = if end_above.is_finite() {
+            top_of(above) + ((end_above + gap - top_of(above)) / step).ceil().max(0.0) * step
+        } else {
+            top_of(above)
+        };
+        let lift = new_top - first;
+        // What stays closes up into the place the first moved block had.
+        let close = if rest.is_empty() {
+            0.0
+        } else {
+            first - first_top(&rest)
+        };
+        moving
+            .iter()
+            .map(|r| (r.id, Point::new(r.pos.x, r.pos.y + lift)))
+            .chain(
+                rest.iter()
+                    .map(|r| (r.id, Point::new(r.pos.x, r.pos.y + close))),
+            )
+            .collect()
     }
 }
 
@@ -288,5 +388,136 @@ mod command_tests {
             s.sheets[0].canvas.insert_at,
             Pos2::new(margin, page_top(&s, 1) + margin)
         );
+    }
+}
+
+/// Dragging a break between blocks.
+#[cfg(test)]
+mod move_tests {
+    use super::*;
+    use opencalc_core::document::{RegionKind, Worksheet};
+    use opencalc_core::edit::Edit;
+
+    const STEP: f32 = 12.0;
+
+    /// Blocks A, B and C on page one at 100, 200 and 300, and D at the top of page two.
+    fn sheet() -> (Worksheet, [RegionId; 4]) {
+        let mut doc = Worksheet::new("t");
+        let stride = doc.page().size().1 + GAP;
+        let top = stride + doc.page().margin();
+        let ys = [100.0, 200.0, 300.0, top];
+        let mut ids = [RegionId(0); 4];
+        for (n, y) in ys.into_iter().enumerate() {
+            let r = doc.new_region(RegionKind::math("a := 1"), Point::new(100.0, y));
+            ids[n] = r.id;
+            doc.apply(Edit::InsertRegions {
+                regions: vec![(n, r)],
+            })
+            .unwrap();
+        }
+        (doc, ids)
+    }
+
+    fn run(doc: &Worksheet, pointer_y: f32) -> Vec<(RegionId, Point)> {
+        plan_move(
+            &doc.page(),
+            doc.regions(),
+            &Sizes::new(),
+            1,
+            pointer_y,
+            STEP,
+        )
+    }
+
+    fn y(moves: &[(RegionId, Point)], id: RegionId) -> Option<f32> {
+        moves.iter().find(|(i, _)| *i == id).map(|(_, p)| p.y)
+    }
+
+    #[test]
+    fn dragging_up_past_a_block_sends_it_to_the_next_page_ahead_of_what_is_there() {
+        let (doc, [a, b, c, d]) = sheet();
+        // The pointer is between B and C, on page one.
+        let m = run(&doc, 250.0);
+        assert_eq!(y(&m, a), None);
+        assert_eq!(y(&m, b), None);
+        let top = doc.regions()[3].pos.y;
+        assert_eq!(y(&m, c), Some(top), "C takes the top of page two");
+        assert!(y(&m, d).unwrap() > top + 20.0, "D makes way for it");
+        // D moved by whole grid steps, so it is still on the lattice.
+        let shift = y(&m, d).unwrap() - top;
+        assert!(
+            (shift / STEP - (shift / STEP).round()).abs() < 1e-3,
+            "{shift}"
+        );
+    }
+
+    #[test]
+    fn dragging_further_up_sends_more_blocks_and_keeps_their_distances() {
+        let (doc, [_, b, c, _]) = sheet();
+        let m = run(&doc, 150.0);
+        assert!((y(&m, c).unwrap() - y(&m, b).unwrap() - 100.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn dragging_down_into_page_two_pulls_the_blocks_above_the_pointer_up_to_page_one() {
+        let (doc, [_, _, c, d]) = sheet();
+        let below_d = doc.regions()[3].pos.y + 5.0;
+        let m = run(&doc, below_d);
+        let new_d = y(&m, d).unwrap();
+        assert!(
+            new_d > 300.0 && new_d < 600.0,
+            "D follows C on page one: {new_d}"
+        );
+        assert_eq!(y(&m, c), None, "page one's own blocks stay put");
+    }
+
+    #[test]
+    fn the_rest_of_the_page_closes_up_after_a_block_leaves_it() {
+        let (mut doc, [_, _, _, d]) = sheet();
+        let stride = doc.page().size().1 + GAP;
+        let second = doc.new_region(
+            RegionKind::math("b := 2"),
+            Point::new(100.0, stride + 200.0),
+        );
+        let e = second.id;
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(4, second)],
+        })
+        .unwrap();
+        let d_top = doc.region(d).unwrap().pos.y;
+        let m = run(&doc, d_top + 40.0);
+        assert_eq!(y(&m, e), Some(d_top), "E takes the place D had");
+    }
+
+    #[test]
+    fn a_pointer_in_the_gap_or_above_the_first_block_moves_nothing() {
+        let (doc, _) = sheet();
+        let (_, h) = doc.page().size();
+        assert!(
+            run(&doc, h + 5.0).is_empty(),
+            "the gap is the page above's end"
+        );
+        let top = doc.regions()[3].pos.y;
+        assert!(
+            run(&doc, top - 0.5).is_empty(),
+            "nothing above the pointer to pull up"
+        );
+    }
+
+    #[test]
+    fn a_pointer_on_a_far_page_counts_as_the_nearest_edge() {
+        let (doc, [a, b, c, _]) = sheet();
+        let m = run(&doc, -500.0);
+        assert!(
+            y(&m, a).is_some() && y(&m, b).is_some() && y(&m, c).is_some(),
+            "all of page one goes"
+        );
+    }
+
+    #[test]
+    fn a_break_on_the_first_page_cannot_be_moved() {
+        let (doc, _) = sheet();
+        let m = plan_move(&doc.page(), doc.regions(), &Sizes::new(), 0, 100.0, STEP);
+        assert!(m.is_empty());
     }
 }
