@@ -1,4 +1,4 @@
-//! Draft view: pages run on with their unused space cut, and everything still lands
+//! Draft view: pages run on, each cut at its break line, and everything still lands
 //! where the pointer says.
 
 #![cfg(test)]
@@ -27,6 +27,16 @@ fn three_pages() -> (Harness, Vec<RegionId>) {
             )
         })
         .collect();
+    // A break after each of the first two pages, near the top of the text, so the
+    // unused rest of each page is cut in draft view.
+    let breaks = (1..=2)
+        .map(|n| {
+            let mut b = Section::new("", n);
+            b.at = Some(200.0);
+            b
+        })
+        .collect();
+    h.app.state.sheets[0].edit(Edit::SetSections(breaks));
     h.settle();
     h.command(CommandId::ViewDraftView);
     // Zoomed out so the later pages are on the screen to be clicked.
@@ -91,7 +101,10 @@ fn dragging_in_draft_view_moves_a_region_by_what_the_pointer_moved() {
 #[test]
 fn breaks_are_drawn_and_a_section_marker_works_on_the_break_line() {
     let (mut h, _) = three_pages();
-    h.app.state.sheets[0].edit(Edit::SetSections(vec![Section::new("Annex", 2)]));
+    let mut annex = Section::new("Annex", 2);
+    annex.at = Some(200.0);
+    let first = h.sheet().doc.sections()[0].clone();
+    h.app.state.sheets[0].edit(Edit::SetSections(vec![first, annex]));
     h.frame();
     h.frame();
     let strip = crate::canvas::page::break_strip(
@@ -107,7 +120,7 @@ fn breaks_are_drawn_and_a_section_marker_works_on_the_break_line() {
     h.frame();
     assert_eq!(
         h.sheet().canvas.section,
-        Some(0),
+        Some(1),
         "the marker on the break is clickable"
     );
 }
