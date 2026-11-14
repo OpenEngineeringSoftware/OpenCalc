@@ -160,6 +160,19 @@ with a shade, an exact RGBA value, or Automatic, as in common office programs.
 - [ ] A right-click menu with the draw-order commands.
 - [x] Lines and arrows in Draw > Shapes.
 
+## Dynamic sheets (L, proposal)
+
+Design in `DYNAMIC_SHEETS.md`; nothing is built and ten decisions are open (its section 9).
+Each phase lands on its own branch.
+
+- [ ] 1. Make pages visible: page numbers, shaded gap, "Page n of m", manual page break, straddle warning.
+- [ ] 2. Variable registry, document properties, field resolver, Variables panel, recall rules.
+- [ ] 3. Sections and the Document / Template views (Fixed sections), layout templates.
+- [ ] 4. Scoped evaluation, driver table, Repeating sections, instance stepper.
+- [ ] 5. Collections and fan-in (`result.max`, `max_at`), failed-instance handling.
+- [ ] 6. Export and headers per instance; range driver; Excel import.
+- [ ] 7. Per-instance overrides and review mode.
+
 ## Out of scope for now
 
 Symbolic engine (`->`), `pdesolve`, DOE, signal/image-processing library, Fourier and

@@ -70,6 +70,8 @@ Categories: **Core** (required for v1), **Secondary** (nice to have), **Advanced
 | Locked areas and worksheet protection | Secondary | Stops accidental edits to a finished calculation. |
 | Ruler and guidelines | Secondary | |
 | Page view and page breaks | Secondary | Affects PDF export. |
+| Sections, templates and repeating sheets driven by a table | Secondary | Proposal: `DYNAMIC_SHEETS.md`. |
+| Document variables and fields (properties, recalled values, collections) | Secondary | Proposal: `DYNAMIC_SHEETS.md`. |
 | Auto-save | Secondary | |
 | Templates / standard calculation worksheets | Secondary | Reusable templates for repeat checks. |
 
