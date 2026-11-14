@@ -25,6 +25,8 @@ const MIN_SLICE: f32 = 160.0;
 const PAD: f32 = 16.0;
 /// Blank room under the last page's content, to add more.
 const TAIL: f32 = 200.0;
+/// Space kept above the highest region of a page, under the break.
+const TOP_PAD: f32 = 12.0;
 
 /// The part of the document that shows for one page.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,17 +41,6 @@ pub struct Slice {
 impl Slice {
     fn flat_end(&self) -> f32 {
         self.flat + (self.end - self.start)
-    }
-
-    /// Flat y where the margin guides and the grid begin. The first page has a top
-    /// margin, a blank band above them as in page view; the later pages start under
-    /// the break, which stands in for their top margin.
-    pub fn guide_top(&self, first: bool, margin: f32) -> f32 {
-        if first {
-            (self.flat + margin).min(self.flat_end())
-        } else {
-            self.flat
-        }
     }
 }
 
@@ -85,14 +76,11 @@ impl Flow {
         let mut slices = Vec::with_capacity(pages);
         let mut flat = 0.0_f32;
         for k in 0..pages {
-            // The first page shows from the top of the paper; the others from their
-            // top margin, so the break is followed at once by the content.
+            // Every page shows from its first content, or from where its top margin
+            // would end if that is higher: draft view has no header band, so the
+            // first page starts like the rest, and a break is followed by content.
             let page_top = k as f32 * stride;
-            let start = if k == 0 {
-                0.0_f32.min(top[0])
-            } else {
-                (page_top + margin).min(top[k])
-            };
+            let start = (page_top + margin).min(top[k]) - TOP_PAD;
             let pad = if k + 1 == pages { TAIL } else { PAD };
             let end = if bottom[k].is_finite() {
                 bottom[k] + pad
@@ -191,11 +179,16 @@ mod tests {
     }
 
     #[test]
-    fn one_page_shows_from_the_top_and_leaves_room_to_add() {
+    fn one_page_shows_from_its_first_content_and_leaves_room_to_add() {
         let doc = doc_with(&[100.0]);
         let f = flow(&doc, 1);
         let s = f.slice(0).unwrap();
-        assert_eq!((s.start, s.flat), (0.0, 0.0));
+        let margin = PageSetup::default().margin();
+        assert_eq!(s.flat, 0.0);
+        assert!(
+            (s.start - (margin - TOP_PAD)).abs() < 0.01,
+            "from the top margin on, not the paper's edge"
+        );
         assert!(s.end > 100.0 + TAIL - 1.0, "room under the last region");
     }
 
@@ -255,19 +248,20 @@ mod tests {
         for k in 1..3 {
             let s = f.slice(k).unwrap();
             assert!(s.end - s.start >= MIN_SLICE, "page {k}");
-            assert!((s.start - (k as f32 * stride + PageSetup::default().margin())).abs() < 0.01);
+            let expect = k as f32 * stride + PageSetup::default().margin() - TOP_PAD;
+            assert!((s.start - expect).abs() < 0.01);
         }
     }
 
     #[test]
-    fn only_the_first_page_keeps_a_top_margin_band() {
-        let f = flow(&doc_with(&[100.0]), 2);
-        let margin = PageSetup::default().margin();
-        let (a, b) = (f.slice(0).unwrap(), f.slice(1).unwrap());
-        assert_eq!(a.guide_top(true, margin), a.flat + margin);
-        assert_eq!(b.guide_top(false, margin), b.flat, "right under the break");
-        // A margin taller than the slice cannot push the guides past its end.
-        assert_eq!(a.guide_top(true, 1.0e6), a.flat_end());
+    fn content_above_the_top_margin_is_not_cut_off() {
+        // A region in the header band of page one: the slice starts above it.
+        let f = flow(&doc_with(&[20.0]), 1);
+        assert!(f.slice(0).unwrap().start <= 20.0 - TOP_PAD + 0.01);
+        assert!(
+            f.to_flat(20.0) >= TOP_PAD - 0.01,
+            "kept clear of the sheet's top edge"
+        );
     }
 
     #[test]
