@@ -107,3 +107,51 @@ fn delete_removes_the_selected_break() {
     assert!(h.sheet().doc.sections().is_empty());
     assert_eq!(h.sheet().canvas.section, None);
 }
+
+#[test]
+fn a_click_between_two_blocks_then_a_break_splits_the_page_there() {
+    let mut h = Harness::new();
+    h.settle();
+    h.app.state.snap = false;
+    // The first two blocks of the sample, top to bottom.
+    let mut regions: Vec<_> = h
+        .sheet()
+        .doc
+        .regions()
+        .iter()
+        .map(|r| (r.id, r.pos.y))
+        .collect();
+    regions.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let (above, below) = (regions[1], regions[2]);
+    // Click on blank page, to the left of everything, halfway between them.
+    let doc_y = (above.1 + below.1) / 2.0;
+    let at = h
+        .sheet()
+        .view
+        .doc_to_screen(Pos2::new(20.0, doc_y), h.app.state.viewport.min);
+    h.frame_with(vec![Event::PointerMoved(at)]);
+    h.frame_with(vec![press(at)]);
+    h.frame_with(vec![release(at)]);
+    h.frame();
+    h.command(CommandId::DocSectionBreak);
+    let top_of_page_two = page_rect(&h.sheet().doc.page(), 1).min.y;
+    let y_of = |h: &Harness, id| h.sheet().doc.region(id).unwrap().pos.y;
+    assert_eq!(
+        y_of(&h, above.0),
+        above.1,
+        "the block above the click stays"
+    );
+    assert!(
+        y_of(&h, below.0) > top_of_page_two,
+        "the block below it is on page two: {} against {top_of_page_two}",
+        y_of(&h, below.0)
+    );
+    // Every block that was lower down went with it.
+    for (id, y) in &regions {
+        assert_eq!(
+            y_of(&h, *id) > top_of_page_two,
+            *y >= doc_y,
+            "{id:?} at {y}"
+        );
+    }
+}

@@ -57,6 +57,7 @@ impl RunKey {
             Edit::SetResultFormat { id, .. } => Some(RunKey::Format(*id)),
             Edit::SetLabel { id, .. } => Some(RunKey::Label(*id)),
             Edit::InsertRegions { .. }
+            | Edit::ShiftRegions { .. }
             | Edit::DeleteRegions { .. }
             | Edit::SetPicture { .. }
             | Edit::SetZ { .. }

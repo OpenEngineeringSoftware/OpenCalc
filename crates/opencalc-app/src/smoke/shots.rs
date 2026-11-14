@@ -174,3 +174,42 @@ fn dock_pictures() {
     h.app.state.sheets[0].canvas.section = None;
     save(&dir, "14-break-unselected", &capture(&mut h));
 }
+
+/// A page split at the cursor: before and after pressing Section Break.
+#[test]
+#[ignore]
+fn split_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.app.state.default_layout();
+    h.app.state.snap = false;
+    h.frame();
+    let mut regions: Vec<_> = h
+        .sheet()
+        .doc
+        .regions()
+        .iter()
+        .map(|r| (r.id, r.pos.y))
+        .collect();
+    regions.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let doc_y = (regions[2].1 + regions[3].1) / 2.0;
+    let at = h
+        .sheet()
+        .view
+        .doc_to_screen(egui::pos2(20.0, doc_y), h.app.state.viewport.min);
+    h.frame_with(vec![egui::Event::PointerMoved(at)]);
+    h.frame_with(vec![super::press(at)]);
+    h.frame_with(vec![super::release(at)]);
+    save(&dir, "15-cursor-placed", &capture(&mut h));
+    h.command(CommandId::DocSectionBreak);
+    h.app.state.sheets[0].view.offset.y += 330.0;
+    save(&dir, "16-after-break-page", &capture(&mut h));
+    h.command(CommandId::ViewDraftView);
+    h.command(CommandId::GoToPage(0));
+    save(&dir, "17-after-break-draft", &capture(&mut h));
+}

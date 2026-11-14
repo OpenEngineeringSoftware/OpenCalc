@@ -1,6 +1,6 @@
 //! The small state changes that `dispatch` hands off to: unit system, page setup, separating regions, the drawing tool and zoom.
 
-use opencalc_core::document::{PageSetup, Section, ShapeKind};
+use opencalc_core::document::{PageSetup, ShapeKind};
 use opencalc_core::edit::Edit;
 use opencalc_core::registry::UnitSystem;
 
@@ -86,28 +86,43 @@ pub(super) fn zoom_by(state: &mut AppState, factor: f32) {
     }
 }
 
-/// Start a new section on the page after the one in view (the next free page if a
-/// section already starts there), and select its marker. The page exists from then on.
+/// Put a section break at the insertion point: the crosshair, or just under what is
+/// selected. A new page starts there, and what was below the point moves onto it
+/// (see `section_break`). One undo step. The break is selected, the view scrolled to it,
+/// and the insertion point put at the top of the new page to carry on writing.
 pub(super) fn add_section_break(state: &mut AppState) {
     let Some(i) = state.active else { return };
-    let mut start = state.page.0.max(1);
     let sheet = &mut state.sheets[i];
-    let mut list = sheet.doc.sections().to_vec();
-    while list.iter().any(|s| s.start_page == start) {
-        start += 1;
+    let sizes = &sheet.canvas.sizes;
+    let cursor_y = sheet
+        .canvas
+        .selection
+        .iter()
+        .filter_map(|id| sheet.doc.region(*id))
+        .map(|r| crate::canvas::adapt::rect_of(r, sizes).max.y)
+        .reduce(f32::max)
+        .unwrap_or(sheet.canvas.insert_at.y);
+    let setup = sheet.doc.page();
+    let plan =
+        super::section_break::plan(&setup, sheet.doc.regions(), sheet.doc.sections(), cursor_y);
+    let mut edits = Vec::new();
+    if !plan.moves.is_empty() {
+        edits.push(Edit::ShiftRegions { moves: plan.moves });
     }
-    list.push(Section::new("", start));
+    edits.push(Edit::SetSections(plan.sections));
     sheet.seal();
-    sheet.edit(Edit::SetSections(list));
+    sheet.edit(Edit::Batch(edits));
     sheet.seal();
+    let start = plan.start;
     sheet.canvas.section = sheet
         .doc
         .sections()
         .iter()
         .position(|s| s.start_page == start);
     sheet.canvas.selection.clear();
+    let page = crate::canvas::page::page_rect(&setup, start);
+    sheet.canvas.insert_at = eframe::egui::Pos2::new(setup.margin(), page.min.y + setup.margin());
     // The new page is usually below the screen: scroll so its marker is in view.
-    let page = crate::canvas::page::page_rect(&sheet.doc.page(), start);
     let zoom = sheet.view.zoom;
     sheet.view.offset.y = (crate::canvas::page::GAP + 12.0) * zoom - page.min.y * zoom;
 }

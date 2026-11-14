@@ -34,6 +34,12 @@ pub enum Edit {
     MoveRegions {
         moves: Vec<(RegionId, Point)>,
     },
+    /// Move regions as part of laying out the pages, such as a section break pushing
+    /// the content below it onto a new page. Unlike [`Edit::MoveRegions`] it moves
+    /// locked regions too: a lock protects what a region says, not where the pages fall.
+    ShiftRegions {
+        moves: Vec<(RegionId, Point)>,
+    },
     SetMathSource {
         id: RegionId,
         source: String,
@@ -208,7 +214,12 @@ impl Worksheet {
         match edit {
             Edit::InsertRegions { regions } => self.insert(regions),
             Edit::DeleteRegions { ids } => self.delete(ids),
-            Edit::MoveRegions { moves } => self.move_regions(moves),
+            Edit::MoveRegions { moves } => self
+                .move_regions(moves, true)
+                .map(|moves| Edit::MoveRegions { moves }),
+            Edit::ShiftRegions { moves } => self
+                .move_regions(moves, false)
+                .map(|moves| Edit::ShiftRegions { moves }),
             Edit::SetZ { moves } => self.set_z(moves),
             Edit::SetMathSource { id, source } => self.set_math_source(*id, source),
             Edit::SetLabel { id, label } => self.set_label(*id, label),
@@ -354,7 +365,13 @@ impl Worksheet {
         Ok(Edit::SetZ { moves: undo })
     }
 
-    fn move_regions(&mut self, moves: &[(RegionId, Point)]) -> Result<Edit, EditError> {
+    /// Move the regions; with `respect_locks`, a locked one stops the whole move. The
+    /// result is what puts them back.
+    fn move_regions(
+        &mut self,
+        moves: &[(RegionId, Point)],
+        respect_locks: bool,
+    ) -> Result<Vec<(RegionId, Point)>, EditError> {
         for (k, (id, _)) in moves.iter().enumerate() {
             if moves[..k].iter().any(|(other, _)| other == id) {
                 return Err(EditError::Duplicate(*id));
@@ -362,14 +379,16 @@ impl Worksheet {
             if self.region(*id).is_none() {
                 return Err(EditError::NoSuchRegion(*id));
             }
-            self.unlocked(*id)?;
+            if respect_locks {
+                self.unlocked(*id)?;
+            }
         }
         let mut undo = Vec::with_capacity(moves.len());
         for (id, to) in moves {
             let region = self.region_mut(*id)?;
             undo.push((*id, std::mem::replace(&mut region.pos, *to)));
         }
-        Ok(Edit::MoveRegions { moves: undo })
+        Ok(undo)
     }
 }
 
