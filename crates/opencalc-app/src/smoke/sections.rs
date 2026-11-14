@@ -473,3 +473,26 @@ fn the_wheel_scrolls_the_page_when_the_pointer_is_over_the_break_line() {
         );
     }
 }
+
+#[test]
+fn a_block_dragged_down_across_the_break_in_draft_view_is_still_on_a_page() {
+    let mut h = Harness::new();
+    h.settle();
+    h.app.state.snap = false;
+    let b = blocks(&h);
+    break_between(&mut h, b[2].1, b[3].1);
+    h.command(CommandId::ViewDraftView);
+    h.command(CommandId::GoToPage(0));
+    h.command(CommandId::ZoomTo(100));
+    h.frame();
+    let id = b[2].0;
+    h.drag(id);
+    h.drag(id);
+    let y = y_of(&h, id);
+    let sheet = h.sheet();
+    let flow = sheet.view.flow.as_ref().unwrap();
+    assert!(
+        (flow.to_doc(flow.to_flat(y)) - y).abs() < 0.01,
+        "the block at {y} is not in the part that is cut out"
+    );
+}

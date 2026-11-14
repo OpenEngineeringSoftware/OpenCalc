@@ -121,15 +121,18 @@ impl Flow {
         Some((s.flat - BREAK, s.flat))
     }
 
-    /// Document y to flat y. A y before the first slice or past the end of one stays
-    /// with the nearest slice above it, so nothing is ever lost.
+    /// Document y to flat y. A y before the first slice stays with it. A y in the part
+    /// of the document that is cut out (under a page's break line, before the next
+    /// page's first row) is drawn at the top of the next page, so nothing is ever
+    /// hidden.
     pub fn to_flat(&self, y: f32) -> f32 {
-        let s = self
-            .slices
-            .iter()
-            .rev()
-            .find(|s| s.start <= y)
-            .unwrap_or(&self.slices[0]);
+        let k = self.slices.iter().rposition(|s| s.start <= y).unwrap_or(0);
+        let s = &self.slices[k];
+        if y > s.end {
+            if let Some(next) = self.slices.get(k + 1) {
+                return next.flat;
+            }
+        }
         s.flat + (y - s.start)
     }
 
@@ -144,12 +147,23 @@ impl Flow {
         s.start + (flat - s.flat)
     }
 
-    /// A document rectangle's flat counterpart.
+    /// Where document y `y` is after the pointer has moved it `dy` on the screen (in
+    /// document units): the move is made in flat space, so a block follows the pointer
+    /// across a break line and lands on the page under it, never in the cut-out part.
+    pub fn shift(&self, y: f32, dy: f32) -> f32 {
+        let f = self.to_flat(y) + dy;
+        let k = self.slices.iter().rposition(|s| s.flat <= f).unwrap_or(0);
+        let s = &self.slices[k];
+        if f - s.flat > s.end - s.start {
+            return self.slices.get(k + 1).map_or(s.end, |n| n.start + TOP_PAD);
+        }
+        s.start + (f - s.flat)
+    }
+
+    /// A document rectangle's flat counterpart: the same size, where its top is drawn.
     pub fn rect_to_flat(&self, r: Rect) -> Rect {
-        Rect::from_min_max(
-            eframe::egui::pos2(r.min.x, self.to_flat(r.min.y)),
-            eframe::egui::pos2(r.max.x, self.to_flat(r.max.y)),
-        )
+        let top = self.to_flat(r.min.y);
+        Rect::from_min_size(eframe::egui::pos2(r.min.x, top), r.size())
     }
 }
 
@@ -270,5 +284,39 @@ mod tests {
         let (_, h) = PageSetup::default().size();
         let f = flow(&doc_with(&[h - 20.0]), 1);
         assert!(f.slice(0).unwrap().end > h - 20.0);
+    }
+
+    #[test]
+    fn what_lies_in_the_cut_out_part_is_drawn_at_the_top_of_the_next_page() {
+        let (_, h) = PageSetup::default().size();
+        let stride = h + GAP;
+        let mut brk = Section::new("", 1);
+        brk.at = Some(200.0);
+        let doc = doc_with(&[100.0, stride + 120.0]);
+        let setup = doc.page();
+        let f = Flow::build(&setup, doc.regions(), &Sizes::new(), &[brk], 2);
+        let (a, b) = (f.slice(0).unwrap(), f.slice(1).unwrap());
+        // Under the line, still on the page above, and above the next page's first row.
+        for y in [a.end + 1.0, h - 5.0, h + 10.0, stride + 5.0] {
+            assert_eq!(f.to_flat(y), b.flat, "y = {y}");
+        }
+        assert!(f.to_flat(stride + 120.0) > b.flat);
+    }
+
+    #[test]
+    fn a_block_moved_across_a_break_lands_under_it() {
+        let (_, h) = PageSetup::default().size();
+        let stride = h + GAP;
+        let mut brk = Section::new("", 1);
+        brk.at = Some(200.0);
+        let doc = doc_with(&[100.0, stride + 120.0]);
+        let setup = doc.page();
+        let f = Flow::build(&setup, doc.regions(), &Sizes::new(), &[brk], 2);
+        let end = f.slice(0).unwrap().end;
+        let b = f.slice(1).unwrap();
+        // Moving down by what the screen shows lands on the next page, not in the gap.
+        let y = f.shift(end - 20.0, 30.0);
+        assert!(y >= b.start && y < b.start + 40.0, "{y}");
+        assert_eq!(f.shift(100.0, 25.0), 125.0, "inside a page: plain");
     }
 }
