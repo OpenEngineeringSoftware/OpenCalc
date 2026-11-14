@@ -166,6 +166,8 @@ fn dock_pictures() {
     h.app.state.sheets[0].canvas.fit_pending = true;
     h.frame();
     h.command(CommandId::GoToPage(1));
+    // Scrolled back up so the gap has the end of page 1 above it and page 2 below.
+    h.app.state.sheets[0].view.offset.y += 220.0;
     h.app.state.sheets[0].canvas.selection.clear();
     h.app.state.sheets[0].canvas.section = Some(0);
     save(&dir, "13-break-selected", &capture(&mut h));

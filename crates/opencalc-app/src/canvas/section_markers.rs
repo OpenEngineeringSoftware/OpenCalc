@@ -15,6 +15,9 @@ use crate::theme::type_size;
 
 /// Below this many screen pixels the tab is too thin to hold text.
 const TEXT_ROOM: f32 = 12.0;
+/// Page view's caption under the line: its size, and the room it needs below the line.
+pub const CAPTION_SIZE: f32 = 10.0;
+const CAPTION_ROOM: f32 = 10.0;
 /// How much of the page width the tab takes, from the left edge.
 const TAB_SHARE: f32 = 0.6;
 
@@ -55,20 +58,21 @@ fn paint_line(painter: &Painter, env: &Env, strip: Rect, s: &Section, selected: 
     let y = line_y(strip);
     let width: f32 = if selected { 3.0 } else { 2.0 };
     painter.hline(strip.x_range(), y, Stroke::new(width, theme.selection));
-    if strip.bottom() - y >= TEXT_ROOM {
+    if strip.bottom() - y >= CAPTION_ROOM {
         painter.text(
-            Pos2::new(strip.left() + 4.0, y + 3.0),
+            Pos2::new(strip.left() + 4.0, y + 2.0),
             Align2::LEFT_TOP,
             caption(s),
-            FontId::proportional(type_size::SMALL),
+            FontId::proportional(CAPTION_SIZE),
             theme.text,
         );
     }
 }
 
-/// Where the line goes in a gap: near its top, leaving the room under it for the words.
+/// Where the line goes in a gap: in the middle of it, which is where one page ends and
+/// the next begins, with the words under it.
 pub fn line_y(strip: Rect) -> f32 {
-    strip.top() + strip.height() * 0.2
+    strip.top() + strip.height() * 0.4
 }
 
 /// Draft view: a tab at the left of the shaded break line, on the paper.
@@ -185,13 +189,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_line_sits_near_the_top_of_the_gap_with_room_under_it_for_the_words() {
+    fn the_line_is_in_the_middle_of_the_gap_with_room_under_it_for_the_words() {
         use eframe::egui::pos2;
         let gap = Rect::from_min_max(pos2(0.0, 100.0), pos2(800.0, 124.0));
         let y = line_y(gap);
-        assert!(y > gap.top() && y < gap.top() + 8.0, "{y}");
+        assert!((y - gap.center().y).abs() < 3.0, "about halfway: {y}");
         assert!(
-            gap.bottom() - y >= TEXT_ROOM,
+            gap.bottom() - y >= CAPTION_ROOM,
             "the caption fits under the line"
         );
     }
