@@ -72,6 +72,8 @@ impl Registry {
             | CommandId::ForgetRecent(_)
             | CommandId::GoToFinding(_)
             | CommandId::InsertMatrixSize(..)
+            | CommandId::DockShow(_)
+            | CommandId::GoToPage(_)
             | CommandId::GoToLabel(_) => true,
             CommandId::InsertSymbol(_) => self.symbols,
             CommandId::UnitsShowIn(_) => self.unit_choices.contains(&command),
@@ -129,6 +131,7 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
             | ViewZoom100
             | DocPageSetup
             | DocSectionBreak
+            | ViewNavigation
             | DocSectionRemove
             | ViewPageView
             | ViewDraftView

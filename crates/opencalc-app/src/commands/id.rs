@@ -10,6 +10,30 @@
 use crate::icons;
 use opencalc_core::document::PaperSize;
 
+/// What the left panel is showing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum DockTab {
+    /// A small picture of each page.
+    #[default]
+    Pages,
+    /// Find and replace.
+    Find,
+    /// The built-in functions.
+    Functions,
+}
+
+impl DockTab {
+    pub const ALL: [DockTab; 3] = [DockTab::Pages, DockTab::Find, DockTab::Functions];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            DockTab::Pages => "Pages",
+            DockTab::Find => "Find",
+            DockTab::Functions => "Functions",
+        }
+    }
+}
+
 macro_rules! commands {
     ($($variant:ident: $name:literal, $label:literal, $icon:expr;)*) => {
         /// A user action.
@@ -38,6 +62,10 @@ macro_rules! commands {
             InsertMatrixSize(u8, u8),
             /// Go to the n-th labelled region of the Labels window.
             GoToLabel(u16),
+            /// Show a tab of the left panel (opening the panel if it is closed).
+            DockShow(DockTab),
+            /// Scroll to page n (from 0).
+            GoToPage(u16),
             /// Show the selected results in this unit (source text, such as `N/mm^2`).
             UnitsShowIn(&'static str),
         }
@@ -66,6 +94,8 @@ macro_rules! commands {
                     CommandId::GoToFinding(_) => "check.go_to",
                     CommandId::InsertMatrixSize(..) => "insert.matrix_size",
                     CommandId::GoToLabel(_) => "labels.go_to",
+                    CommandId::DockShow(_) => "dock.show",
+                    CommandId::GoToPage(_) => "pages.go_to",
                     CommandId::UnitsShowIn(_) => "units.show_in",
                 }
             }
@@ -88,6 +118,8 @@ macro_rules! commands {
                     CommandId::GoToFinding(_) => "Go to problem",
                     CommandId::InsertMatrixSize(..) => "Insert matrix",
                     CommandId::GoToLabel(_) => "Go to labelled region",
+                    CommandId::DockShow(t) => t.title(),
+                    CommandId::GoToPage(_) => "Go to page",
                     CommandId::UnitsShowIn(u) => crate::format::unit_label(u),
                 }
             }
@@ -108,6 +140,8 @@ macro_rules! commands {
                     CommandId::GoToFinding(_) => icons::WARNING,
                     CommandId::InsertMatrixSize(..) => icons::TABLE,
                     CommandId::GoToLabel(_) => icons::TAG,
+                    CommandId::DockShow(_) => icons::LIST,
+                    CommandId::GoToPage(_) => icons::FILE_TEXT,
                     CommandId::UnitsShowIn(_) => icons::RULER,
                 }
             }
@@ -230,6 +264,7 @@ commands! {
     ViewSnap: "view.snap", "Snap", icons::SNAP;
     DocPageSetup: "doc.page_setup", "Page setup", icons::FIT;
     ViewProperties: "view.properties", "Properties", icons::PROPERTIES;
+    ViewNavigation: "view.navigation", "Navigation", icons::LIST;
     DocSectionBreak: "doc.section_break", "Section Break", icons::SEPARATE;
     DocSectionRemove: "doc.section_remove", "Remove Section Break", icons::DELETE;
     ViewPageView: "view.page_view", "Page View", icons::FIT;
@@ -255,33 +290,35 @@ impl CommandId {
     pub fn is_implemented(self) -> bool {
         use CommandId::*;
         match self {
-            ViewLabels | LabelsClose | GoToLabel(_) | FileTypeRegister | FileTypeRemove
-            | HelpShortcuts | HelpShortcutsClose | RegionTag | LabelClose | RegionLock
-            | ArrangeAlignH | ArrangeAlignV | FormatBold | FormatItalic | FormatUnderline
-            | FormatBorder | UnitsShowInMenu | UnitsDisplayReset | FormatDecimalsMore
-            | FormatDecimalsLess | FormatScientific | FormatEngineering | ClipboardPaste
-            | ClipboardCut | ClipboardCopy | ArrangeSeparate | FileExportPdf | FileExportPng
-            | EditFind | EditReplace | FindNext | FindPrev | FindReplaceOne | FindReplaceAll
-            | FindClose | UnitsDefine | UnitsManage | UnitsClose | FileNew
-            | FileNewFromTemplate | FileSaveAsTemplate | FileOpen | FileSave | FileSaveAs
-            | DialogSave | DialogDiscard | DialogCancel | DialogOk | DialogRestore
-            | DialogDropRecovery | DialogExportAnyway | DialogRecalculate | OpenRecent(_)
-            | PinRecent(_) | ForgetRecent(_) | UnitsShowIn(_) | GoToFinding(_)
-            | InsertMatrixSize(..) | MatrixClose | InsertMatrix | InsertRange
-            | InsertSolveBlock | InsertProgram | CheckClose | CalcCheck | WarnNext | WarnPrev
-            | FileClose | FileExample | AppQuit | AppMenu | AppMenuClose | TabHome | EditUndo
-            | EditRedo | EditSelectAll | EditDuplicate | RegionDelete | InsertMath | InsertText
-            | InsertArea | InsertPlot | InsertTable | PictureChoose | TableImportCsv
-            | TableExportCsv | InsertPicture | CalcAll | ViewZoomIn | ViewZoomOut | ViewZoomFit
-            | ViewZoom100 | ViewGrid | ViewSnap | CalcAuto | ViewFunctions | ViewResetLayout
-            | AppOptions | AppOptionsClose | AppOptionsDefaults | FileClearRecent
-            | ThemeNeutral | ThemeSlate | UnitsSi | UnitsUscs | UnitsCgs | HelpAbout
-            | HelpAboutClose | SelectSheet(_) | CloseSheet(_) | ZoomTo(_) | PagePaper(_)
-            | PageLandscape(_) | PageMarginMm(_) | DocPageSetup | ViewProperties
-            | DocSectionBreak | DocSectionRemove | ViewPageView | ViewDraftView | InsertGreek
-            | InsertSymbol(_) | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle
-            | InsertDiamond | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward
-            | ArrangeToBack => true,
+            ViewLabels | LabelsClose | GoToLabel(_) | DockShow(_) | GoToPage(_)
+            | FileTypeRegister | FileTypeRemove | HelpShortcuts | HelpShortcutsClose
+            | RegionTag | LabelClose | RegionLock | ArrangeAlignH | ArrangeAlignV | FormatBold
+            | FormatItalic | FormatUnderline | FormatBorder | UnitsShowInMenu
+            | UnitsDisplayReset | FormatDecimalsMore | FormatDecimalsLess | FormatScientific
+            | FormatEngineering | ClipboardPaste | ClipboardCut | ClipboardCopy
+            | ArrangeSeparate | FileExportPdf | FileExportPng | EditFind | EditReplace
+            | FindNext | FindPrev | FindReplaceOne | FindReplaceAll | FindClose | UnitsDefine
+            | UnitsManage | UnitsClose | FileNew | FileNewFromTemplate | FileSaveAsTemplate
+            | FileOpen | FileSave | FileSaveAs | DialogSave | DialogDiscard | DialogCancel
+            | DialogOk | DialogRestore | DialogDropRecovery | DialogExportAnyway
+            | DialogRecalculate | OpenRecent(_) | PinRecent(_) | ForgetRecent(_)
+            | UnitsShowIn(_) | GoToFinding(_) | InsertMatrixSize(..) | MatrixClose
+            | InsertMatrix | InsertRange | InsertSolveBlock | InsertProgram | CheckClose
+            | CalcCheck | WarnNext | WarnPrev | FileClose | FileExample | AppQuit | AppMenu
+            | AppMenuClose | TabHome | EditUndo | EditRedo | EditSelectAll | EditDuplicate
+            | RegionDelete | InsertMath | InsertText | InsertArea | InsertPlot | InsertTable
+            | PictureChoose | TableImportCsv | TableExportCsv | InsertPicture | CalcAll
+            | ViewZoomIn | ViewZoomOut | ViewZoomFit | ViewZoom100 | ViewGrid | ViewSnap
+            | CalcAuto | ViewFunctions | ViewResetLayout | AppOptions | AppOptionsClose
+            | AppOptionsDefaults | FileClearRecent | ThemeNeutral | ThemeSlate | UnitsSi
+            | UnitsUscs | UnitsCgs | HelpAbout | HelpAboutClose | SelectSheet(_)
+            | CloseSheet(_) | ZoomTo(_) | PagePaper(_) | PageLandscape(_) | PageMarginMm(_)
+            | DocPageSetup | ViewProperties | ViewNavigation | DocSectionBreak
+            | DocSectionRemove | ViewPageView | ViewDraftView | InsertGreek | InsertSymbol(_)
+            | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle | InsertDiamond
+            | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward | ArrangeToBack => {
+                true
+            }
             HelpGuide => false,
         }
     }

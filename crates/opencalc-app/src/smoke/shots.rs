@@ -113,3 +113,52 @@ fn window_pictures() {
     h.app.state.sheets[0].view.offset.y = 24.0;
     save(&dir, "9-top-page", &capture(&mut h));
 }
+
+/// The two side panels as the app opens them, on a worksheet of several pages.
+#[test]
+#[ignore]
+fn dock_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.app.state.default_layout();
+    let (_, page_h) = h.sheet().doc.page().size();
+    let stride = page_h + crate::canvas::page::GAP;
+    for (n, text) in ["p := 1", "q := 2", "r := p + q"].into_iter().enumerate() {
+        h.app.state.sheets[0].add(
+            RegionKind::math(text),
+            Point::new(120.0, stride * (n as f32 + 1.0) + 120.0),
+        );
+    }
+    h.app.state.sheets[0].edit(Edit::SetSections(vec![Section::new("Annex", 2)]));
+    h.settle();
+    // Give the background drawing of the page pictures time to finish.
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while std::time::Instant::now() < end {
+        h.frame();
+        let sheet = h.sheet();
+        if h.app
+            .state
+            .page_thumbs
+            .pages(&h.ctx, sheet.key, &sheet.doc)
+            .len()
+            == 4
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
+    save(&dir, "10-defaults", &capture(&mut h));
+    h.command(CommandId::DocSectionBreak);
+    h.command(CommandId::EditFind);
+    h.app
+        .state
+        .apply_find(crate::app::finding::FindCmd::Query("p".into()));
+    save(&dir, "11-find-tab", &capture(&mut h));
+    h.command(CommandId::ViewFunctions);
+    save(&dir, "12-functions-tab", &capture(&mut h));
+}

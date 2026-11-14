@@ -28,6 +28,7 @@ mod calculation;
 mod check;
 mod clipboard;
 mod context_menu;
+mod dock;
 mod draft;
 mod editor;
 mod export;
@@ -342,13 +343,18 @@ fn inserting_each_region_type_adds_and_selects_it() {
 }
 
 #[test]
-fn the_real_app_opens_one_blank_untitled_worksheet_with_no_panels() {
+fn the_real_app_opens_one_blank_untitled_worksheet_with_both_side_panels() {
     let ctx = egui::Context::default();
     let app = App::new(ctx, PaletteKey::Neutral);
     assert_eq!(app.state.sheets.len(), 1);
     assert_eq!(app.state.sheets[0].title(), "Untitled");
     assert!(app.state.sheets[0].doc.regions().is_empty());
-    assert!(!app.state.show_functions);
+    assert!(app.state.dock_open && app.state.properties_open);
+    assert_eq!(app.state.dock_tab, crate::commands::DockTab::Pages);
+    assert!(
+        !app.state.show_functions(),
+        "the function list is not what it opens on"
+    );
 }
 
 #[test]
@@ -363,7 +369,7 @@ fn the_functions_window_opens_and_stays_within_its_width() {
     for _ in 0..4 {
         h.frame();
     }
-    assert!(h.app.state.show_functions);
+    assert!(h.app.state.show_functions());
     let with = h.app.state.viewport.min.x;
     assert!(
         with > without + 100.0,
@@ -375,7 +381,7 @@ fn the_functions_window_opens_and_stays_within_its_width() {
     );
     h.command(CommandId::ViewFunctions);
     h.frame();
-    assert!(!h.app.state.show_functions);
+    assert!(!h.app.state.show_functions());
 }
 
 #[test]

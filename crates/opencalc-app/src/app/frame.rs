@@ -20,7 +20,6 @@ impl App {
         let theme = self.state.theme;
         let registry = self.registry();
         let mut cmds: Vec<CommandId> = Vec::new();
-        let width = self.state.dock_basis;
         // The bars have fixed heights: their controls keep the compact size, not the
         // roomier one the panels and dialogs use.
         let chrome = |ui: &mut egui::Ui| ui.spacing_mut().interact_size.y = 24.0;
@@ -88,19 +87,13 @@ impl App {
                 panels::status::show(ui, &self.state, &mut cmds)
             });
 
-        let dock = Frame::new().fill(theme.surface).inner_margin(8);
-        if self.state.show_functions {
-            egui::SidePanel::left(egui::Id::new(("functions", self.state.layout_gen)))
-                .default_width(width * 0.20)
-                .width_range(180.0..=420.0)
-                .frame(dock)
-                .show(ctx, |ui| {
-                    // A panel is saved at its frame's width, and a frame shrinks to its
-                    // content, so claim the full width or the panel collapses.
-                    ui.set_min_width(ui.available_width());
-                    panels::functions::show(ui, &self.state, &mut panel_edits);
-                });
+        if self.state.active.is_none() {
+            // On the Home page there is no worksheet to search.
+            self.state.close_find();
         }
+        self.state.refresh_find();
+        let mut typed: Vec<super::finding::FindCmd> = Vec::new();
+        panels::dock::show(ctx, &self.state, &mut cmds, &mut typed, &mut panel_edits);
         panels::properties::sync(&mut self.state);
         panels::properties::show(ctx, &self.state, &mut cmds, &mut panel_edits);
         egui::CentralPanel::default()
@@ -120,9 +113,6 @@ impl App {
         panels::matrix::show(ctx, &self.state, &mut cmds);
         panels::label::show(ctx, &self.state, &mut cmds, &mut panel_edits);
         panels::labels::show(ctx, &self.state, &mut cmds);
-        self.state.refresh_find();
-        let mut typed: Vec<super::finding::FindCmd> = Vec::new();
-        panels::find::show(ctx, &self.state, &mut cmds, &mut typed);
         for cmd in typed {
             self.state.apply_find(cmd);
         }

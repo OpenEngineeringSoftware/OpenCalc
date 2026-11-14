@@ -6,7 +6,7 @@ pub mod keys;
 mod registry;
 mod symbols;
 
-pub use id::CommandId;
+pub use id::{CommandId, DockTab};
 pub use keys::BINDINGS;
 pub use registry::{CommandContext, Registry};
 pub use symbols::{greek_by_name, greek_symbols};

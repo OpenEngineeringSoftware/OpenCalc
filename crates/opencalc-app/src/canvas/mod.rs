@@ -20,7 +20,7 @@ pub mod magnet;
 mod nudge;
 mod overlay;
 pub(crate) mod page;
-mod page_marks;
+pub(crate) mod page_marks;
 pub(crate) mod paint;
 pub mod picture;
 pub mod plot;

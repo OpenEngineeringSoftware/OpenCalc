@@ -46,8 +46,11 @@ pub struct AppState {
     /// Automatic calculation. Off is manual mode: nothing is calculated until the
     /// Calculate command. A session setting, never saved in a file.
     pub live_recalc: bool,
-    /// The optional Functions window.
-    pub show_functions: bool,
+    /// The left panel is open, and which tab it shows.
+    pub dock_open: bool,
+    pub dock_tab: crate::commands::DockTab,
+    /// Pictures of the pages of the worksheet being shown.
+    pub page_thumbs: super::page_thumbs::PageThumbs,
     /// Bumped by "Reset layout" so dock panels forget their saved widths.
     pub layout_gen: u32,
     /// Window width the default dock widths are a share of: the initial window
@@ -123,7 +126,9 @@ impl AppState {
             page: (1, 1),
             snap: true,
             live_recalc: true,
-            show_functions: false,
+            dock_open: false,
+            dock_tab: Default::default(),
+            page_thumbs: Default::default(),
             layout_gen: 0,
             dock_basis: crate::INITIAL_WIDTH,
             viewport: Rect::from_min_size(Pos2::ZERO, eframe::egui::vec2(800.0, 600.0)),
@@ -205,7 +210,8 @@ impl AppState {
             (self.show_grid, CommandId::ViewGrid),
             (self.snap, CommandId::ViewSnap),
             (self.live_recalc, CommandId::CalcAuto),
-            (self.show_functions, CommandId::ViewFunctions),
+            (self.show_functions(), CommandId::ViewFunctions),
+            (self.dock_open, CommandId::ViewNavigation),
             (self.properties_open, CommandId::ViewProperties),
         ]
         .into_iter()
@@ -401,12 +407,12 @@ mod tests {
     #[test]
     fn active_toggles_list_exactly_the_switched_on_ones() {
         let mut s = AppState::new(PaletteKey::Neutral);
-        // Both optional panels start off; the grid, snapping, automatic
-        // calculation, the unit system and the theme choice are on.
+        // The side panels start off here (the real app opens them); the grid,
+        // snapping, automatic calculation, the unit system and the theme choice are on.
         assert_eq!(s.active_toggles().len(), 6);
         assert!(s.active_toggles().contains(&CommandId::ViewGrid));
         s.snap = false;
-        s.show_functions = true;
+        s.show_dock_tab(crate::commands::DockTab::Functions);
         let on = s.active_toggles();
         assert!(!on.contains(&CommandId::ViewSnap));
         assert!(on.contains(&CommandId::ViewFunctions));

@@ -1,7 +1,7 @@
-//! The Find and Replace window. It reads the find state and asks for changes:
+//! The Find tab of the left panel. It reads the find state and asks for changes:
 //! what is typed goes out as [`FindCmd`]s, the buttons as commands (rule R4).
 
-use eframe::egui::{self, Align2, Context, Key, RichText, Ui};
+use eframe::egui::{self, Key, RichText, Ui};
 
 use super::Commands;
 use crate::app::finding::FindCmd;
@@ -25,47 +25,16 @@ pub fn count_text(state: &AppState) -> String {
     }
 }
 
-pub fn show(ctx: &Context, state: &AppState, out: &mut Commands, typed: &mut Vec<FindCmd>) {
-    if !state.find.open {
-        return;
-    }
-    if state.active.is_none() {
-        out.push(CommandId::FindClose);
-        return;
-    }
-    let mut open = true;
-    egui::Window::new("Find")
-        .open(&mut open)
-        .collapsible(false)
-        .resizable([true, false])
-        .default_width(340.0)
-        .min_width(280.0)
-        .pivot(Align2::RIGHT_BOTTOM)
-        .default_pos(super::default_pos(
-            ctx,
-            Align2::RIGHT_BOTTOM,
-            [-16.0, -40.0],
-        ))
-        .show(ctx, |ui| body(ui, state, out, typed));
-    if !open {
-        out.push(CommandId::FindClose);
-    }
-}
-
-fn body(ui: &mut Ui, state: &AppState, out: &mut Commands, typed: &mut Vec<FindCmd>) {
+pub fn body(ui: &mut Ui, state: &AppState, out: &mut Commands, typed: &mut Vec<FindCmd>) {
     let find = &state.find;
     let weak = state.theme.text_weak;
     let mut query = find.query.clone();
-    let row = ui.horizontal(|ui| {
-        let r = ui.add(
-            egui::TextEdit::singleline(&mut query)
-                .hint_text("Find")
-                .desired_width((ui.available_width() - 90.0).max(120.0)),
-        );
-        ui.label(RichText::new(count_text(state)).color(weak));
-        r
-    });
-    let query_box = row.inner;
+    let query_box = ui.add(
+        egui::TextEdit::singleline(&mut query)
+            .hint_text("Find")
+            .desired_width(f32::INFINITY),
+    );
+    ui.label(RichText::new(count_text(state)).color(weak));
     if find.focus {
         query_box.request_focus();
         typed.push(FindCmd::FocusTaken);
@@ -97,7 +66,7 @@ fn body(ui: &mut Ui, state: &AppState, out: &mut Commands, typed: &mut Vec<FindC
         ui.add(
             egui::TextEdit::singleline(&mut replacement)
                 .hint_text("Replace with")
-                .desired_width((ui.available_width() - 90.0).max(120.0)),
+                .desired_width(f32::INFINITY),
         );
         if replacement != find.replacement {
             typed.push(FindCmd::Replacement(replacement));

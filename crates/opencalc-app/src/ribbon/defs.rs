@@ -264,6 +264,7 @@ fn view() -> Tab {
             panel(
                 "Window",
                 vec![
+                    Column::Large(it(CommandId::ViewNavigation)),
                     Column::Large(it(CommandId::ViewProperties)),
                     Column::Large(it(CommandId::ViewResetLayout)),
                 ],

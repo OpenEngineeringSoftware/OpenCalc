@@ -27,9 +27,8 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
         }
         ViewGrid => state.show_grid = !state.show_grid,
         ViewSnap => state.snap = !state.snap,
-        ViewFunctions => state.show_functions = !state.show_functions,
         ViewResetLayout => {
-            state.show_functions = false;
+            state.default_layout();
             state.layout_gen += 1;
             fx.push(Effect::ResetDockWidths);
         }
@@ -49,7 +48,8 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
         DocSectionRemove => super::actions::remove_section_break(state),
         ViewPageView => state.draft = false,
         ViewDraftView => state.draft = true,
-        _ => return None,
+        // The left panel's commands are view commands too.
+        _ => return super::dock::dispatch_dock(state, command),
     }
     Some(fx)
 }

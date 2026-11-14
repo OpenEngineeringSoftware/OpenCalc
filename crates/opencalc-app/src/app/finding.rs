@@ -182,15 +182,15 @@ pub fn dispatch_find(state: &mut AppState, command: CommandId) -> Option<Vec<Eff
     let mut fx = Vec::new();
     match command {
         EditFind | EditReplace => {
-            state.find.open = true;
+            state.show_dock_tab(crate::commands::DockTab::Find);
             state.find.replace = command == EditReplace;
             state.find.focus = true;
             state.refresh_find();
         }
-        FindClose => state.find.open = false,
+        FindClose => state.close_find(),
         FindNext | FindPrev => {
             if !state.find.open {
-                state.find.open = true;
+                state.show_dock_tab(crate::commands::DockTab::Find);
             }
             state.step_match(command == FindNext);
         }

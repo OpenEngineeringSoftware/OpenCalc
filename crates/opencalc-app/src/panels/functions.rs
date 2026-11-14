@@ -41,11 +41,6 @@ pub fn with_function(source: &str, function: &FunctionDef) -> String {
 
 pub fn show(ui: &mut Ui, state: &AppState, out: &mut Vec<CanvasCmd>) {
     let theme = state.theme;
-    ui.label(
-        RichText::new("FUNCTIONS")
-            .size(type_size::SMALL)
-            .color(theme.text_weak),
-    );
     let search_id = ui.id().with("function-search");
     let mut query: String = ui
         .data_mut(|d| d.get_temp::<String>(search_id))

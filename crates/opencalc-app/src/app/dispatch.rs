@@ -375,7 +375,7 @@ mod tests {
             ),
             (CommandId::ViewSnap, |s| s.snap, true),
             (CommandId::CalcAuto, |s| s.live_recalc, true),
-            (CommandId::ViewFunctions, |s| s.show_functions, false),
+            (CommandId::ViewFunctions, |s| s.show_functions(), false),
             (CommandId::ViewProperties, |s| s.properties_open, false),
         ] {
             assert_eq!(get(&s), starts_on, "{}", command.name());
@@ -389,13 +389,17 @@ mod tests {
     #[test]
     fn reset_layout_restores_the_panels_and_asks_for_new_widths() {
         let mut s = state();
-        s.show_functions = true;
+        s.show_dock_tab(crate::commands::DockTab::Functions);
+        s.properties_open = false;
         let gen = s.layout_gen;
         assert_eq!(
             run(&mut s, CommandId::ViewResetLayout),
             vec![Effect::ResetDockWidths]
         );
-        assert!(!s.show_functions, "the panels are closed by default");
+        assert!(
+            s.dock_open && s.dock_tab == crate::commands::DockTab::Pages && s.properties_open,
+            "both panels open, on the pages"
+        );
         assert_eq!(s.layout_gen, gen + 1);
     }
 

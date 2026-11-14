@@ -12,6 +12,7 @@ mod checking;
 mod clipboard;
 mod data;
 pub(crate) mod dispatch;
+pub(crate) mod dock;
 mod exporting;
 mod files;
 pub(crate) mod filing;
@@ -21,6 +22,7 @@ mod frame;
 pub mod inserting;
 pub mod labels;
 mod options;
+pub(crate) mod page_thumbs;
 mod recovery;
 mod state;
 mod templates;
@@ -78,7 +80,10 @@ pub struct App {
 impl App {
     #[cfg(test)]
     pub fn new(ctx: egui::Context, palette: crate::theme::PaletteKey) -> App {
-        App::with_state(ctx, AppState::new(palette))
+        // The real app starts with both side panels showing; tests start bare.
+        let mut state = AppState::new(palette);
+        state.default_layout();
+        App::with_state(ctx, state)
     }
 
     pub fn with_state(ctx: egui::Context, state: AppState) -> App {
