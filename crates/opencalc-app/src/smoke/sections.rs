@@ -208,7 +208,7 @@ fn dragging_the_line_up_sends_the_block_it_passes_to_the_next_page_in_one_undo_s
     let before = blocks(&h);
     let line_before = at_y(&h);
     // Up to between F and the block under it.
-    let target = (f.1 + bar.1) / 2.0;
+    let target = bar.1 - 4.0;
     drag_break_to(&mut h, target);
     assert_eq!(y_of(&h, title.0), title.1);
     assert_eq!(y_of(&h, f.0), f.1, "above the line: untouched");
@@ -346,7 +346,7 @@ fn the_same_drag_works_in_draft_view() {
     h.command(CommandId::ViewDraftView);
     h.command(CommandId::GoToPage(0));
     let top = y_of(&h, a.0);
-    drag_break_to(&mut h, (f.1 + bar.1) / 2.0);
+    drag_break_to(&mut h, bar.1 - 4.0);
     assert_eq!(y_of(&h, bar.0), top, "b went to page two, as in page view");
     assert_eq!(y_of(&h, f.0), f.1);
 }
@@ -357,10 +357,10 @@ fn what_was_sent_to_the_next_page_comes_back_when_the_line_is_dragged_down_again
     h.settle();
     h.app.state.snap = false;
     let b = blocks(&h);
-    let (f, bar, a) = (b[1], b[2], b[3]);
+    let (bar, a) = (b[2], b[3]);
     break_between(&mut h, bar.1, a.1);
     look_at_the_break(&mut h);
-    drag_break_to(&mut h, (f.1 + bar.1) / 2.0);
+    drag_break_to(&mut h, bar.1 - 4.0);
     let (_, page_h) = h.sheet().doc.page().size();
     assert!(y_of(&h, bar.0) > page_h, "b went to page two");
     // A second drag, from where the line now rests, down the page.
@@ -404,4 +404,43 @@ fn in_draft_view_the_line_and_the_break_stop_at_the_same_place() {
         (end - line).abs() < 0.01,
         "page ends at {end}, line at {line}"
     );
+}
+
+#[test]
+fn no_block_is_left_below_the_line_on_the_page_above_whatever_was_dragged() {
+    for draft in [false, true] {
+        let mut h = Harness::new();
+        h.settle();
+        h.app.state.snap = false;
+        let b = blocks(&h);
+        break_between(&mut h, b[2].1, b[3].1);
+        if draft {
+            h.command(CommandId::ViewDraftView);
+        }
+        h.command(CommandId::GoToPage(0));
+        let setup = h.sheet().doc.page();
+        let top = crate::canvas::page::text_top(&setup, 0);
+        let (_, page_h) = setup.size();
+        for target in [
+            top - 100.0,
+            top + 10.0,
+            top + 60.0,
+            150.0,
+            250.0,
+            330.0,
+            420.0,
+            600.0,
+            page_h + 30.0,
+            top + 5.0,
+        ] {
+            drag_break_to(&mut h, target);
+            let line = at_y(&h);
+            for (id, y) in blocks(&h) {
+                assert!(
+                    y < line || y >= page_h,
+                    "draft={draft} target={target}: block {id:?} at {y} is below the line {line} on page one"
+                );
+            }
+        }
+    }
 }

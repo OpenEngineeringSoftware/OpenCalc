@@ -278,7 +278,6 @@ fn paint_draft(
     painter.add(shadow.as_shape(sheet, 0.0));
     paint_paper(painter, sheet, view.zoom, setup, false);
     let line = Stroke::new(1.0_f32, env.paper.border);
-    let shade = env.paper.border.gamma_multiply(0.25);
     let dashed = |points: [Pos2; 2]| Shape::dashed_line(&points, line, 5.0, 4.0);
     let stride = setup.size().1 + GAP;
     let mut drawn = Vec::new();
@@ -286,14 +285,6 @@ fn paint_draft(
         let Some(slice) = flow.slice(k) else { continue };
         let top = slice.flat;
         let bottom = slice.flat + (slice.end - slice.start);
-        if k > 0 {
-            if let Some((y0, y1)) = flow.break_above(k) {
-                let strip = Rect::from_min_max(at(0.0, y0), at(w, y1));
-                painter.rect_filled(strip, 0.0, shade);
-                painter.hline(strip.x_range(), strip.top(), line);
-                painter.hline(strip.x_range(), strip.bottom(), line);
-            }
-        }
         // The side margins, down every page's slice. They are what content is laid out
         // against. The top and bottom margins frame a whole sheet and hold its header
         // and footer, so they belong to page view; here a page is cut to its content

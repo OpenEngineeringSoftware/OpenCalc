@@ -91,9 +91,6 @@ fn colours<'a>(env: &'a Env) -> &'a crate::theme::Theme {
 /// A blue line across the marker's area, and what the break is called under it.
 fn paint_line(painter: &Painter, env: &Env, m: &Marker, s: &Section, selected: bool) {
     let theme = colours(env);
-    if selected {
-        painter.rect_filled(m.rect, 0.0, theme.selection.gamma_multiply(0.12));
-    }
     let width: f32 = if selected { 3.0 } else { 2.0 };
     painter.hline(
         m.rect.x_range(),

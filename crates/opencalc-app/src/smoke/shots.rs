@@ -233,3 +233,61 @@ fn split_pictures() {
     h.command(CommandId::GoToPage(0));
     save(&dir, "17-after-drag-draft", &capture(&mut h));
 }
+
+#[test]
+#[ignore]
+fn draft_drag_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.app.state.default_layout();
+    h.app.state.snap = false;
+    h.frame();
+    let mut regions: Vec<_> = h
+        .sheet()
+        .doc
+        .regions()
+        .iter()
+        .map(|r| (r.id, r.pos.y))
+        .collect();
+    regions.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let doc_y = (regions[2].1 + regions[3].1) / 2.0;
+    let at = h
+        .sheet()
+        .view
+        .doc_to_screen(egui::pos2(20.0, doc_y), h.app.state.viewport.min);
+    h.frame_with(vec![egui::Event::PointerMoved(at)]);
+    h.frame_with(vec![super::press(at)]);
+    h.frame_with(vec![super::release(at)]);
+    h.command(CommandId::DocSectionBreak);
+    h.command(CommandId::ViewDraftView);
+    h.command(CommandId::GoToPage(0));
+    h.command(CommandId::ZoomTo(80));
+    h.frame();
+    save(&dir, "20-draft-start", &capture(&mut h));
+    for (n, doc_y) in [(1, 120.0_f32), (2, 100.0)] {
+        let origin = h.app.state.viewport.min;
+        let sheet = h.sheet();
+        let strip = crate::canvas::page::break_strip(&sheet.view, &sheet.doc.page(), origin, 1);
+        let from = egui::pos2(
+            strip.left() + 60.0,
+            crate::canvas::section_markers::line_y(strip) + 3.0,
+        );
+        let to = egui::pos2(from.x, from.y - 60.0 * n as f32);
+        let _ = doc_y;
+        h.frame_with(vec![egui::Event::PointerMoved(from)]);
+        h.frame_with(vec![super::press(from)]);
+        for step in 1..=8 {
+            h.frame_with(vec![egui::Event::PointerMoved(
+                from + (to - from) * (step as f32 / 8.0),
+            )]);
+        }
+        save(&dir, &format!("2{n}-draft-drag"), &capture(&mut h));
+        h.frame_with(vec![super::release(to)]);
+        h.frame();
+    }
+}

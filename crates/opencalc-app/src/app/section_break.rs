@@ -194,10 +194,11 @@ pub fn plan_move(
         } else {
             line_y.clamp(least, top + text_height(setup))
         };
-        let moving: Vec<&Block> = on_page(above).filter(|b| b.y >= y).collect();
+        // Whatever the line touches goes below it: only blocks wholly above it stay.
+        let moving: Vec<&Block> = on_page(above).filter(|b| b.bottom() > y).collect();
         let here: Vec<&Block> = on_page(start).collect();
         let mut moves: Vec<(RegionId, Point)> = on_page(above)
-            .filter(|b| b.y < y)
+            .filter(|b| b.bottom() <= y)
             .map(|b| b.at(b.y))
             .collect();
         if moving.is_empty() {
@@ -445,6 +446,20 @@ mod tests {
             (shift / STEP - (shift / STEP).round()).abs() < 1e-3,
             "on the grid: {shift}"
         );
+    }
+
+    #[test]
+    fn a_block_the_line_cuts_through_goes_below_it() {
+        let (b, s) = dragged();
+        // Block 2 is at 200 and 30 high: a line at 215 cuts it.
+        let p = plan_move(&setup(), &b, &s, 215.0, STEP);
+        assert_eq!(y(&p.moves, 1), Some(100.0));
+        assert!(
+            y(&p.moves, 2).unwrap() >= text_top(&setup(), 1),
+            "sent over"
+        );
+        let q = plan_move(&setup(), &b, &s, 231.0, STEP);
+        assert_eq!(y(&q.moves, 2), Some(200.0), "wholly above: stays");
     }
 
     #[test]
