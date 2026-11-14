@@ -19,6 +19,7 @@ pub mod magnet;
 mod nudge;
 mod overlay;
 pub(crate) mod page;
+mod page_marks;
 pub(crate) mod paint;
 pub mod picture;
 pub mod plot;
@@ -256,6 +257,7 @@ pub fn show(
         }
     }
 
+    page_marks::paint(&painter, env, regions, &st.sizes, view, origin, pages);
     chrome::selection(&painter, env.paper, regions, view, origin, st);
 
     overlay::marks(ui, &painter, view, origin, regions, st, theme);
