@@ -155,7 +155,13 @@ impl Flow {
         let k = self.slices.iter().rposition(|s| s.flat <= f).unwrap_or(0);
         let s = &self.slices[k];
         if f - s.flat > s.end - s.start {
-            return self.slices.get(k + 1).map_or(s.end, |n| n.start + TOP_PAD);
+            // On the break strip: the upper half is the line itself, the lower half
+            // runs on into the next page from its first row.
+            let below_half = f - (s.flat + (s.end - s.start)) >= BREAK / 2.0;
+            return match self.slices.get(k + 1) {
+                Some(n) if below_half => n.start + (f - (n.flat - BREAK / 2.0)),
+                _ => s.end,
+            };
         }
         s.start + (f - s.flat)
     }
@@ -315,8 +321,10 @@ mod tests {
         let end = f.slice(0).unwrap().end;
         let b = f.slice(1).unwrap();
         // Moving down by what the screen shows lands on the next page, not in the gap.
-        let y = f.shift(end - 20.0, 30.0);
+        let y = f.shift(end - 20.0, 40.0);
         assert!(y >= b.start && y < b.start + 40.0, "{y}");
+        // And on the upper half of the strip it rests on the line, not in the gap.
+        assert_eq!(f.shift(end - 20.0, 25.0), end);
         assert_eq!(f.shift(100.0, 25.0), 125.0, "inside a page: plain");
     }
 }
