@@ -2,7 +2,9 @@
 //! one to select it (its settings open in the Properties panel), drag it to another
 //! page, press Delete to remove it.
 
-use eframe::egui::{Align2, FontId, Key, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use eframe::egui::{
+    Align2, FontId, Key, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui,
+};
 use opencalc_core::document::Section;
 use opencalc_core::edit::Edit;
 
@@ -44,6 +46,60 @@ fn target_page(view: &CanvasView, env: &Env, p: Pos2, origin: Pos2, pages: usize
     }
 }
 
+/// Page view: a blue line across the gap between the pages, and what it is under it.
+fn paint_line(painter: &Painter, env: &Env, strip: Rect, s: &Section, selected: bool) {
+    let theme = env.theme;
+    if selected {
+        painter.rect_filled(strip, 0.0, theme.selection.gamma_multiply(0.14));
+    }
+    let y = line_y(strip);
+    let width: f32 = if selected { 3.0 } else { 2.0 };
+    painter.hline(strip.x_range(), y, Stroke::new(width, theme.selection));
+    if strip.bottom() - y >= TEXT_ROOM {
+        painter.text(
+            Pos2::new(strip.left() + 4.0, y + 3.0),
+            Align2::LEFT_TOP,
+            caption(s),
+            FontId::proportional(type_size::SMALL),
+            theme.text,
+        );
+    }
+}
+
+/// Where the line goes in a gap: near its top, leaving the room under it for the words.
+pub fn line_y(strip: Rect) -> f32 {
+    strip.top() + strip.height() * 0.2
+}
+
+/// Draft view: a tab at the left of the shaded break line, on the paper.
+fn paint_tab(painter: &Painter, env: &Env, bar: Rect, s: &Section, selected: bool) {
+    let theme = env.paper;
+    painter.rect_filled(
+        bar,
+        2.0,
+        theme
+            .selection
+            .gamma_multiply(if selected { 0.45 } else { 0.22 }),
+    );
+    if selected {
+        painter.rect_stroke(
+            bar,
+            2.0,
+            Stroke::new(1.5_f32, theme.selection),
+            StrokeKind::Inside,
+        );
+    }
+    if bar.height() >= TEXT_ROOM {
+        painter.text(
+            bar.left_center() + eframe::egui::Vec2::new(6.0, 0.0),
+            Align2::LEFT_CENTER,
+            caption(s),
+            FontId::proportional(type_size::SMALL),
+            theme.text,
+        );
+    }
+}
+
 /// The markers: draw each, and handle clicking, dragging and Delete. `canvas` is the
 /// page's own response, so a click on blank page lets the selection go.
 pub fn show(
@@ -57,13 +113,18 @@ pub fn show(
     let list = env.sections;
     let mut hit = false;
     for (i, s) in list.iter().enumerate() {
-        // The tab sits in the strip above the page: the gap in page view, the break
-        // line in draft view.
+        // The marker lives in the strip above the page: the gap in page view, the break
+        // line in draft view. The gap is all of it to click on; in draft view it is a tab
+        // at the left of the shaded break line.
         let strip = break_strip(view, &env.page, origin, s.start_page);
-        let bar = Rect::from_min_max(
-            strip.min,
-            Pos2::new(strip.left() + strip.width() * TAB_SHARE, strip.bottom()),
-        );
+        let bar = if env.draft {
+            Rect::from_min_max(
+                strip.min,
+                Pos2::new(strip.left() + strip.width() * TAB_SHARE, strip.bottom()),
+            )
+        } else {
+            strip
+        };
         if !bar.intersects(ui.clip_rect()) {
             continue;
         }
@@ -94,34 +155,11 @@ pub fn show(
         if r.hovered() || r.dragged() {
             ui.ctx().set_cursor_icon(eframe::egui::CursorIcon::Grab);
         }
-        let painter = ui.painter();
         let selected = st.section == Some(i);
-        // The tab sits on the dark desk in page view and on the paper in draft view:
-        // take the colours of whichever it is on.
-        let theme = if env.draft { env.paper } else { env.theme };
-        painter.rect_filled(
-            bar,
-            2.0,
-            theme
-                .selection
-                .gamma_multiply(if selected { 0.45 } else { 0.22 }),
-        );
-        if selected {
-            painter.rect_stroke(
-                bar,
-                2.0,
-                Stroke::new(1.5_f32, theme.selection),
-                StrokeKind::Inside,
-            );
-        }
-        if bar.height() >= TEXT_ROOM {
-            painter.text(
-                bar.left_center() + eframe::egui::Vec2::new(6.0, 0.0),
-                Align2::LEFT_CENTER,
-                caption(s),
-                FontId::proportional(type_size::SMALL),
-                theme.text,
-            );
+        if env.draft {
+            paint_tab(ui.painter(), env, bar, s, selected);
+        } else {
+            paint_line(ui.painter(), env, bar, s, selected);
         }
     }
     if canvas.clicked() && !hit {
@@ -145,6 +183,18 @@ pub fn show(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_line_sits_near_the_top_of_the_gap_with_room_under_it_for_the_words() {
+        use eframe::egui::pos2;
+        let gap = Rect::from_min_max(pos2(0.0, 100.0), pos2(800.0, 124.0));
+        let y = line_y(gap);
+        assert!(y > gap.top() && y < gap.top() + 8.0, "{y}");
+        assert!(
+            gap.bottom() - y >= TEXT_ROOM,
+            "the caption fits under the line"
+        );
+    }
 
     #[test]
     fn an_unnamed_break_says_so() {

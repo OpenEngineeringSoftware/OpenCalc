@@ -161,4 +161,14 @@ fn dock_pictures() {
     save(&dir, "11-find-tab", &capture(&mut h));
     h.command(CommandId::ViewFunctions);
     save(&dir, "12-functions-tab", &capture(&mut h));
+    // The break between two pages, with the page fitted to the window.
+    h.command(CommandId::DockShow(crate::commands::DockTab::Pages));
+    h.app.state.sheets[0].canvas.fit_pending = true;
+    h.frame();
+    h.command(CommandId::GoToPage(1));
+    h.app.state.sheets[0].canvas.selection.clear();
+    h.app.state.sheets[0].canvas.section = Some(0);
+    save(&dir, "13-break-selected", &capture(&mut h));
+    h.app.state.sheets[0].canvas.section = None;
+    save(&dir, "14-break-unselected", &capture(&mut h));
 }
