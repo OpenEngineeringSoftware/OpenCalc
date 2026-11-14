@@ -257,7 +257,6 @@ fn paint_draft(
     let mut drawn = Vec::new();
     for k in 0..flow.len() {
         let Some(slice) = flow.slice(k) else { continue };
-        let top = slice.flat;
         let bottom = slice.flat + (slice.end - slice.start);
         if k > 0 {
             if let Some((y0, y1)) = flow.break_above(k) {
@@ -267,16 +266,17 @@ fn paint_draft(
                 painter.hline(strip.x_range(), strip.bottom(), line);
             }
         }
-        // The margins, down both sides of the page's slice.
-        painter.extend(dashed([at(margin, top), at(margin, bottom)]));
-        painter.extend(dashed([at(w - margin, top), at(w - margin, bottom)]));
-        // The top margin only where the paper really starts.
+        // The margins, down both sides of the page's slice, from the top margin on
+        // the first page (where the paper really starts) and from the break after.
+        let guides = slice.guide_top(k == 0, margin);
+        painter.extend(dashed([at(margin, guides), at(margin, bottom)]));
+        painter.extend(dashed([at(w - margin, guides), at(w - margin, bottom)]));
         if k == 0 {
-            painter.extend(dashed([at(margin, margin), at(w - margin, margin)]));
+            painter.extend(dashed([at(margin, guides), at(w - margin, guides)]));
         }
         let page_top = k as f32 * stride;
         drawn.push(Drawn {
-            area: Rect::from_min_max(at(margin, top), at(w - margin, bottom)),
+            area: Rect::from_min_max(at(margin, guides), at(w - margin, bottom)),
             anchor: view.doc_to_screen(Pos2::new(margin, page_top + margin), origin),
         });
     }

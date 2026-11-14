@@ -40,6 +40,17 @@ impl Slice {
     fn flat_end(&self) -> f32 {
         self.flat + (self.end - self.start)
     }
+
+    /// Flat y where the margin guides and the grid begin. The first page has a top
+    /// margin, a blank band above them as in page view; the later pages start under
+    /// the break, which stands in for their top margin.
+    pub fn guide_top(&self, first: bool, margin: f32) -> f32 {
+        if first {
+            (self.flat + margin).min(self.flat_end())
+        } else {
+            self.flat
+        }
+    }
 }
 
 /// All the pages' slices, in order. Cheap to clone.
@@ -246,6 +257,17 @@ mod tests {
             assert!(s.end - s.start >= MIN_SLICE, "page {k}");
             assert!((s.start - (k as f32 * stride + PageSetup::default().margin())).abs() < 0.01);
         }
+    }
+
+    #[test]
+    fn only_the_first_page_keeps_a_top_margin_band() {
+        let f = flow(&doc_with(&[100.0]), 2);
+        let margin = PageSetup::default().margin();
+        let (a, b) = (f.slice(0).unwrap(), f.slice(1).unwrap());
+        assert_eq!(a.guide_top(true, margin), a.flat + margin);
+        assert_eq!(b.guide_top(false, margin), b.flat, "right under the break");
+        // A margin taller than the slice cannot push the guides past its end.
+        assert_eq!(a.guide_top(true, 1.0e6), a.flat_end());
     }
 
     #[test]

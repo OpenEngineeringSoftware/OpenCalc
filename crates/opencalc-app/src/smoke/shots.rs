@@ -105,4 +105,11 @@ fn window_pictures() {
     h.command(CommandId::ZoomTo(100));
     h.app.state.sheets[0].view.offset.y = -560.0;
     save(&dir, "8-draft-100", &capture(&mut h));
+    // The top of the first page, in each view, at the same size.
+    h.command(CommandId::ZoomTo(100));
+    h.app.state.sheets[0].view.offset.y = 24.0;
+    save(&dir, "9-top-draft", &capture(&mut h));
+    h.command(CommandId::ViewPageView);
+    h.app.state.sheets[0].view.offset.y = 24.0;
+    save(&dir, "9-top-page", &capture(&mut h));
 }
