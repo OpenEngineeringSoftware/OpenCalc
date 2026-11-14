@@ -162,12 +162,14 @@ with a shade, an exact RGBA value, or Automatic, as in common office programs.
 
 ## Dynamic sheets (L, proposal)
 
-Design in `DYNAMIC_SHEETS.md`; nothing is built and ten decisions are open (its section 9).
+Design in `DYNAMIC_SHEETS.md`; phase 1 and Fixed sections are built, ten decisions are
+open (its section 9).
 Each phase lands on its own branch.
 
-- [ ] 1. Make pages visible: page numbers, shaded gap, "Page n of m", manual page break, straddle warning.
+- [x] 1. Make pages visible: page numbers, shaded gap, "Page n of m", straddle warning (2026-11-14). The manual page break is the section break below.
 - [ ] 2. Variable registry, document properties, field resolver, Variables panel, recall rules.
-- [ ] 3. Sections and the Document / Template views (Fixed sections), layout templates.
+- [x] 3a. Section breaks (2026-11-14): a blue line placed at the insertion point and dragged live, with its own name and headers (`{section}` field); Draft view (continuous flow); Properties panel for the worksheet and the break; left dock with Pages, Find and Functions.
+- [ ] 3b. The Document / Template views, layout templates; remove-break pulls content up; header and footer text in Draft view.
 - [ ] 4. Scoped evaluation, driver table, Repeating sections, instance stepper.
 - [ ] 5. Collections and fan-in (`result.max`, `max_at`), failed-instance handling.
 - [ ] 6. Export and headers per instance; range driver; Excel import.
