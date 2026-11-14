@@ -90,7 +90,7 @@ fn delete_removes_the_selected_break() {
 fn a_click_between_two_blocks_then_a_break_splits_the_page_there() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     // The first two blocks of the sample, top to bottom.
     let mut regions: Vec<_> = h
         .sheet()
@@ -200,7 +200,7 @@ fn at_y(h: &Harness) -> f32 {
 fn dragging_the_line_up_sends_the_block_it_passes_to_the_next_page_in_one_undo_step() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     let (title, f, bar, a) = (b[0], b[1], b[2], b[3]);
     break_between(&mut h, bar.1, a.1);
@@ -237,7 +237,7 @@ fn dragging_the_line_up_sends_the_block_it_passes_to_the_next_page_in_one_undo_s
 fn the_line_moves_freely_not_from_block_to_block() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     break_between(&mut h, b[2].1, b[3].1);
     look_at_the_break(&mut h);
@@ -263,7 +263,7 @@ fn the_line_moves_freely_not_from_block_to_block() {
 fn dragging_the_line_down_into_page_two_pulls_the_block_it_passes_up() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     let (bar, a) = (b[2], b[3]);
     break_between(&mut h, bar.1, a.1);
@@ -284,7 +284,7 @@ fn dragging_the_line_down_into_page_two_pulls_the_block_it_passes_up() {
 fn a_line_dragged_into_the_gap_goes_to_the_foot_of_the_page() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     break_between(&mut h, b[2].1, b[3].1);
     look_at_the_break(&mut h);
@@ -311,7 +311,7 @@ fn a_line_dragged_into_the_gap_goes_to_the_foot_of_the_page() {
 fn nothing_is_drawn_in_the_gap_between_the_pages_in_page_view() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     break_between(&mut h, b[2].1, b[3].1);
     let sheet = h.sheet();
@@ -339,7 +339,7 @@ fn nothing_is_drawn_in_the_gap_between_the_pages_in_page_view() {
 fn the_same_drag_works_in_draft_view() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     let (f, bar, a) = (b[1], b[2], b[3]);
     break_between(&mut h, bar.1, a.1);
@@ -355,7 +355,7 @@ fn the_same_drag_works_in_draft_view() {
 fn what_was_sent_to_the_next_page_comes_back_when_the_line_is_dragged_down_again() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     let (bar, a) = (b[2], b[3]);
     break_between(&mut h, bar.1, a.1);
@@ -381,7 +381,7 @@ fn what_was_sent_to_the_next_page_comes_back_when_the_line_is_dragged_down_again
 fn in_draft_view_the_line_and_the_break_stop_at_the_same_place() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     break_between(&mut h, b[2].1, b[3].1);
     h.command(CommandId::ViewDraftView);
@@ -411,7 +411,7 @@ fn no_block_is_left_below_the_line_on_the_page_above_whatever_was_dragged() {
     for draft in [false, true] {
         let mut h = Harness::new();
         h.settle();
-        h.app.state.snap = false;
+        h.app.state.snap = true;
         let b = blocks(&h);
         break_between(&mut h, b[2].1, b[3].1);
         if draft {
@@ -478,7 +478,7 @@ fn the_wheel_scrolls_the_page_when_the_pointer_is_over_the_break_line() {
 fn a_block_dragged_down_across_the_break_in_draft_view_is_still_on_a_page() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.snap = false;
+    h.app.state.snap = true;
     let b = blocks(&h);
     break_between(&mut h, b[2].1, b[3].1);
     h.command(CommandId::ViewDraftView);
@@ -495,4 +495,187 @@ fn a_block_dragged_down_across_the_break_in_draft_view_is_still_on_a_page() {
         (flow.to_doc(flow.to_flat(y)) - y).abs() < 0.01,
         "the block at {y} is not in the part that is cut out"
     );
+}
+
+#[test]
+fn dragging_the_break_about_never_leaves_blocks_hidden_or_on_top_of_each_other() {
+    for draft in [false, true] {
+        let mut h = Harness::new();
+        h.settle();
+        h.app.state.snap = true;
+        let b = blocks(&h);
+        break_between(&mut h, b[2].1, b[3].1);
+        if draft {
+            h.command(CommandId::ViewDraftView);
+        }
+        h.command(CommandId::GoToPage(0));
+        let setup = h.sheet().doc.page();
+        let top = crate::canvas::page::text_top(&setup, 0);
+        let (_, page_h) = setup.size();
+        let mut seq = vec![top - 100.0, top + 10.0, 150.0, 250.0, 330.0, 420.0, 600.0];
+        seq.extend([
+            page_h + 30.0,
+            200.0,
+            90.0,
+            700.0,
+            300.0,
+            160.0,
+            500.0,
+            120.0,
+        ]);
+        for (n, target) in seq.into_iter().enumerate() {
+            drag_break_to(&mut h, target);
+            let sheet = h.sheet();
+            let sizes = &sheet.canvas.sizes;
+            let rects: Vec<_> = sheet
+                .doc
+                .regions()
+                .iter()
+                .map(|r| (r.id, crate::canvas::adapt::rect_of(r, sizes)))
+                .collect();
+            for (i, (a, ra)) in rects.iter().enumerate() {
+                for (c, rc) in &rects[i + 1..] {
+                    assert!(
+                        !ra.shrink(1.0).intersects(*rc),
+                        "draft={draft} step {n} target {target}: {a:?} {ra:?} overlaps {c:?} {rc:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_column_of_blocks_swept_by_the_break_never_overlaps() {
+    for draft in [false, true] {
+        let mut h = Harness::new();
+        h.settle();
+        h.app.state.snap = true;
+        // Clear the sample and put a short column in.
+        let ids: Vec<_> = h.sheet().doc.regions().iter().map(|r| r.id).collect();
+        h.app.state.sheets[0].canvas.selection = ids;
+        h.command(CommandId::RegionDelete);
+        let setup = h.sheet().doc.page();
+        let top = crate::canvas::page::text_top(&setup, 0);
+        let src = ["x := 3", "m := 2", "y := m * x + 3", "y"];
+        let mut ys = Vec::new();
+        for (n, s) in src.iter().enumerate() {
+            let y = top + 20.0 + 60.0 * n as f32;
+            h.app.state.sheets[0].add(
+                opencalc_core::document::RegionKind::math(s),
+                opencalc_core::document::Point::new(120.0, y),
+            );
+            ys.push(y);
+        }
+        h.settle();
+        break_between(&mut h, ys[1], ys[2]);
+        if draft {
+            h.command(CommandId::ViewDraftView);
+        }
+        h.command(CommandId::GoToPage(0));
+        let mut seq: Vec<f32> = (0..30).map(|i| top + 400.0 - 14.0 * i as f32).collect();
+        seq.extend((0..30).map(|i| top - 10.0 + 14.0 * i as f32));
+        seq.extend((0..30).map(|i| top + 400.0 - 14.0 * i as f32));
+        let (_, page_h) = setup.size();
+        let stride = page_h + crate::canvas::page::GAP;
+        // Down into the next page, and back, in both directions.
+        seq.extend((0..40).map(|i| stride + top + 5.0 * i as f32));
+        seq.extend((0..40).map(|i| stride + top + 195.0 - 5.0 * i as f32));
+        seq.extend((0..30).map(|i| top + 14.0 * i as f32));
+        for (n, target) in seq.into_iter().enumerate() {
+            drag_break_to(&mut h, target);
+            let sheet = h.sheet();
+            let sizes = &sheet.canvas.sizes;
+            if let Some(flow) = &sheet.view.flow {
+                for r in sheet.doc.regions() {
+                    let y = r.pos.y;
+                    assert!(
+                        (flow.to_doc(flow.to_flat(y)) - y).abs() < 0.01,
+                        "draft step {n} target {target}: block at {y} is hidden; ys {:?}",
+                        sheet
+                            .doc
+                            .regions()
+                            .iter()
+                            .map(|r| r.pos.y)
+                            .collect::<Vec<_>>()
+                    );
+                }
+            }
+            let rects: Vec<_> = sheet
+                .doc
+                .regions()
+                .iter()
+                .map(|r| (r.pos, crate::canvas::adapt::rect_of(r, sizes)))
+                .collect();
+            for (i, (a, ra)) in rects.iter().enumerate() {
+                for (c, rc) in &rects[i + 1..] {
+                    assert!(
+                        !ra.shrink(1.0).intersects(*rc),
+                        "draft={draft} step {n} target {target}: {a:?} overlaps {c:?}; all: {:?}",
+                        rects.iter().map(|r| r.0.y).collect::<Vec<_>>()
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn breaks_put_in_anywhere_leave_nothing_hidden_or_stacked() {
+    for step in 0..40 {
+        let mut h = Harness::new();
+        h.settle();
+        h.app.state.snap = true;
+        let setup = h.sheet().doc.page();
+        let top = crate::canvas::page::text_top(&setup, 0);
+        let (_, page_h) = setup.size();
+        let stride = page_h + crate::canvas::page::GAP;
+        h.command(CommandId::ViewDraftView);
+        h.command(CommandId::GoToPage(0));
+        for (round, base) in [0.0, stride].into_iter().enumerate() {
+            let y = base + top - 30.0 + 11.0 * step as f32;
+            let at = h
+                .sheet()
+                .view
+                .doc_to_screen(Pos2::new(20.0, y), h.app.state.viewport.min);
+            if !h.app.state.viewport.contains(at) {
+                continue;
+            }
+            h.frame_with(vec![Event::PointerMoved(at)]);
+            h.frame_with(vec![press(at)]);
+            h.frame_with(vec![release(at)]);
+            h.frame();
+            h.command(CommandId::DocSectionBreak);
+            h.frame();
+            let sheet = h.sheet();
+            let flow = sheet.view.flow.as_ref().unwrap();
+            let sizes = &sheet.canvas.sizes;
+            let rects: Vec<_> = sheet
+                .doc
+                .regions()
+                .iter()
+                .map(|r| {
+                    (
+                        r.pos,
+                        flow.rect_to_flat(crate::canvas::adapt::rect_of(r, sizes)),
+                    )
+                })
+                .collect();
+            for r in sheet.doc.regions() {
+                assert!(
+                    (flow.to_doc(flow.to_flat(r.pos.y)) - r.pos.y).abs() < 0.01,
+                    "step {step} round {round} y {y}: block at {} is hidden",
+                    r.pos.y
+                );
+            }
+            for (i, (a, ra)) in rects.iter().enumerate() {
+                for (c, rc) in &rects[i + 1..] {
+                    assert!(
+                        !ra.shrink(1.0).intersects(*rc),
+                        "step {step} round {round} y {y}: {a:?} overlaps {c:?}"
+                    );
+                }
+            }
+        }
+    }
 }

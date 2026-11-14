@@ -61,10 +61,9 @@ impl CanvasView {
     }
 
     pub fn rect_to_screen(&self, r: Rect, origin: Pos2) -> Rect {
-        Rect::from_min_max(
-            self.doc_to_screen(r.min, origin),
-            self.doc_to_screen(r.max, origin),
-        )
+        // The top is placed, and the size only scaled: a block that a break line
+        // crosses is not torn or squashed by the cut-out part below the line.
+        Rect::from_min_size(self.doc_to_screen(r.min, origin), r.size() * self.zoom)
     }
 
     /// Multiply the zoom by `factor`, keeping the document point under
@@ -339,5 +338,26 @@ mod tests {
         let g = Snapper::plain(20.0);
         assert_eq!(g.ceil(Pos2::new(21.0, 39.0)), Pos2::new(40.0, 40.0));
         assert_eq!(g.ceil(Pos2::new(40.0, 60.0)), Pos2::new(40.0, 60.0));
+    }
+
+    #[test]
+    fn a_block_a_break_line_crosses_keeps_its_size_on_the_screen() {
+        use super::super::flow::Flow;
+        use opencalc_core::document::{PageSetup, Section};
+        let setup = PageSetup::default();
+        let mut brk = Section::new("", 1);
+        brk.at = Some(100.0);
+        let flow = Flow::build(&setup, &[], &Default::default(), &[brk], 2);
+        let view = CanvasView {
+            zoom: 2.0,
+            offset: Vec2::ZERO,
+            flow: Some(flow),
+        };
+        // 40 high, from 10 above the line to 30 below it.
+        let top = setup.margin() + 100.0 - 10.0;
+        let r = Rect::from_min_size(Pos2::new(50.0, top), Vec2::new(60.0, 40.0));
+        let s = view.rect_to_screen(r, Pos2::ZERO);
+        assert!((s.height() - 80.0).abs() < 0.01, "{}", s.height());
+        assert!((s.width() - 120.0).abs() < 0.01);
     }
 }
