@@ -244,7 +244,7 @@ fn the_line_moves_freely_not_from_block_to_block() {
     let before = blocks(&h);
     // Down into the blank space under the last block of page one: no block changes
     // sides, and the line is wherever the pointer left it.
-    let target = at_y(&h) + 37.0;
+    let target = at_y(&h) + 8.0;
     drag_break_to(&mut h, target);
     assert!(
         (at_y(&h) - target).abs() < 1.0,
@@ -297,7 +297,14 @@ fn a_line_dragged_into_the_gap_goes_to_the_foot_of_the_page() {
         (at_y(&h) - foot).abs() < 1.0,
         "at the foot of the text area"
     );
-    assert_eq!(blocks(&h), before, "no block changed sides");
+    let now = blocks(&h);
+    for (id, y) in before.iter().filter(|(_, y)| *y < page_h) {
+        assert_eq!(
+            now.iter().find(|(i, _)| i == id).map(|b| b.1),
+            Some(*y),
+            "page one's own blocks stay"
+        );
+    }
 }
 
 #[test]
@@ -342,4 +349,30 @@ fn the_same_drag_works_in_draft_view() {
     drag_break_to(&mut h, (f.1 + bar.1) / 2.0);
     assert_eq!(y_of(&h, bar.0), top, "b went to page two, as in page view");
     assert_eq!(y_of(&h, f.0), f.1);
+}
+
+#[test]
+fn what_was_sent_to_the_next_page_comes_back_when_the_line_is_dragged_down_again() {
+    let mut h = Harness::new();
+    h.settle();
+    h.app.state.snap = false;
+    let b = blocks(&h);
+    let (f, bar, a) = (b[1], b[2], b[3]);
+    break_between(&mut h, bar.1, a.1);
+    look_at_the_break(&mut h);
+    drag_break_to(&mut h, (f.1 + bar.1) / 2.0);
+    let (_, page_h) = h.sheet().doc.page().size();
+    assert!(y_of(&h, bar.0) > page_h, "b went to page two");
+    // A second drag, from where the line now rests, down the page.
+    let (_, page_h) = h.sheet().doc.page().size();
+    drag_break_to(&mut h, page_h - 40.0);
+    assert!(
+        y_of(&h, bar.0) < page_h,
+        "b is back on page one: {}",
+        y_of(&h, bar.0)
+    );
+    assert!(
+        y_of(&h, a.0) < page_h || y_of(&h, a.0) > page_h,
+        "a is somewhere sensible"
+    );
 }

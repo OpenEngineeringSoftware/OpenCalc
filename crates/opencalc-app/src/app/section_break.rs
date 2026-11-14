@@ -199,7 +199,10 @@ pub fn plan_move(
             .map(|b| b.at(b.y))
             .collect();
         if moving.is_empty() {
-            moves.extend(here.iter().map(|b| b.at(b.y)));
+            let floor = on_page(above).map(Block::bottom).fold(top, f32::max);
+            let (pulled, stay) = pull_up(setup, &here, (floor, y, gap, step), start);
+            moves.extend(pulled);
+            moves.extend(stay);
         } else {
             let first = first_top(&moving);
             let last = moving
@@ -244,6 +247,41 @@ pub fn plan_move(
         at: (bottom + gap / 2.0 - top).clamp(0.0, text_height(setup)),
         moves,
     }
+}
+
+/// Blocks and where they go.
+type Moves = Vec<(RegionId, Point)>;
+
+/// The line is below everything on the page above: blocks from the top of the next page
+/// come back up under that content when the line is dragged down past where their feet
+/// would be, in order, keeping their distances. What is left on the next page moves up
+/// to its top margin, so no hole is left there. `floor` is where the content above ends.
+/// Returns the new places of the blocks pulled and of those left.
+fn pull_up(
+    setup: &PageSetup,
+    here: &[&Block],
+    (floor, line, gap, step): (f32, f32, f32, f32),
+    start: usize,
+) -> (Moves, Moves) {
+    let mut sorted: Vec<&Block> = here.to_vec();
+    sorted.sort_by(|a, b| a.y.total_cmp(&b.y));
+    let Some(first) = sorted.first() else {
+        return (Vec::new(), Vec::new());
+    };
+    let new_top = ((floor + gap) / step).ceil() * step;
+    let lift = new_top - first.y;
+    let n = sorted
+        .iter()
+        .take_while(|b| b.bottom() + lift <= line)
+        .count();
+    if n == 0 {
+        return (Vec::new(), here.iter().map(|b| b.at(b.y)).collect());
+    }
+    let pulled = sorted[..n].iter().map(|b| b.at(b.y + lift)).collect();
+    let rest = &sorted[n..];
+    let up = rest.first().map_or(0.0, |r| r.y - text_top(setup, start));
+    let left = rest.iter().map(|b| b.at(b.y - up)).collect();
+    (pulled, left)
 }
 
 #[cfg(test)]
@@ -416,9 +454,9 @@ mod tests {
             "{}",
             p.at
         );
-        // And in blank space below the last block, where nothing changes sides.
-        let q = plan_move(&setup(), &b, &s, 600.0, STEP);
-        assert!((q.at - (600.0 - text_top(&setup(), 0))).abs() < 0.001);
+        // And in blank space just below the last block, where nothing changes sides.
+        let q = plan_move(&setup(), &b, &s, 340.0, STEP);
+        assert!((q.at - (340.0 - text_top(&setup(), 0))).abs() < 0.001);
         assert_eq!(y(&q.moves, 3), Some(300.0), "nothing moved");
         assert_eq!(y(&q.moves, 4), Some(text_top(&setup(), 1)));
     }
@@ -438,6 +476,31 @@ mod tests {
         let back = plan_move(&setup(), &b, &s, 360.0, STEP);
         assert_eq!(y(&back.moves, 3), Some(300.0));
         assert_eq!(y(&back.moves, 4), Some(text_top(&setup(), 1)));
+    }
+
+    #[test]
+    fn dragging_the_line_down_on_its_own_page_brings_back_what_was_sent_over() {
+        let (b, s) = dragged();
+        let top2 = text_top(&setup(), 1);
+        // Far enough down for block 4 (30 high) to fit under block 3.
+        let p = plan_move(&setup(), &b, &s, 600.0, STEP);
+        let new = y(&p.moves, 4).unwrap();
+        assert!(new > 330.0 && new < top2, "back on page one: {new}");
+        assert!(
+            (p.at - (600.0 - text_top(&setup(), 0))).abs() < 0.001,
+            "line stays"
+        );
+        assert_eq!(y(&p.moves, 3), Some(300.0));
+    }
+
+    #[test]
+    fn what_is_left_on_page_two_moves_up_to_its_top() {
+        let (v, s) = dragged();
+        let top2 = text_top(&setup(), 1);
+        let all: Vec<Block> = v.iter().copied().chain([block(5, top2 + 200.0)]).collect();
+        let p = plan_move(&setup(), &all, &s, 450.0, STEP);
+        assert!(y(&p.moves, 4).unwrap() < top2, "pulled up");
+        assert_eq!(y(&p.moves, 5), Some(top2), "the next one starts the page");
     }
 
     #[test]
@@ -472,15 +535,17 @@ mod tests {
     }
 
     #[test]
-    fn a_line_in_the_gap_or_with_nothing_to_hand_over_leaves_the_blocks() {
+    fn a_line_in_the_gap_goes_to_the_foot_and_takes_what_fits_under_the_blocks() {
         let (b, s) = dragged();
         let (_, h) = setup().size();
         let p = plan_move(&setup(), &b, &s, h + 5.0, STEP);
         assert_eq!(y(&p.moves, 3), Some(300.0));
-        assert_eq!(y(&p.moves, 4), Some(text_top(&setup(), 1)));
-        // Level with page two's margin, above its first block: nothing to pull up.
-        let q = plan_move(&setup(), &b, &s, text_top(&setup(), 1) - 0.5, STEP);
-        assert_eq!(y(&q.moves, 4), Some(text_top(&setup(), 1)));
+        let foot = text_height(&setup());
+        assert!((p.at - foot).abs() < 0.001, "at the foot: {}", p.at);
+        assert!(
+            y(&p.moves, 4).unwrap() < text_top(&setup(), 1),
+            "came back up"
+        );
     }
 
     #[test]
