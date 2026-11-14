@@ -12,6 +12,7 @@ pub mod align;
 mod chrome;
 mod editor;
 mod errors;
+pub mod flow;
 mod grid;
 pub mod grip;
 pub mod hit;
@@ -229,26 +230,25 @@ pub fn show(
         view.offset.x += (rect.width() - st.last_width) / 2.0;
     }
     st.last_width = rect.width();
-    pointer::navigate(ui, &resp, origin, view);
-    st.snapper = view::Snapper::new(st.grid.step(), &env.page, env.draft);
-
-    // The pages, and the grid inside their margins. Pages exist as far down as content reaches.
+    // Pages exist as far down as content reaches (and as far as the section breaks).
     let pages = page::pages_needed(
         &env.page,
         page::content_bottom(regions, &st.sizes),
         env.sections,
     );
-    for screen in page::paint(&painter, rect, view, origin, &env.page, pages, env) {
+    // Draft view cuts each page down to its content; every position below goes through
+    // the view, so this is all it takes for painting and the pointer to agree.
+    view.flow = env
+        .draft
+        .then(|| flow::Flow::build(&env.page, regions, &st.sizes, pages));
+    pointer::navigate(ui, &resp, origin, view);
+    st.snapper = view::Snapper::new(st.grid.step(), &env.page);
+
+    // The pages, and the grid inside their margins.
+    for page in page::paint(&painter, rect, view, origin, &env.page, pages, env) {
         if env.show_grid {
-            let on_page = painter.with_clip_rect(screen.intersect(rect));
-            // The lattice starts at the margin box. In page view `screen` is that box;
-            // in draft view it is the whole sheet, so step in by the margin.
-            let anchor = if env.draft {
-                screen.min + Vec2::splat(env.page.margin() * view.zoom)
-            } else {
-                screen.min
-            };
-            grid::grid(&on_page, screen, view, anchor, env.paper, st.grid);
+            let on_page = painter.with_clip_rect(page.area.intersect(rect));
+            grid::grid(&on_page, page.area, view, page.anchor, env.paper, st.grid);
         }
     }
 

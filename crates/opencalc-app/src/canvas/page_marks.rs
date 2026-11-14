@@ -37,6 +37,7 @@ pub fn paint(
     pages: usize,
 ) {
     if env.draft {
+        paint_flow_labels(painter, view, origin, env);
         return;
     }
     let setup = (&env.page, env.sections);
@@ -72,6 +73,36 @@ pub fn paint_numbers(
             colour,
         );
     }
+}
+
+/// Draft view's page labels: each break line names the page above it, and the last
+/// page is named under the sheet, just as page view names a page under its bottom edge.
+fn paint_flow_labels(painter: &Painter, view: &CanvasView, origin: Pos2, env: &Env) {
+    let Some(flow) = &view.flow else { return };
+    let (w, _) = env.page.size();
+    let font = FontId::proportional(type_size::SMALL);
+    let colour = env.paper.text_weak;
+    for k in 1..flow.len() {
+        let Some((y0, y1)) = flow.break_above(k) else {
+            continue;
+        };
+        let right = view.flat_to_screen(Pos2::new(w, (y0 + y1) / 2.0), origin);
+        painter.text(
+            right - eframe::egui::Vec2::new(6.0, 0.0),
+            Align2::RIGHT_CENTER,
+            page_label(env.sections, k - 1),
+            font.clone(),
+            colour,
+        );
+    }
+    let end = view.flat_to_screen(Pos2::new(w, flow.height()), origin);
+    painter.text(
+        Pos2::new(end.x, end.y + 2.0),
+        Align2::RIGHT_TOP,
+        page_label(env.sections, flow.len().saturating_sub(1)),
+        font,
+        env.theme.text_weak,
+    );
 }
 
 /// "Page 3", or "Appendix - Page 3" inside a named section.
@@ -154,6 +185,7 @@ mod tests {
         let view = CanvasView {
             zoom: 0.4,
             offset: Vec2::ZERO,
+            flow: None,
         };
         assert!(GAP * view.zoom < LABEL_ROOM);
     }

@@ -6,7 +6,7 @@ use eframe::egui::{Align2, FontId, Key, Pos2, Rect, Response, Sense, Stroke, Str
 use opencalc_core::document::Section;
 use opencalc_core::edit::Edit;
 
-use super::page::{page_at, page_rect, GAP};
+use super::page::{break_strip, page_at};
 use super::view::CanvasView;
 use super::{CanvasCmd, CanvasUi, Env};
 use crate::theme::type_size;
@@ -35,6 +35,15 @@ pub fn index_after_move(sections: &[Section], i: usize, start: usize) -> usize {
         .count()
 }
 
+/// The page the pointer is over. In draft view that is the page whose slice, or break
+/// line above it, the pointer is in.
+fn target_page(view: &CanvasView, env: &Env, p: Pos2, origin: Pos2, pages: usize) -> usize {
+    match &view.flow {
+        Some(f) => f.page_at_flat(view.screen_to_flat(p, origin).y),
+        None => page_at(&env.page, view.screen_to_doc(p, origin).y, pages),
+    }
+}
+
 /// The markers: draw each, and handle clicking, dragging and Delete. `canvas` is the
 /// page's own response, so a click on blank page lets the selection go.
 pub fn show(
@@ -45,18 +54,15 @@ pub fn show(
     pages: usize,
     cmds: &mut Vec<CanvasCmd>,
 ) {
-    // Draft view has no page edges, so no markers; a selection that was there stays
-    // valid and comes back with Page view.
-    if env.draft {
-        return;
-    }
     let list = env.sections;
     let mut hit = false;
     for (i, s) in list.iter().enumerate() {
-        let top = view.rect_to_screen(page_rect(&env.page, s.start_page), origin);
+        // The tab sits in the strip above the page: the gap in page view, the break
+        // line in draft view.
+        let strip = break_strip(view, &env.page, origin, s.start_page);
         let bar = Rect::from_min_max(
-            Pos2::new(top.left(), top.top() - GAP * view.zoom),
-            Pos2::new(top.left() + top.width() * TAB_SHARE, top.top()),
+            strip.min,
+            Pos2::new(strip.left() + strip.width() * TAB_SHARE, strip.bottom()),
         );
         if !bar.intersects(ui.clip_rect()) {
             continue;
@@ -73,8 +79,7 @@ pub fn show(
         }
         if r.dragged() {
             if let Some(p) = r.interact_pointer_pos() {
-                let y = view.screen_to_doc(p, origin).y;
-                let target = page_at(&env.page, y, pages).max(1);
+                let target = target_page(view, env, p, origin, pages).max(1);
                 if target != s.start_page && !list.iter().any(|o| o.start_page == target) {
                     let mut next = list.to_vec();
                     next[i].start_page = target;
@@ -91,7 +96,9 @@ pub fn show(
         }
         let painter = ui.painter();
         let selected = st.section == Some(i);
-        let theme = env.theme;
+        // The tab sits on the dark desk in page view and on the paper in draft view:
+        // take the colours of whichever it is on.
+        let theme = if env.draft { env.paper } else { env.theme };
         painter.rect_filled(
             bar,
             2.0,

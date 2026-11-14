@@ -28,6 +28,7 @@ mod calculation;
 mod check;
 mod clipboard;
 mod context_menu;
+mod draft;
 mod editor;
 mod export;
 mod files;

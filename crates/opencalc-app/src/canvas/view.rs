@@ -1,17 +1,23 @@
 //! View transform for the worksheet canvas (spec section 4.2).
 //!
-//! `screen = origin + doc * zoom + offset`. Everything stays in document space
-//! until painting. Pure geometry, so it is tested without a window.
+//! `screen = origin + flat * zoom + offset`, where `flat` is the document position
+//! itself in page view and the position with each page's unused space cut out in draft
+//! view (see `flow`). Everything stays in document space until painting. Pure geometry,
+//! so it is tested without a window.
 
 use eframe::egui::{Pos2, Rect, Vec2};
+
+use super::flow::Flow;
 
 pub const MIN_ZOOM: f32 = 0.25;
 pub const MAX_ZOOM: f32 = 4.0;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CanvasView {
     pub zoom: f32,
     pub offset: Vec2,
+    /// Draft view's layout, set for each frame; `None` in page view.
+    pub flow: Option<Flow>,
 }
 
 impl Default for CanvasView {
@@ -19,16 +25,38 @@ impl Default for CanvasView {
         CanvasView {
             zoom: 1.0,
             offset: Vec2::ZERO,
+            flow: None,
         }
     }
 }
 
 impl CanvasView {
+    /// A document point on the flat line the screen is drawn from.
+    fn flat(&self, p: Pos2) -> Pos2 {
+        match &self.flow {
+            Some(f) => Pos2::new(p.x, f.to_flat(p.y)),
+            None => p,
+        }
+    }
+
     pub fn doc_to_screen(&self, p: Pos2, origin: Pos2) -> Pos2 {
-        origin + p.to_vec2() * self.zoom + self.offset
+        self.flat_to_screen(self.flat(p), origin)
     }
 
     pub fn screen_to_doc(&self, p: Pos2, origin: Pos2) -> Pos2 {
+        let flat = self.screen_to_flat(p, origin);
+        match &self.flow {
+            Some(f) => Pos2::new(flat.x, f.to_doc(flat.y)),
+            None => flat,
+        }
+    }
+
+    /// Flat position (see the top of this file) to screen.
+    pub fn flat_to_screen(&self, p: Pos2, origin: Pos2) -> Pos2 {
+        origin + p.to_vec2() * self.zoom + self.offset
+    }
+
+    pub fn screen_to_flat(&self, p: Pos2, origin: Pos2) -> Pos2 {
         ((p - origin - self.offset) / self.zoom).to_pos2()
     }
 
@@ -42,9 +70,9 @@ impl CanvasView {
     /// Multiply the zoom by `factor`, keeping the document point under
     /// `screen_pt` where it is.
     pub fn zoom_about(&mut self, screen_pt: Pos2, origin: Pos2, factor: f32) {
-        let doc = self.screen_to_doc(screen_pt, origin);
+        let flat = self.screen_to_flat(screen_pt, origin);
         self.zoom = (self.zoom * factor).clamp(MIN_ZOOM, MAX_ZOOM);
-        self.offset = (screen_pt - origin) - doc.to_vec2() * self.zoom;
+        self.offset = (screen_pt - origin) - flat.to_vec2() * self.zoom;
     }
 
     pub fn set_zoom_about(&mut self, screen_pt: Pos2, origin: Pos2, zoom: f32) {
@@ -54,6 +82,10 @@ impl CanvasView {
     /// Choose zoom and offset so `bounds` (document space) fits in a viewport
     /// of the given size, with `margin` screen pixels around it.
     pub fn fit(&mut self, bounds: Rect, viewport: Vec2, margin: f32) {
+        let bounds = match &self.flow {
+            Some(f) => f.rect_to_flat(bounds),
+            None => bounds,
+        };
         let avail = (viewport - Vec2::splat(2.0 * margin)).max(Vec2::splat(1.0));
         let size = bounds.size().max(Vec2::splat(1.0));
         self.zoom = (avail.x / size.x)
@@ -74,7 +106,7 @@ pub struct Snapper {
     /// The margin, in document units: the lattice starts this far in.
     pub margin: f32,
     /// Distance from the top of one page to the top of the next, or infinite for
-    /// one lattice over the whole sheet (draft view).
+    /// one lattice with no pages.
     pub stride: f32,
 }
 
@@ -89,15 +121,11 @@ impl Snapper {
         }
     }
 
-    pub fn new(step: f32, setup: &opencalc_core::document::PageSetup, draft: bool) -> Snapper {
+    pub fn new(step: f32, setup: &opencalc_core::document::PageSetup) -> Snapper {
         Snapper {
             step,
             margin: setup.margin(),
-            stride: if draft {
-                f32::INFINITY
-            } else {
-                setup.size().1 + super::page::GAP
-            },
+            stride: setup.size().1 + super::page::GAP,
         }
     }
 
@@ -163,6 +191,7 @@ mod tests {
         let v = CanvasView {
             zoom: 1.7,
             offset: Vec2::new(-30.0, 12.5),
+            flow: None,
         };
         let origin = Pos2::new(200.0, 80.0);
         for p in [Pos2::ZERO, Pos2::new(10.0, 20.0), Pos2::new(-400.0, 999.0)] {
@@ -178,6 +207,7 @@ mod tests {
         let v = CanvasView {
             zoom: 2.0,
             offset: Vec2::new(5.0, 7.0),
+            flow: None,
         };
         let s = v.doc_to_screen(Pos2::new(10.0, 20.0), Pos2::new(100.0, 100.0));
         assert!(close(s, Pos2::new(125.0, 147.0)));
@@ -249,7 +279,7 @@ mod tests {
         use opencalc_core::document::PageSetup;
         let setup = PageSetup::default();
         for step in [6.0_f32, 12.0, 24.0, 7.559, 18.897] {
-            let g = Snapper::new(step, &setup, false);
+            let g = Snapper::new(step, &setup);
             for page in 0..3 {
                 let top = page as f32 * g.stride;
                 for p in [(100.3, 50.7), (333.0, 400.2), (700.9, 900.5)] {
@@ -268,10 +298,40 @@ mod tests {
     }
 
     #[test]
-    fn draft_view_has_one_lattice_for_the_whole_sheet() {
-        use opencalc_core::document::PageSetup;
-        let g = Snapper::new(12.0, &PageSetup::default(), true);
-        assert_eq!(g.origin_at(5000.0), g.origin_at(10.0));
+    fn a_draft_flow_moves_points_and_the_pointer_finds_them_again() {
+        use super::super::flow::Flow;
+        use opencalc_core::document::{PageSetup, Point, RegionKind, Worksheet};
+        use opencalc_core::edit::Edit;
+        let mut doc = Worksheet::new("t");
+        let setup = PageSetup::default();
+        let stride = setup.size().1 + super::super::page::GAP;
+        for (n, y) in [100.0, stride + 120.0].iter().enumerate() {
+            let r = doc.new_region(RegionKind::math("a := 1"), Point::new(100.0, *y));
+            doc.apply(Edit::InsertRegions {
+                regions: vec![(n, r)],
+            })
+            .unwrap();
+        }
+        let flow = Flow::build(&setup, doc.regions(), &Default::default(), 2);
+        let view = CanvasView {
+            zoom: 1.5,
+            offset: Vec2::new(30.0, 40.0),
+            flow: Some(flow),
+        };
+        let origin = Pos2::new(10.0, 20.0);
+        let on_page_two = Pos2::new(100.0, stride + 120.0);
+        let screen = view.doc_to_screen(on_page_two, origin);
+        let linear = CanvasView {
+            flow: None,
+            ..view.clone()
+        }
+        .doc_to_screen(on_page_two, origin);
+        assert!(
+            screen.y < linear.y - 100.0,
+            "page two is pulled up under page one"
+        );
+        let back = view.screen_to_doc(screen, origin);
+        assert!((back.x - on_page_two.x).abs() < 0.01 && (back.y - on_page_two.y).abs() < 0.01);
     }
 
     #[test]

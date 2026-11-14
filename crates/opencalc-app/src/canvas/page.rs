@@ -79,6 +79,7 @@ pub fn fit_width(setup: &PageSetup, viewport: Vec2) -> CanvasView {
     CanvasView {
         zoom,
         offset: Vec2::new((viewport.x - w * zoom) / 2.0, FIT_MARGIN),
+        flow: None,
     }
 }
 
@@ -196,9 +197,94 @@ pub fn margin_box(page: Rect, margin: f32) -> Rect {
     page.shrink(margin.min(page.width().min(page.height()) / 2.0))
 }
 
-/// Draw the pages that are visible in `viewport`. Returns the screen rectangle of
-/// each page's text area (inside the margins; the whole sheet in draft view), for
-/// clipping what is painted on them, such as the grid.
+/// The strip above page `k` on the screen: the gap between pages in page view, the
+/// break line in draft view. Section markers sit in it.
+pub fn break_strip(view: &CanvasView, setup: &PageSetup, origin: Pos2, k: usize) -> Rect {
+    let (w, _) = setup.size();
+    let (y0, y1) = match view.flow.as_ref().and_then(|f| f.break_above(k)) {
+        Some(range) => range,
+        None => {
+            let top = page_rect(setup, k).min.y;
+            (top - GAP, top)
+        }
+    };
+    Rect::from_min_max(
+        view.flat_to_screen(Pos2::new(0.0, y0), origin),
+        view.flat_to_screen(Pos2::new(w, y1), origin),
+    )
+}
+
+/// One page's text area on the screen, and where its grid lattice starts.
+pub struct Drawn {
+    /// Inside the margins: what the grid is clipped to. In draft view, the width of
+    /// the margin box and the height of the page's slice.
+    pub area: Rect,
+    pub anchor: Pos2,
+}
+
+/// Draft view: one continuous sheet, each page cut down to where it has content, a
+/// shaded break line between pages, and the margins drawn down both sides.
+fn paint_draft(
+    painter: &Painter,
+    viewport: Rect,
+    view: &CanvasView,
+    origin: Pos2,
+    setup: &PageSetup,
+    env: &Env,
+) -> Vec<Drawn> {
+    let Some(flow) = &view.flow else {
+        return Vec::new();
+    };
+    let (w, _) = setup.size();
+    let margin = setup.margin();
+    let at = |x: f32, flat: f32| view.flat_to_screen(Pos2::new(x, flat), origin);
+    let sheet = Rect::from_min_max(at(0.0, 0.0), at(w, flow.height()));
+    if !sheet.intersects(viewport) {
+        return Vec::new();
+    }
+    let shadow = Shadow {
+        offset: [0, 2],
+        blur: 8,
+        spread: 0,
+        color: Color32::from_black_alpha(90),
+    };
+    painter.add(shadow.as_shape(sheet, 0.0));
+    paint_paper(painter, sheet, view.zoom, setup, false);
+    let line = Stroke::new(1.0_f32, env.paper.border);
+    let shade = env.paper.border.gamma_multiply(0.25);
+    let dashed = |points: [Pos2; 2]| Shape::dashed_line(&points, line, 5.0, 4.0);
+    let stride = setup.size().1 + GAP;
+    let mut drawn = Vec::new();
+    for k in 0..flow.len() {
+        let Some(slice) = flow.slice(k) else { continue };
+        let top = slice.flat;
+        let bottom = slice.flat + (slice.end - slice.start);
+        if k > 0 {
+            if let Some((y0, y1)) = flow.break_above(k) {
+                let strip = Rect::from_min_max(at(0.0, y0), at(w, y1));
+                painter.rect_filled(strip, 0.0, shade);
+                painter.hline(strip.x_range(), strip.top(), line);
+                painter.hline(strip.x_range(), strip.bottom(), line);
+            }
+        }
+        // The margins, down both sides of the page's slice.
+        painter.extend(dashed([at(margin, top), at(margin, bottom)]));
+        painter.extend(dashed([at(w - margin, top), at(w - margin, bottom)]));
+        // The top margin only where the paper really starts.
+        if k == 0 {
+            painter.extend(dashed([at(margin, margin), at(w - margin, margin)]));
+        }
+        let page_top = k as f32 * stride;
+        drawn.push(Drawn {
+            area: Rect::from_min_max(at(margin, top), at(w - margin, bottom)),
+            anchor: view.doc_to_screen(Pos2::new(margin, page_top + margin), origin),
+        });
+    }
+    drawn
+}
+
+/// Draw the pages that are visible in `viewport`, and say where each page's text area
+/// and grid are, for clipping what is painted on them.
 pub fn paint(
     painter: &Painter,
     viewport: Rect,
@@ -207,19 +293,12 @@ pub fn paint(
     setup: &PageSetup,
     count: usize,
     env: &Env,
-) -> Vec<Rect> {
+) -> Vec<Drawn> {
     let paper = env.paper;
-    let mut drawn = Vec::new();
     if env.draft {
-        // One unbroken sheet from the top of the first page to the end of the last.
-        let sheet = page_rect(setup, 0).union(page_rect(setup, count.saturating_sub(1)));
-        let screen = view.rect_to_screen(sheet, origin);
-        if screen.intersects(viewport) {
-            paint_paper(painter, screen, view.zoom, setup, false);
-            drawn.push(screen);
-        }
-        return drawn;
+        return paint_draft(painter, viewport, view, origin, setup, env);
     }
+    let mut drawn = Vec::new();
     for k in 0..count {
         let screen = view.rect_to_screen(page_rect(setup, k), origin);
         if !screen.intersects(viewport) {
@@ -245,7 +324,10 @@ pub fn paint(
         ];
         let stroke = Stroke::new(1.0_f32, paper.border);
         painter.extend(Shape::dashed_line(&corners, stroke, 5.0, 4.0));
-        drawn.push(inner);
+        drawn.push(Drawn {
+            area: inner,
+            anchor: inner.min,
+        });
     }
     drawn
 }

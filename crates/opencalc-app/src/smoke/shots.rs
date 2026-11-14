@@ -7,7 +7,7 @@
 
 use eframe::egui::{self, Pos2, RawInput, Rect};
 
-use opencalc_core::document::{HeaderFooter, Point, RegionKind};
+use opencalc_core::document::{HeaderFooter, Point, RegionKind, Section};
 use opencalc_core::edit::Edit;
 
 use super::Harness;
@@ -83,4 +83,26 @@ fn window_pictures() {
     h.app.state.sheets[0].canvas.selection.clear();
     h.command(CommandId::DocSectionBreak);
     save(&dir, "5-section", &capture(&mut h));
+
+    // Several pages: page view, then draft view, of the same worksheet.
+    h.app.state.sheets[0].canvas.selection.clear();
+    h.command(CommandId::ViewProperties);
+    let (_, page_h) = h.sheet().doc.page().size();
+    let stride = page_h + crate::canvas::page::GAP;
+    for (n, text) in ["p := 1", "q := 2", "r := p + q"].into_iter().enumerate() {
+        h.app.state.sheets[0].add(
+            RegionKind::math(text),
+            Point::new(120.0, stride * (n as f32 + 1.0) + 120.0),
+        );
+    }
+    h.app.state.sheets[0].edit(Edit::SetSections(vec![Section::new("Annex", 2)]));
+    h.settle();
+    h.command(CommandId::ZoomTo(40));
+    save(&dir, "6-pages-page-view", &capture(&mut h));
+    h.command(CommandId::ViewDraftView);
+    save(&dir, "7-pages-draft-view", &capture(&mut h));
+    // Draft view at full size, scrolled to the first break.
+    h.command(CommandId::ZoomTo(100));
+    h.app.state.sheets[0].view.offset.y = -560.0;
+    save(&dir, "8-draft-100", &capture(&mut h));
 }

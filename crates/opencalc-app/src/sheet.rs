@@ -91,10 +91,9 @@ impl OpenSheet {
         }
     }
 
-    /// The snap grid of this worksheet, anchored to its page margins. (Draft view
-    /// has one lattice for the whole sheet; the canvas builds that one itself.)
+    /// The snap grid of this worksheet, anchored to its page margins.
     pub fn snapper(&self) -> Snapper {
-        Snapper::new(self.canvas.grid.step(), &self.doc.page(), false)
+        Snapper::new(self.canvas.grid.step(), &self.doc.page())
     }
 
     /// Whether the worksheet has changes that are not on disk.
