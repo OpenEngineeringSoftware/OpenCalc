@@ -1,0 +1,117 @@
+# UI structure: which surface holds what (design)
+
+Status: **rules agreed 2026-11-14; migration not started.** Applies to OpenCalc only.
+OpenDraft's command-input workflow differs too much to share this model, so it is not
+a constraint (decided 2026-11-14). The shared look in `HOUSE_STYLE.md` still applies.
+Related: `SPEC.md` 4.1 (window structure), `UI_REVIEW_FINDINGS.md` section 3 (the
+earlier ribbon-tab idea, superseded by the Properties panel), `DYNAMIC_SHEETS.md`.
+
+## 1. The problem
+
+Features picked their surface one at a time. Today the app has the ribbon, a right-hand
+Properties panel, a left dock (Functions) and twelve floating windows: About, Check
+Worksheet, Colours, Find, Label, Labels, Insert Matrix, Options, Page setup, Plot view,
+Keyboard shortcuts and Units. Settings of one thing are in three places depending on the
+thing, and nothing says where a new feature should go.
+
+## 2. The rule
+
+Every feature goes on the surface its content calls for. Ask the question in the right
+hand column; the first "yes" decides.
+
+| Surface | Holds | Ask |
+|---|---|---|
+| **Ribbon** | Actions: commands that do something now, toggles, insert commands | Is it a verb? |
+| **Properties panel** (right) | The settings of whatever is selected. With nothing selected: the settings of the worksheet | Is it a setting of a thing? |
+| **Left dock** | Lists about the document that you browse and jump around: functions, labels, problems, later variables and the section outline | Is it a list to look things up in? |
+| **Find bar** (top of the page) | Search and replace, which stay open while you work | Does it act on the page you are looking at, and need to stay up? |
+| **Popover** (anchored under its button) | One quick choice: a colour, a matrix size | Is it one choice, then done? |
+| **Dialog** (a window) | A decision the app needs before going on (unsaved changes, export anyway), and preferences that are about the app, not the worksheet (Options, Keyboard shortcuts, About) | Does the app need an answer, or is it not about this worksheet? |
+| **Status bar** | State (calculated, page n of m, problems) and view toggles | Is it a fact or a view switch? |
+
+**The Properties panel is context-sensitive all the way down.** One panel, one place to
+look:
+
+| Selection | The panel shows |
+|---|---|
+| A region (shape, plot, table, picture, text, label) | That region's settings |
+| A section break | Its name, own header and footer |
+| Nothing | The worksheet: paper and margins, background, headers and footers, unit system, title, and later document properties |
+
+## 3. Behaviour rules
+
+1. **No window for a setting of a selected thing.** If it belongs to a selection, it is
+   in the Properties panel.
+2. **No window for a worksheet setting.** It is the Properties panel with nothing selected.
+   The ribbon's Page setup button stays as a verb: it opens the panel on the worksheet
+   settings and clears the selection.
+3. **The panel is the user's to open and close.** It opens when a selection has
+   settings, and stays closed once the user closes it until they ask for it again
+   (View, or the Page setup button). It remembers its width.
+4. **Dialogs are modal or one-off.** A window that stays open beside the page is a
+   panel, a bar or a dock list, not a window.
+5. **Windows that remain are movable and resizable**, have a title, close with Escape
+   and with the title-bar button, and open at a remembered position.
+6. **Every setting has exactly one home.** The Properties panel and a ribbon button may
+   both reach it, but the ribbon button opens or focuses the panel rather than holding a
+   second copy of the control.
+7. **The ribbon never holds a form.** Small controls that act on the selection (font
+   size, bold, result format) are fine. Anything with several fields is a panel.
+8. **Esc closes the topmost transient thing first**: popover, then dialog, then the find
+   bar, then clears the selection (`HOUSE_STYLE.md`).
+
+## 4. Where the twelve windows go
+
+| Window | Becomes | Notes |
+|---|---|---|
+| Page setup | Properties panel, worksheet view | Paper, orientation, margins, background, tint, headers and footers |
+| Units | Properties panel, worksheet view (unit system); custom unit definition as a dialog | Choosing the system is a setting; defining a unit is a form |
+| Label | Properties panel, region view | The tag of the selected region |
+| Labels | Left dock list | Jump to a tagged region |
+| Check Worksheet | Left dock "Problems" list | The status bar's problem count opens it |
+| Find | Find bar | Find and Replace, next and previous, match count; Ctrl+F opens it |
+| Colours | Popover | Anchored under the swatch that opened it |
+| Insert Matrix | Popover | A size picker under the Insert button |
+| Plot view | Stays a window for now | A zoomable inspector; revisit with the Properties panel |
+| Options | Stays a dialog | About the app |
+| Keyboard shortcuts | Stays a dialog | About the app |
+| About | Stays a dialog | |
+
+After this the only windows are Options, Keyboard shortcuts, About, Plot view, the
+unit-definition form and the modal save/export confirmations.
+
+## 5. How the dynamic-sheets work uses it
+
+- Section break settings are already in the Properties panel (rule: a setting of a
+  selected thing).
+- The variable registry is a **left dock list**; document properties are the Properties
+  panel with nothing selected.
+- Template view and Document view are a view switch in the status bar and the ribbon's
+  View tab, not a dialog.
+- A recalled value's source is a popover or hover card, not a window.
+
+## 6. Order of work
+
+Each step is its own branch, and each leaves the app consistent.
+
+| # | Step | Size |
+|---|---|---|
+| 1 | The Properties panel shows the worksheet when nothing is selected; move Page setup and headers into it; the Page setup button focuses it | M |
+| 2 | Move the unit system choice there; keep the unit-definition form as a dialog | S |
+| 3 | Find bar replaces the Find window | M |
+| 4 | Left dock lists: Labels, Problems (the dock gets tabs: Functions, Labels, Problems) | M |
+| 5 | Label settings into the Properties panel | S |
+| 6 | Colours and Insert Matrix as popovers | M |
+| 7 | A test that fails when a new `egui::Window::new` is added outside an allow-list (a ratchet like `line_limit_exceptions.txt`), so the rule is enforced | S |
+
+Step 1 comes first. It is where the sections work already pointed, and the other steps
+reuse its "nothing selected" state.
+
+## 7. Open points
+
+| # | Question | Recommended |
+|---|---|---|
+| 1 | Does the panel open by itself at start with a new worksheet, or only on request | Only on request (rule 3), so the page keeps its room |
+| 2 | Plot view: window, or a mode of the Plot properties | Leave it; decide with step 1 |
+| 3 | Left dock tabs or stacked sections | Tabs, to keep the page wide |
+| 4 | Can the panel be torn off to float | No |

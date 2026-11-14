@@ -402,6 +402,8 @@ pub struct Evaluator {
 
 ### 4.1 Window structure (top to bottom)
 
+Which surface holds what (ribbon, Properties panel, left dock, find bar, popover, dialog) is set by `UI_STRUCTURE.md`; new features follow it.
+
 1. **Title row** (`base` tone): an app button at the far left (the logo and "File", Alt+F) that opens the File menu, then the Quick Access Toolbar (New, Open, Save, Save As, Undo, Redo, with dropdowns where relevant, and a customise chevron), then the worksheet title centred.
 2. **Tab strip** (`base` tone): plain text tabs (Home, Insert, Format, Units, Calculate, View, Help). The active tab takes the ribbon body's tone and merges into it, with a 4 px top corner radius. Tab height 25 px.
 3. **Ribbon body** (`raised` tone, 6 × 4 px inner margin): panels laid out left to right, each separated by a 1 px `divider` line. Every panel is as tall as a large button (66 px, three small rows of 22 px), whatever it holds.
