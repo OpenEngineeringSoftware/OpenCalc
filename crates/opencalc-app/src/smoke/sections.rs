@@ -444,3 +444,32 @@ fn no_block_is_left_below_the_line_on_the_page_above_whatever_was_dragged() {
         }
     }
 }
+
+#[test]
+fn the_wheel_scrolls_the_page_when_the_pointer_is_over_the_break_line() {
+    for draft in [false, true] {
+        let mut h = Harness::new();
+        h.settle();
+        let b = blocks(&h);
+        break_between(&mut h, b[2].1, b[3].1);
+        if draft {
+            h.command(CommandId::ViewDraftView);
+        }
+        h.command(CommandId::GoToPage(0));
+        let on_line = line_point(&h, 40.0);
+        h.frame_with(vec![Event::PointerMoved(on_line)]);
+        h.frame();
+        let before = h.sheet().view.offset.y;
+        h.frame_with(vec![Event::MouseWheel {
+            unit: eframe::egui::MouseWheelUnit::Point,
+            delta: eframe::egui::vec2(0.0, -40.0),
+            modifiers: Default::default(),
+        }]);
+        h.frame();
+        assert!(
+            h.sheet().view.offset.y < before - 1.0,
+            "draft={draft}: scrolled from {before} to {}",
+            h.sheet().view.offset.y
+        );
+    }
+}

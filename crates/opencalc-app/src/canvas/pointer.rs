@@ -13,7 +13,7 @@ use drag::{begin_drag, continue_drag, end_drag};
 
 /// Wheel pans, Ctrl+wheel (or pinch) zooms about the pointer, middle-drag pans.
 pub(super) fn navigate(ui: &Ui, resp: &egui::Response, origin: Pos2, view: &mut CanvasView) {
-    if resp.hovered() {
+    if resp.hovered() || resp.contains_pointer() {
         let zoom = ui.input(|i| i.zoom_delta());
         if (zoom - 1.0).abs() > f32::EPSILON {
             if let Some(p) = ui.input(|i| i.pointer.hover_pos()) {
