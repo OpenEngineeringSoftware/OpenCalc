@@ -507,7 +507,8 @@ fn a_line_has_end_grips_and_no_resize_handles_and_is_picked_by_its_stroke() {
     // A click on the middle of the stroke selects it; one far from it does not.
     h.app.state.sheets[0].canvas.selection.clear();
     h.frame();
-    let mid = from + eframe::egui::vec2(100.0 * zoom, 50.0 * zoom);
+    // (The panel stays open, so the page may have moved: ask where the stroke is now.)
+    let mid = h.screen_centre(id);
     drag_between(&mut h, mid, mid); // press and release in place
     assert_eq!(h.sheet().canvas.selection, vec![id]);
 }

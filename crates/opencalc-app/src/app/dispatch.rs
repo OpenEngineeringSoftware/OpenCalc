@@ -376,6 +376,7 @@ mod tests {
             (CommandId::ViewSnap, |s| s.snap, true),
             (CommandId::CalcAuto, |s| s.live_recalc, true),
             (CommandId::ViewFunctions, |s| s.show_functions, false),
+            (CommandId::ViewProperties, |s| s.properties_open, false),
         ] {
             assert_eq!(get(&s), starts_on, "{}", command.name());
             run(&mut s, command);
@@ -452,12 +453,13 @@ mod tests {
     }
 
     #[test]
-    fn page_setup_opens_and_draft_view_toggles() {
+    fn page_setup_opens_the_panel_and_draft_view_toggles() {
         let mut s = state();
+        assert!(!s.properties_open);
         run(&mut s, CommandId::DocPageSetup);
-        assert!(s.page_setup_open);
-        run(&mut s, CommandId::DocPageSetupClose);
-        assert!(!s.page_setup_open);
+        assert!(s.properties_open);
+        run(&mut s, CommandId::ViewProperties);
+        assert!(!s.properties_open, "the same command closes it");
         run(&mut s, CommandId::ViewDraftView);
         assert!(s.draft);
         run(&mut s, CommandId::ViewPageView);

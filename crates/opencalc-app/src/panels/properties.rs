@@ -6,15 +6,20 @@
 use eframe::egui::{self, Context, Frame, RichText};
 
 use super::{
-    picture_window, plot_window, section_panel, shape_controls, table_window, text_window, Commands,
+    document_panel, picture_window, plot_window, section_panel, shape_controls, table_window,
+    text_window, Commands,
 };
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
+use crate::commands::CommandId;
 use crate::theme::type_size;
+use opencalc_core::document::RegionId;
 
 /// What the panel is showing settings for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    /// Nothing is selected: the worksheet's own settings.
+    Worksheet,
     Section,
     Shape,
     Plot,
@@ -26,6 +31,7 @@ pub enum Kind {
 impl Kind {
     pub fn title(self) -> &'static str {
         match self {
+            Kind::Worksheet => "Worksheet",
             Kind::Section => "Section break",
             Kind::Shape => "Shape",
             Kind::Plot => "Plot",
@@ -55,8 +61,43 @@ pub fn wanted(state: &AppState) -> Option<Kind> {
     }
 }
 
+/// What the selection is, as far as the panel is concerned: the kind of settings and
+/// which things they are for. Selecting something else is a new target.
+pub type Target = (Kind, Vec<RegionId>, Option<usize>);
+
+fn target(state: &AppState) -> Option<Target> {
+    let sheet = state.active_sheet()?;
+    Some((
+        wanted(state)?,
+        sheet.canvas.selection.clone(),
+        sheet.canvas.section,
+    ))
+}
+
+/// Open the panel when the user selects something that has settings, and leave it
+/// alone otherwise: a panel the user closed stays closed until they ask for it again
+/// (View, or the Page setup button) or select something else with settings.
+pub fn sync(state: &mut AppState) {
+    let now = target(state);
+    if now != state.properties_target {
+        if now.is_some() {
+            state.properties_open = true;
+        }
+        state.properties_target = now;
+    }
+}
+
+/// The settings the panel shows right now: those of the selection, or the worksheet's
+/// when nothing with settings is selected. `None` when the panel is closed.
+pub fn visible(state: &AppState) -> Option<Kind> {
+    if !state.properties_open || state.active_sheet().is_none() {
+        return None;
+    }
+    Some(wanted(state).unwrap_or(Kind::Worksheet))
+}
+
 pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<CanvasCmd>) {
-    let Some(kind) = wanted(state) else {
+    let Some(kind) = visible(state) else {
         return;
     };
     let theme = state.theme;
@@ -70,15 +111,27 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
             // A panel is saved at its frame's width, and a frame shrinks to its
             // content, so claim the full width or the panel collapses.
             ui.set_min_width(ui.available_width());
-            ui.label(
-                RichText::new(kind.title().to_uppercase())
-                    .size(type_size::SMALL)
-                    .color(theme.text_weak),
-            );
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(kind.title().to_uppercase())
+                        .size(type_size::SMALL)
+                        .color(theme.text_weak),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let close = egui::Button::new(
+                        RichText::new(crate::icons::CLOSE.to_string()).size(type_size::BODY),
+                    )
+                    .frame(false);
+                    if ui.add(close).on_hover_text("Close the panel").clicked() {
+                        cmds.push(CommandId::ViewProperties);
+                    }
+                });
+            });
             ui.add_space(4.0);
-            egui::ScrollArea::both()
+            egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| match kind {
+                    Kind::Worksheet => document_panel::body(ui, state, cmds, out),
                     Kind::Section => section_panel::body(ui, state, cmds, out),
                     Kind::Shape => shape_controls::body(ui, state, cmds, out),
                     Kind::Plot => plot_window::body(ui, state, out),

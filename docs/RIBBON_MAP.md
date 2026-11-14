@@ -48,7 +48,7 @@ other product's ribbon. The ribbon is data in `ribbon/defs.rs`.
 | **View** | Zoom | In, Out, Fit, 100% |
 | | Page | Page setup (large), Section Break (large), Page View, Draft View |
 | | Show | Grid, Snap, Labels |
-| | Window | Reset layout (large) |
+| | Window | Properties (large), Reset layout (large) |
 | **Help** | Help | Shortcuts, User guide *(dimmed)*, About |
 
 ## The Properties panel

@@ -101,6 +101,7 @@ impl App {
                     panels::functions::show(ui, &self.state, &mut panel_edits);
                 });
         }
+        panels::properties::sync(&mut self.state);
         panels::properties::show(ctx, &self.state, &mut cmds, &mut panel_edits);
         egui::CentralPanel::default()
             .frame(bar(theme.base, 0, 0))
@@ -112,7 +113,6 @@ impl App {
         panels::stale::show(ctx, &self.state, &mut cmds);
         panels::plot_view::show(ctx, &self.state);
         panels::units::show(ctx, &self.state, &mut cmds, &mut panel_edits);
-        panels::page_setup::show(ctx, &self.state, &mut cmds, &mut panel_edits);
         if self.state.check.open {
             self.state.refresh_findings();
         }

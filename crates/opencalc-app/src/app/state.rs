@@ -59,7 +59,11 @@ pub struct AppState {
     pub app_menu_open: bool,
     pub about_open: bool,
     /// The Page setup window.
-    pub page_setup_open: bool,
+    /// The Properties panel is open. The user's to open and close; selecting
+    /// something with settings opens it (see `panels::properties::sync`).
+    pub properties_open: bool,
+    /// What the panel was last showing, so a new selection can be told from the same one.
+    pub properties_target: Option<crate::panels::properties::Target>,
     /// A text box (not the math editor) held the keyboard last frame.
     pub text_box_focus: bool,
     /// A short note for the status bar ("Saved ..."), and when it was made.
@@ -125,7 +129,8 @@ impl AppState {
             viewport: Rect::from_min_size(Pos2::ZERO, eframe::egui::vec2(800.0, 600.0)),
             app_menu_open: false,
             about_open: false,
-            page_setup_open: false,
+            properties_open: false,
+            properties_target: None,
             text_box_focus: false,
             notice: None,
             draft: false,
@@ -201,6 +206,7 @@ impl AppState {
             (self.snap, CommandId::ViewSnap),
             (self.live_recalc, CommandId::CalcAuto),
             (self.show_functions, CommandId::ViewFunctions),
+            (self.properties_open, CommandId::ViewProperties),
         ]
         .into_iter()
         .filter_map(|(on, command)| on.then_some(command))
@@ -285,7 +291,6 @@ impl AppState {
             && self.dialog.is_none()
             && !(self.app_menu_open
                 || self.about_open
-                || self.page_setup_open
                 || self.options_open
                 || self.units_open
                 || self.labels_open

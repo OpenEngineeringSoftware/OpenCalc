@@ -47,6 +47,7 @@ mod recent;
 mod rich_text;
 mod sections;
 mod shapes;
+mod shots;
 mod tables;
 mod templates;
 mod text_edit;
@@ -112,6 +113,8 @@ struct Harness {
     held: Modifiers,
     /// The cursor the app asked for in the last frame.
     cursor: egui::CursorIcon,
+    /// Every texture the frames have uploaded, so a picture of a frame can be drawn.
+    textures: crate::export::raster::Textures,
 }
 
 impl Harness {
@@ -129,6 +132,7 @@ impl Harness {
             copied: None,
             held: Modifiers::NONE,
             cursor: egui::CursorIcon::Default,
+            textures: Default::default(),
         }
     }
 
@@ -145,6 +149,7 @@ impl Harness {
         app.claim_tab(&self.ctx, &mut input);
         let out = self.ctx.run(input, |ctx| app.frame(ctx));
         self.cursor = out.platform_output.cursor_icon;
+        self.textures.apply(&out.textures_delta);
         for command in out.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
                 self.copied = Some(text);

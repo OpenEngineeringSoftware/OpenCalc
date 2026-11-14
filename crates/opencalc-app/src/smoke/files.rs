@@ -102,6 +102,7 @@ pub(super) fn setup(name: &str, state: AppState) -> Rig {
             copied: None,
             held: Default::default(),
             cursor: Default::default(),
+            textures: Default::default(),
         },
         script,
         dir,

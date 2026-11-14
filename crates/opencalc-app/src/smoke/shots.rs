@@ -1,0 +1,86 @@
+//! Pictures of the whole window, for looking at layout that tests cannot judge.
+//! Ignored by default. Run with
+//! `OPENCALC_SHOTS=<existing folder> cargo test -p opencalc-app shots -- --ignored`
+//! and open the PNG files it writes.
+
+#![cfg(test)]
+
+use eframe::egui::{self, Pos2, RawInput, Rect};
+
+use opencalc_core::document::{HeaderFooter, Point, RegionKind};
+use opencalc_core::edit::Edit;
+
+use super::Harness;
+use crate::commands::CommandId;
+use crate::export::raster::Image;
+
+const WIDTH: f32 = 1280.0;
+const HEIGHT: f32 = 780.0;
+
+/// Run a few frames and draw the last one with the software rasteriser.
+fn capture(h: &mut Harness) -> Image {
+    let mut image = Image::white(WIDTH as usize, HEIGHT as usize);
+    for _ in 0..4 {
+        h.time += 0.05;
+        let mut input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(WIDTH, HEIGHT))),
+            time: Some(h.time),
+            ..Default::default()
+        };
+        let app = &mut h.app;
+        app.claim_tab(&h.ctx, &mut input);
+        let full = h.ctx.run(input, |ctx| app.frame(ctx));
+        h.textures.apply(&full.textures_delta);
+        let ppp = full.pixels_per_point;
+        let primitives = h.ctx.tessellate(full.shapes, ppp);
+        image = Image::white((WIDTH * ppp) as usize, (HEIGHT * ppp) as usize);
+        image.draw(&primitives, &h.textures, ppp);
+    }
+    image
+}
+
+fn save(dir: &std::path::Path, name: &str, image: &Image) {
+    let bytes = crate::export::png_bytes(image).expect("a PNG");
+    std::fs::write(dir.join(format!("{name}.png")), bytes).expect("write the picture");
+}
+
+#[test]
+#[ignore]
+fn window_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    save(&dir, "1-start", &capture(&mut h));
+    h.command(CommandId::DocPageSetup);
+    save(&dir, "2-worksheet", &capture(&mut h));
+    // Headers with a different first page, to see the longest the panel gets.
+    h.app.state.sheets[0].edit(Edit::SetHeaders(Box::new(HeaderFooter {
+        different_first: true,
+        ..HeaderFooter::default()
+    })));
+    h.settle();
+    save(&dir, "3-worksheet-headers", &capture(&mut h));
+    let kinds = [
+        ("plot", RegionKind::plot()),
+        ("table", RegionKind::table()),
+        ("picture", RegionKind::picture()),
+        (
+            "text",
+            RegionKind::Text {
+                text: "A note".into(),
+            },
+        ),
+    ];
+    for (name, kind) in kinds {
+        let id = h.app.state.sheets[0].add(kind, Point::new(40.0, 700.0));
+        h.app.state.sheets[0].canvas.selection = vec![id];
+        save(&dir, &format!("4-{name}"), &capture(&mut h));
+    }
+    h.app.state.sheets[0].canvas.selection.clear();
+    h.command(CommandId::DocSectionBreak);
+    save(&dir, "5-section", &capture(&mut h));
+}

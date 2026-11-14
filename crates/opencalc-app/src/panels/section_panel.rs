@@ -6,7 +6,7 @@ use eframe::egui::{self, RichText, Ui};
 use opencalc_core::document::{HeaderFooter, Section, MAX_SECTION_NAME};
 use opencalc_core::edit::Edit;
 
-use super::page_setup::headers;
+use super::header_editor::headers;
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
@@ -44,12 +44,12 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
         .color(state.theme.text_weak),
     );
     ui.add_space(6.0);
-    ui.label("Name");
+    ui.label("Name (shown as {section} in headers)");
     let mut name = section.name.clone();
     let field = ui.add(
         egui::TextEdit::singleline(&mut name)
             .id_salt("section-name")
-            .hint_text("shown as {section} in headers")
+            .hint_text("e.g. Appendix")
             .desired_width(f32::INFINITY)
             .char_limit(MAX_SECTION_NAME),
     );

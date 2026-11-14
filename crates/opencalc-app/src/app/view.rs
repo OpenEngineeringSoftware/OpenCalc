@@ -35,15 +35,18 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
         }
         UnitsDefine | UnitsManage => state.units_open = true,
         UnitsClose => state.units_open = false,
-        DocPageSetup => state.page_setup_open = true,
-        DocSectionBreak => super::actions::add_section_break(state),
-        DocSectionRemove => super::actions::remove_section_break(state),
-        DocPageSetupClose => {
-            state.page_setup_open = false;
+        // Page setup is the worksheet view of the Properties panel: open it with
+        // nothing selected.
+        DocPageSetup => {
+            state.properties_open = true;
             if let Some(i) = state.active {
-                state.sheets[i].seal();
+                state.sheets[i].canvas.selection.clear();
+                state.sheets[i].canvas.section = None;
             }
         }
+        ViewProperties => state.properties_open = !state.properties_open,
+        DocSectionBreak => super::actions::add_section_break(state),
+        DocSectionRemove => super::actions::remove_section_break(state),
         ViewPageView => state.draft = false,
         ViewDraftView => state.draft = true,
         _ => return None,

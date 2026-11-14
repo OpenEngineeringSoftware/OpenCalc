@@ -263,7 +263,10 @@ fn view() -> Tab {
             ),
             panel(
                 "Window",
-                vec![Column::Large(it(CommandId::ViewResetLayout))],
+                vec![
+                    Column::Large(it(CommandId::ViewProperties)),
+                    Column::Large(it(CommandId::ViewResetLayout)),
+                ],
             ),
         ],
     }
@@ -459,7 +462,6 @@ mod tests {
             CommandId::AppOptionsClose,    // the Options window
             CommandId::AppOptionsDefaults, // the Options window
             CommandId::FileClearRecent,    // the Options window
-            CommandId::DocPageSetupClose,  // the Page setup window
             CommandId::DocSectionRemove,   // the Properties panel of a section break
             CommandId::ThemeNeutral,       // the Options window
             CommandId::ThemeSlate,         // the Options window
