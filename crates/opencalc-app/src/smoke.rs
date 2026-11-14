@@ -345,7 +345,8 @@ fn inserting_each_region_type_adds_and_selects_it() {
 #[test]
 fn the_real_app_opens_one_blank_untitled_worksheet_with_both_side_panels() {
     let ctx = egui::Context::default();
-    let app = App::new(ctx, PaletteKey::Neutral);
+    // The way main.rs builds it: a state, handed to `with_state`.
+    let app = App::with_state(ctx, crate::app::AppState::new(PaletteKey::Neutral));
     assert_eq!(app.state.sheets.len(), 1);
     assert_eq!(app.state.sheets[0].title(), "Untitled");
     assert!(app.state.sheets[0].doc.regions().is_empty());

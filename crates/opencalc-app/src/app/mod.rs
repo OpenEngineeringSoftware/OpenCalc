@@ -78,15 +78,10 @@ pub struct App {
 }
 
 impl App {
-    #[cfg(test)]
-    pub fn new(ctx: egui::Context, palette: crate::theme::PaletteKey) -> App {
-        // The real app starts with both side panels showing; tests start bare.
-        let mut state = AppState::new(palette);
+    /// The program itself. It starts with both side panels showing (`with_files`,
+    /// which the tests use, leaves the state as it is).
+    pub fn with_state(ctx: egui::Context, mut state: AppState) -> App {
         state.default_layout();
-        App::with_state(ctx, state)
-    }
-
-    pub fn with_state(ctx: egui::Context, state: AppState) -> App {
         let mut app = App::with_files(ctx, state, Box::new(NativeFiles));
         app.clipboard = Box::new(NativeClipboard);
         app.file_type = Box::new(association::NativeFileType::new());
