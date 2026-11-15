@@ -106,10 +106,11 @@ impl App {
         panels::stale::show(ctx, &self.state, &mut cmds);
         panels::plot_view::show(ctx, &self.state);
         panels::units::show(ctx, &self.state, &mut cmds, &mut panel_edits);
-        if self.state.check.open {
+        if self.state.problems_showing() {
             self.state.refresh_findings();
+        } else {
+            panels::check::point_at(ctx, None);
         }
-        panels::check::show(ctx, &self.state, &mut cmds);
         panels::matrix::show(ctx, &self.state, &mut cmds);
         panels::label::show(ctx, &self.state, &mut cmds, &mut panel_edits);
         panels::labels::show(ctx, &self.state, &mut cmds);

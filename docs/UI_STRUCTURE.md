@@ -93,7 +93,7 @@ unit-definition form and the modal save/export confirmations.
   is defined more than once, or it evaluates a name nothing defines. The words are elsewhere:
   select the block and its Properties panel has a Problems section above its settings
   (which definition is used and where the others are, how far into which margin); the
-  Check window lists every block's problems, including the page-position ones, and
+  right panel's Problems tab (Run checks) lists every block's problems, including the page-position ones, and
   outlines the block a row is pointed at. The View tab's Show group has Warnings and
   References switches for the outlines (session settings, not saved). With something selected, the
   blocks it reads from have a solid teal outline and the blocks that read from it a

@@ -12,6 +12,7 @@ use crate::commands::CommandId;
 /// What the Check window shows: the findings for one revision of one worksheet.
 #[derive(Default)]
 pub struct CheckState {
+    /// The right panel is on its Problems tab (it also has to be open to be seen).
     pub open: bool,
     /// What is wrong, in reading order: core's findings and the page-position ones.
     pub findings: Vec<Finding>,
@@ -28,6 +29,12 @@ fn order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
 }
 
 impl AppState {
+    /// The Problems tab is showing, so the findings are kept up to date and a hovered row
+    /// outlines its block.
+    pub fn problems_showing(&self) -> bool {
+        self.check.open && self.properties_open && self.active.is_some()
+    }
+
     /// Bring the findings up to date with the active worksheet. Evaluating is done once
     /// for each change; where blocks sit on the page is worked out each time, since the
     /// sizes it needs are measured as the page is drawn.
@@ -93,8 +100,10 @@ impl AppState {
 /// Run a Check command. `None` if `command` is not one of them.
 pub fn dispatch_check(state: &mut AppState, command: CommandId) -> Option<Vec<Effect>> {
     match command {
+        // Run checks shows the Problems tab of the right panel, opening the panel if need be.
         CommandId::CalcCheck => {
             state.check.open = true;
+            state.properties_open = true;
             state.refresh_findings();
         }
         CommandId::CheckClose => state.check.open = false,

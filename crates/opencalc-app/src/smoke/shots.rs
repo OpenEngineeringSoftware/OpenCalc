@@ -202,6 +202,11 @@ fn note_pictures() {
     h.app.state.sheets[0].canvas.selection = vec![first];
     h.app.state.properties_open = true;
     save(&dir, "34-problems-panel", &capture(&mut h));
+    // The worksheet's problems: the Problems tab of the right panel.
+    h.app.state.sheets[0].canvas.selection.clear();
+    h.command(CommandId::CalcCheck);
+    save(&dir, "35-problems-tab", &capture(&mut h));
+    h.command(CommandId::CheckClose);
     // A text block: only its two sides can be pulled.
     let note = h.app.state.sheets[0].add(
         RegionKind::Text {

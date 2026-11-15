@@ -130,3 +130,22 @@ fn the_status_bar_counts_what_the_check_window_lists() {
     assert!(errors >= 1 && warnings >= 1, "{found:?}");
     assert_eq!(h.app.state.problem_counts(), (errors, warnings));
 }
+
+#[test]
+fn run_checks_shows_the_problems_tab_of_the_right_panel_and_the_other_tab_goes_back() {
+    let (mut h, _, _) = with_problems();
+    assert!(!h.app.state.properties_open);
+    h.command(CommandId::CalcCheck);
+    assert!(h.app.state.properties_open, "the panel opens for it");
+    assert!(h.app.state.problems_showing());
+    // Closing the panel hides the list but remembers the tab.
+    h.command(CommandId::ViewProperties);
+    assert!(!h.app.state.problems_showing());
+    h.command(CommandId::ViewProperties);
+    assert!(h.app.state.problems_showing());
+    h.command(CommandId::CheckClose);
+    assert!(
+        h.app.state.properties_open && !h.app.state.problems_showing(),
+        "back to settings"
+    );
+}

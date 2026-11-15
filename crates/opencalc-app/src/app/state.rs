@@ -312,7 +312,6 @@ impl AppState {
                 || self.labels_open
                 || self.shortcuts_open
                 || self.matrix_open
-                || self.check.open
                 || self.find.open
                 || self.label_for.is_some())
     }

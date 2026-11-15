@@ -6,7 +6,7 @@
 use eframe::egui::{self, Context, Frame, RichText};
 
 use super::{
-    document_panel, picture_window, plot_window, shape_controls, table_window, text_window,
+    check, document_panel, picture_window, plot_window, shape_controls, table_window, text_window,
     Commands,
 };
 use crate::app::AppState;
@@ -105,9 +105,13 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new(kind.title().to_uppercase())
-                        .size(type_size::SMALL)
-                        .color(theme.text_weak),
+                    RichText::new(if state.check.open {
+                        "PROBLEMS".to_owned()
+                    } else {
+                        kind.title().to_uppercase()
+                    })
+                    .size(type_size::SMALL)
+                    .color(theme.text_weak),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let close = egui::Button::new(
@@ -119,10 +123,15 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
                     }
                 });
             });
+            tabs(ui, state, cmds);
             ui.add_space(4.0);
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
+                    if state.check.open {
+                        check::body(ui, state, cmds);
+                        return;
+                    }
                     problems(ui, state);
                     match kind {
                         Kind::Worksheet => document_panel::body(ui, state, cmds, out),
@@ -163,4 +172,41 @@ fn problems(ui: &mut egui::Ui, state: &AppState) {
         );
     }
     ui.add_space(8.0);
+}
+
+/// The two tabs of the panel: the settings of what is selected, and the worksheet's
+/// problems.
+fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
+    let theme = state.theme;
+    let (errors, warnings) = state.problem_counts();
+    let problems = match errors + warnings {
+        0 => "Problems".to_owned(),
+        n => format!("Problems {n}"),
+    };
+    ui.horizontal(|ui| {
+        for (title, on, command) in [
+            (
+                "Settings".to_owned(),
+                !state.check.open,
+                CommandId::CheckClose,
+            ),
+            (problems, state.check.open, CommandId::CalcCheck),
+        ] {
+            let text = RichText::new(title).size(type_size::BODY).color(if on {
+                theme.text
+            } else {
+                theme.text_weak
+            });
+            let button = egui::Button::new(text)
+                .fill(if on {
+                    theme.raised
+                } else {
+                    egui::Color32::TRANSPARENT
+                })
+                .stroke(egui::Stroke::NONE);
+            if ui.add(button).clicked() && !on {
+                cmds.push(command);
+            }
+        }
+    });
 }
