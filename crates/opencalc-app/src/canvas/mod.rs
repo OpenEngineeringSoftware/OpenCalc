@@ -12,6 +12,7 @@ pub mod align;
 mod chrome;
 mod editor;
 mod errors;
+mod feedback;
 mod grid;
 pub mod grip;
 pub mod hit;
@@ -34,7 +35,7 @@ pub mod text_style;
 pub(crate) mod unit_slot;
 pub mod view;
 
-use eframe::egui::{self, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
+use eframe::egui::{self, FontId, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use opencalc_core::document::{PageSetup, Point, Region, RegionId, ShapeKind, Size};
 use opencalc_core::edit::Edit;
 use opencalc_core::eval::Output;
@@ -219,27 +220,6 @@ struct Scene<'a> {
     origin: Pos2,
 }
 
-/// Regions with a Find match: a light wash, stronger on the current one.
-fn find_wash(
-    painter: &egui::Painter,
-    env: &Env,
-    regions: &[Region],
-    (view, origin): (&CanvasView, Pos2),
-    sizes: &Sizes,
-) {
-    for r in regions.iter().filter(|r| env.found.regions.contains(&r.id)) {
-        let screen = view.rect_to_screen(rect_of(r, sizes), origin).expand(2.0);
-        let strong = env.found.current == Some(r.id);
-        let alpha = if strong { 90 } else { 45 };
-        let wash = eframe::egui::Color32::from_rgba_unmultiplied(255, 200, 0, alpha);
-        painter.rect_filled(screen, 2.0, wash);
-        if strong {
-            let edge = Stroke::new(1.5_f32, eframe::egui::Color32::from_rgb(230, 160, 0));
-            painter.rect_stroke(screen, 2.0, edge, StrokeKind::Outside);
-        }
-    }
-}
-
 pub fn show(
     ui: &mut Ui,
     env: &Env,
@@ -305,12 +285,18 @@ pub fn show(
             page: (page::page_at(&env.page, middle, pages) + 1, pages),
         };
     }
-    page_marks::paint(&painter, env, regions, &st.sizes, view, origin, pages);
-    let chips = references::show(ui, &painter, env, regions, (view, origin, rect), st, pages);
+    let chips = feedback::draft_marks(
+        ui,
+        &painter,
+        env,
+        regions,
+        (view, origin, rect),
+        (st, pages),
+    );
     chrome::selection(&painter, env.paper, regions, view, origin, st);
 
     overlay::marks(ui, &painter, view, origin, regions, st, theme);
-    find_wash(&painter, env, regions, (view, origin), &st.sizes);
+    feedback::find_wash(&painter, env, regions, (view, origin), &st.sizes);
 
     let was_editing = st.editing.is_some();
     overlay::edit_overlay(ui, env, regions, view, origin, st, &mut cmds);

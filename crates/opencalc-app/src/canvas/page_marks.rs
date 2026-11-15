@@ -1,16 +1,23 @@
-//! What Draft view says about the page: a number under each page, and a note on a block
-//! that print would cut or move: one that crosses a page edge or lies outside the margins.
+//! What Draft view says about the page: a number under each page, and an outline on a
+//! block that has something to say, with the words in a tooltip so that the page stays
+//! clear. A block has something to say when print would cut or move it (it crosses a page
+//! edge or lies outside the margins), when its name is defined more than once, when it
+//! evaluates a name nothing defines, or when it is related to the selection.
 //!
 //! Pure geometry is separate from painting so it is tested without a window.
 
-use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, StrokeKind};
-use opencalc_core::document::{page_of, PageSetup, Region};
+use std::collections::HashMap;
+
+use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, Ui};
+use opencalc_core::document::{page_of, PageSetup, Region, RegionId};
 
 use super::adapt::{rect_of, Sizes};
 use super::page::{margin_box, page_rect, GAP};
+use super::references::Role;
+use super::result;
 use super::view::CanvasView;
 use super::Env;
-use crate::theme::{type_size, Theme};
+use crate::theme::type_size;
 
 /// Below this many screen pixels the gap is too thin to hold a label.
 const LABEL_ROOM: f32 = 14.0;
@@ -38,35 +45,75 @@ pub fn outside_margins(setup: &PageSetup, rect: Rect, pages: usize) -> bool {
     !inner.contains_rect(rect)
 }
 
-/// What to say about one block, most serious first.
+/// What the page says about one block's place on it.
 pub fn notes(setup: &PageSetup, rect: Rect, pages: usize) -> Vec<String> {
     let mut out = Vec::new();
     if crosses_page_edge(setup, rect, pages) {
-        out.push("Crosses a page edge".to_owned());
+        out.push("Crosses a page edge: print would cut it in two".to_owned());
     } else if outside_margins(setup, rect, pages) {
-        out.push("Outside the margins".to_owned());
+        out.push("Outside the page margins".to_owned());
     }
     out
 }
 
-/// The draft view's notes: a number under each page, and an outline with the reason on
-/// each block that has one. Render view has neither: it is what the export prints.
+/// What the block's own content says: a name defined again, or evaluated with nothing
+/// defining it. These are warnings; the rest is about where the block sits.
+pub fn warnings(env: &Env, r: &Region) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some((name, used)) = result::redefined(&env.output.warnings, r.id) {
+        out.push(if used {
+            format!("'{name}' is defined more than once: this is the last, so it is the one used")
+        } else {
+            format!("'{name}' is defined more than once: this one is not used, the last one is")
+        });
+    }
+    if let Some(name) = result::undefined_evaluation(&env.output.warnings, r.id) {
+        out.push(format!(
+            "'{name}' is not defined, so this only calculates the value: use := to define it"
+        ));
+    }
+    out
+}
+
+/// What a block's relation to the selection says, for its tooltip.
+pub fn role_note(role: Role) -> &'static str {
+    match role {
+        Role::Source => "The selected block reads from this one",
+        Role::User => "This reads from the selected block",
+    }
+}
+
+/// The draft view's notes: a number under each page, and an outline on each block that has
+/// something to say, with the words in a tooltip. Render view has neither: it is what the
+/// export prints.
 pub fn paint(
+    ui: &Ui,
     painter: &Painter,
     env: &Env,
-    regions: &[Region],
-    sizes: &Sizes,
-    view: &CanvasView,
-    origin: Pos2,
+    (regions, sizes): (&[Region], &Sizes),
+    (view, origin): (&CanvasView, Pos2),
     pages: usize,
+    roles: &HashMap<RegionId, Role>,
 ) {
     paint_numbers(painter, view, origin, &env.page, pages, env.theme.text_weak);
     for r in regions {
         let doc_rect = rect_of(r, sizes);
-        let notes = notes(&env.page, doc_rect, pages);
-        if !notes.is_empty() {
-            let screen = view.rect_to_screen(doc_rect, origin);
-            paint_notes(painter, screen, env.theme, &notes);
+        let mut said = notes(&env.page, doc_rect, pages);
+        said.extend(warnings(env, r));
+        let screen = view.rect_to_screen(doc_rect, origin);
+        if !said.is_empty() {
+            let edge = Stroke::new(1.5_f32, env.theme.warning);
+            painter.rect_stroke(screen.expand(2.0), 2.0, edge, StrokeKind::Outside);
+        }
+        said.extend(roles.get(&r.id).map(|role| role_note(*role).to_owned()));
+        if !said.is_empty() {
+            let id = ui.id().with(("block-notes", r.id));
+            ui.interact(screen.expand(2.0), id, Sense::hover())
+                .on_hover_ui(|ui| {
+                    for note in &said {
+                        ui.label(note);
+                    }
+                });
         }
     }
 }
@@ -98,22 +145,6 @@ pub fn paint_numbers(
 /// "Page 3": page `k` counting from 0.
 pub fn page_label(k: usize) -> String {
     format!("Page {}", k + 1)
-}
-
-/// Outline a block and say why, one line above the other, over its top left corner.
-pub fn paint_notes(painter: &Painter, screen: Rect, theme: &Theme, notes: &[String]) {
-    let edge = Stroke::new(1.5_f32, theme.warning);
-    painter.rect_stroke(screen.expand(2.0), 2.0, edge, StrokeKind::Outside);
-    let line = type_size::SMALL + 3.0;
-    for (n, note) in notes.iter().enumerate() {
-        painter.text(
-            Pos2::new(screen.left(), screen.top() - 4.0 - line * n as f32),
-            Align2::LEFT_BOTTOM,
-            note,
-            FontId::proportional(type_size::SMALL),
-            theme.warning,
-        );
-    }
 }
 
 #[cfg(test)]
@@ -197,7 +228,7 @@ mod tests {
         assert!(!outside_margins(&setup(), across, 2));
         assert_eq!(
             notes(&setup(), across, 2),
-            vec!["Crosses a page edge".to_owned()]
+            vec!["Crosses a page edge: print would cut it in two".to_owned()]
         );
     }
 

@@ -6,6 +6,8 @@
 //! The marks come from the evaluator's own rule for which definition a name reads, so
 //! they show what is calculated. Nothing is drawn when nothing is selected.
 
+use std::collections::HashMap;
+
 use eframe::egui::{
     pos2, Align2, Color32, CursorIcon, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Ui,
     Vec2,
@@ -45,13 +47,6 @@ impl Role {
         match self {
             Role::Source => SOURCE,
             Role::User => USER,
-        }
-    }
-
-    fn tag(self) -> &'static str {
-        match self {
-            Role::Source => "source",
-            Role::User => "uses this",
         }
     }
 }
@@ -106,6 +101,14 @@ pub struct Chip {
     pub target: RegionId,
 }
 
+/// Which blocks are related to the selection, and how, when Draft view shows them.
+pub fn roles(env: &Env, selection: &[RegionId]) -> HashMap<RegionId, Role> {
+    match env.refs.filter(|_| !selection.is_empty()) {
+        Some(refs) => related(refs, selection).into_iter().collect(),
+        None => HashMap::new(),
+    }
+}
+
 /// Draw the marks for the selection and return the chips, for the pointer logic.
 pub fn show(
     ui: &Ui,
@@ -113,25 +116,22 @@ pub fn show(
     env: &Env,
     regions: &[Region],
     scene: (&CanvasView, Pos2, Rect),
-    st: &super::CanvasUi,
+    (st, roles): (&super::CanvasUi, &HashMap<RegionId, Role>),
     pages: usize,
 ) -> Vec<Chip> {
     let (view, origin, viewport) = scene;
-    let (sizes, selection) = (&st.sizes, st.selection.as_slice());
-    let Some(refs) = env.refs.filter(|_| !selection.is_empty()) else {
-        return Vec::new();
-    };
+    let sizes = &st.sizes;
     let mut above: Vec<(RegionId, Role)> = Vec::new();
     let mut below: Vec<(RegionId, Role)> = Vec::new();
-    let found = related(refs, selection);
-    let label_them = found.len() <= 6;
+    let mut found: Vec<(RegionId, Role)> = roles.iter().map(|(id, role)| (*id, *role)).collect();
+    found.sort_by_key(|(id, _)| *id);
     for (id, role) in found {
         let Some(r) = regions.iter().find(|r| r.id == id) else {
             continue;
         };
         let screen = view.rect_to_screen(rect_of(r, sizes), origin);
         if screen.intersects(viewport) {
-            outline(painter, screen, role, label_them);
+            outline(painter, screen, role);
         } else if screen.max.y < viewport.top() {
             above.push((id, role));
         } else if screen.min.y > viewport.bottom() {
@@ -147,7 +147,7 @@ pub fn show(
     chips
 }
 
-fn outline(painter: &Painter, screen: Rect, role: Role, label: bool) {
+fn outline(painter: &Painter, screen: Rect, role: Role) {
     let rect = screen.expand(3.0);
     let stroke = Stroke::new(1.5_f32, role.colour());
     match role {
@@ -164,15 +164,6 @@ fn outline(painter: &Painter, screen: Rect, role: Role, label: bool) {
             ];
             painter.extend(Shape::dashed_line(&corners, stroke, 5.0, 3.0));
         }
-    }
-    if label {
-        painter.text(
-            pos2(rect.left(), rect.bottom() + 1.0),
-            Align2::LEFT_TOP,
-            role.tag(),
-            FontId::proportional(type_size::SMALL),
-            role.colour(),
-        );
     }
 }
 

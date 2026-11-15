@@ -190,19 +190,6 @@ fn math(ui: &Ui, painter: &Painter, env: &Env, r: &Region, m: &MathRegion, place
         let after = match result::beside(expr, result) {
             Beside::Nothing => None,
             Beside::Pending => Some(plain(f, "= \u{2026}", theme.text_weak, size)),
-            // `b = 5 m` with no `b` defined only echoes the right side: say so.
-            Beside::Value(_)
-                if !env.render
-                    && result::undefined_evaluation(&env.output.warnings, r.id).is_some() =>
-            {
-                let name = result::undefined_evaluation(&env.output.warnings, r.id);
-                let text = format!(
-                    "{} '{}' is not defined here: use := to define it",
-                    crate::icons::WARNING,
-                    name.unwrap_or_default()
-                );
-                Some(plain(f, &text, theme.warning, size))
-            }
             Beside::Value(v) => {
                 let (answer, unit_slot) = answer_beside(f, env, m, v, typing.as_deref(), size);
                 slot = unit_slot;
@@ -210,24 +197,6 @@ fn math(ui: &Ui, painter: &Painter, env: &Env, r: &Region, m: &MathRegion, place
             }
             Beside::Failed(e) => Some(warn(e.to_string(), typed.w)),
         };
-        // A name another region also defines: the last one wins, so say which this is.
-        // A warning is for the person working, so it is not on the page that prints.
-        let after = after.or_else(|| {
-            if env.render {
-                return None;
-            }
-            let (name, used) = result::redefined(&env.output.warnings, r.id)?;
-            let which = if used {
-                "this one is used"
-            } else {
-                "not this one"
-            };
-            let text = format!(
-                "{} '{name}' is defined again: {which}",
-                crate::icons::WARNING
-            );
-            Some(plain(f, &text, theme.warning, size))
-        });
         (typed, after, bands, slot)
     });
     let pad = PAD * zoom;
