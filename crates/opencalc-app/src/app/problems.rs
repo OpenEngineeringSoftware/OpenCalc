@@ -11,9 +11,25 @@ use crate::canvas::adapt::rect_of;
 use crate::canvas::page_marks::notes;
 use crate::sheet::OpenSheet;
 
+/// One thing wrong with a block, in words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub severity: Severity,
+    pub text: String,
+}
+
+impl Problem {
+    fn warning(text: String) -> Problem {
+        Problem {
+            severity: Severity::Warning,
+            text,
+        }
+    }
+}
+
 /// Everything to say about block `id`, most serious first: an error in what it calculates,
 /// a warning about its names, and where it sits on the page.
-pub fn of_block(state: &AppState, id: RegionId) -> Vec<String> {
+pub fn of_block(state: &AppState, id: RegionId) -> Vec<Problem> {
     let Some(sheet) = state.active_sheet() else {
         return Vec::new();
     };
@@ -29,25 +45,34 @@ pub fn of_block(state: &AppState, id: RegionId) -> Vec<String> {
             _ => false,
         };
         if let (true, Some(Err(e))) = (calculated, state.output.values.get(&id)) {
-            out.push(format!("Error: {e}"));
+            out.push(Problem {
+                severity: Severity::Error,
+                text: e.to_string(),
+            });
         }
         for w in &state.output.warnings {
             match w {
                 Warning::Redefinition { name, regions } if regions.contains(&id) => {
-                    out.push(redefinition_message(&sheet.doc, name, regions, id));
+                    out.push(Problem::warning(redefinition_message(
+                        &sheet.doc, name, regions, id,
+                    )));
                 }
                 Warning::UndefinedEvaluation { name, region } if *region == id => {
-                    out.push(undefined_message(name));
+                    out.push(Problem::warning(undefined_message(name)));
                 }
                 _ => {}
             }
         }
     }
-    out.extend(notes(
-        &sheet.doc.page(),
-        rect_of(r, &sheet.canvas.sizes),
-        state.page.1,
-    ));
+    out.extend(
+        notes(
+            &sheet.doc.page(),
+            rect_of(r, &sheet.canvas.sizes),
+            state.page.1,
+        )
+        .into_iter()
+        .map(Problem::warning),
+    );
     out
 }
 

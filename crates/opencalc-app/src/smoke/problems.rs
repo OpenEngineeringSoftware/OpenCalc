@@ -21,12 +21,12 @@ fn a_redefined_name_says_which_definition_is_used_and_where_the_other_is() {
     let loser = of_block(&h.app.state, first);
     assert_eq!(loser.len(), 1, "{loser:?}");
     assert!(
-        loser[0].contains("Fz := 25 kN") && loser[0].contains("not"),
+        loser[0].text.contains("Fz := 25 kN") && loser[0].text.contains("not"),
         "{loser:?}"
     );
     let winner = of_block(&h.app.state, last);
     assert!(
-        winner[0].contains("Fz := 10 kN") && winner[0].contains("the one used"),
+        winner[0].text.contains("Fz := 10 kN") && winner[0].text.contains("the one used"),
         "{winner:?}"
     );
 }
@@ -42,7 +42,7 @@ fn a_block_outside_the_margins_says_how_far_and_a_tidy_one_says_nothing() {
     let said = of_block(&h.app.state, out);
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(
-        said[0].contains("Outside the page margins") && said[0].contains("left margin"),
+        said[0].text.contains("Outside the page margins") && said[0].text.contains("left margin"),
         "{said:?}"
     );
     assert!(of_block(&h.app.state, tidy).is_empty());
@@ -71,5 +71,9 @@ fn an_error_is_in_the_blocks_problems_too() {
     h.app.recalculate();
     h.settle();
     let said = of_block(&h.app.state, id);
-    assert!(said[0].starts_with("Error:"), "{said:?}");
+    assert_eq!(
+        said[0].severity,
+        opencalc_core::check::Severity::Error,
+        "{said:?}"
+    );
 }

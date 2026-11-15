@@ -164,12 +164,8 @@ fn problems(ui: &mut egui::Ui, state: &AppState) {
             .size(type_size::SMALL)
             .color(theme.text_weak),
     );
-    for line in said {
-        ui.label(
-            RichText::new(format!("{}  {line}", crate::icons::WARNING))
-                .size(type_size::BODY)
-                .color(theme.warning),
-        );
+    for problem in said {
+        check::row(ui, &theme, problem.severity, "", &problem.text, false);
     }
     ui.add_space(8.0);
 }
