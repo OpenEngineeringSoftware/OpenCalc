@@ -133,6 +133,9 @@ pub enum Edit {
     SetPageSetup(PageSetup),
     /// Replace the header and footer text. Display only.
     SetHeaders(Box<HeaderFooter>),
+    /// The notation and decimals results are shown with unless a math region says otherwise.
+    /// Display only; only those two parts of the format are kept.
+    SetResultDefaults(ResultFormat),
     /// The least number of pages. Display only; a page is blank until something is put
     /// on it. Kept between 1 and [`crate::document::MAX_PAGES`].
     SetPages(usize),
@@ -252,6 +255,10 @@ impl Worksheet {
             Edit::SetPages(n) => Ok(Edit::SetPages(std::mem::replace(
                 &mut self.pages,
                 (*n).clamp(1, crate::document::MAX_PAGES),
+            ))),
+            Edit::SetResultDefaults(f) => Ok(Edit::SetResultDefaults(std::mem::replace(
+                &mut self.results,
+                f.defaults_only(),
             ))),
             Edit::SetPageSetup(page) => Ok(Edit::SetPageSetup(std::mem::replace(
                 &mut self.page,

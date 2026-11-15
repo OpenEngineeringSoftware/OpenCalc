@@ -27,7 +27,7 @@ fn selected(h: &Harness) -> Vec<RegionId> {
 fn the_window_lists_errors_and_warnings_in_reading_order() {
     let (mut h, early, late) = with_problems();
     h.command(CommandId::CalcCheck);
-    assert!(h.app.state.check.open);
+    assert!(h.app.state.problems_showing());
     let found: Vec<RegionId> = h
         .app
         .state
@@ -40,8 +40,10 @@ fn the_window_lists_errors_and_warnings_in_reading_order() {
     // Clicking an entry goes to its region.
     h.command(CommandId::GoToFinding(1));
     assert_eq!(selected(&h), [late]);
-    h.command(CommandId::CheckClose);
-    assert!(!h.app.state.check.open);
+    h.command(CommandId::PropertiesShow(
+        crate::commands::PropertiesTab::Worksheet,
+    ));
+    assert!(!h.app.state.problems_showing());
 }
 
 #[test]
@@ -143,9 +145,11 @@ fn run_checks_shows_the_problems_tab_of_the_right_panel_and_the_other_tab_goes_b
     assert!(!h.app.state.problems_showing());
     h.command(CommandId::ViewProperties);
     assert!(h.app.state.problems_showing());
-    h.command(CommandId::CheckClose);
+    h.command(CommandId::PropertiesShow(
+        crate::commands::PropertiesTab::Worksheet,
+    ));
     assert!(
         h.app.state.properties_open && !h.app.state.problems_showing(),
-        "back to settings"
+        "back to the worksheet's settings"
     );
 }

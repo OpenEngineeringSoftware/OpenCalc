@@ -35,7 +35,11 @@ fn result(h: &Harness, id: RegionId) -> String {
         panic!("not math")
     };
     match h.app.state.output.values.get(&id) {
-        Some(Ok(v)) => format_value_with(v, sheet.doc.unit_system(), &m.format()),
+        Some(Ok(v)) => format_value_with(
+            v,
+            sheet.doc.unit_system(),
+            &m.format().resolved(sheet.doc.result_defaults()),
+        ),
         other => panic!("no value: {other:?}"),
     }
 }
@@ -400,4 +404,103 @@ fn clicking_the_unit_of_a_result_and_typing_changes_it_and_undo_puts_it_back() {
     // Undo puts the automatic unit back.
     h.command(CommandId::EditUndo);
     assert_eq!(result(&h, shown), "12.6 MPa");
+}
+
+fn set_defaults(h: &mut Harness, notation: Notation, decimals: Option<u8>) {
+    use opencalc_core::document::ResultFormat;
+    let own = (notation != Notation::General).then_some(notation);
+    let f = ResultFormat::default()
+        .with_notation_override(own)
+        .with_decimals(decimals);
+    h.app.state.sheets[0].edit(opencalc_core::edit::Edit::SetResultDefaults(f));
+    h.frame();
+}
+
+fn set_format(h: &mut Harness, id: RegionId, format: opencalc_core::document::ResultFormat) {
+    h.app.state.sheets[0].edit(opencalc_core::edit::Edit::SetResultFormat { id, format });
+    h.frame();
+}
+
+#[test]
+fn the_worksheet_default_sets_every_result_and_a_block_can_override_it() {
+    use opencalc_core::document::ResultFormat;
+    let (mut h, shown, other) = setup();
+    assert_eq!(result(&h, shown), "1234.568");
+    set_defaults(&mut h, Notation::General, Some(1));
+    assert_eq!(
+        result(&h, shown),
+        "1234.6",
+        "no block sets anything, so all follow"
+    );
+    assert_eq!(result(&h, other), "0.5");
+    // A block that sets its own decimals keeps them whatever the worksheet says.
+    set_format(
+        &mut h,
+        shown,
+        ResultFormat::default().with_decimals(Some(3)),
+    );
+    set_defaults(&mut h, Notation::General, Some(0));
+    assert_eq!(result(&h, shown), "1234.568");
+    assert_eq!(
+        result(&h, other),
+        "0",
+        "the other still follows: no decimals"
+    );
+}
+
+#[test]
+fn what_a_block_leaves_unset_follows_the_worksheet_when_that_changes() {
+    use opencalc_core::document::ResultFormat;
+    let (mut h, shown, _) = setup();
+    set_format(
+        &mut h,
+        shown,
+        ResultFormat::default().with_notation(Notation::Scientific),
+    );
+    set_defaults(&mut h, Notation::General, Some(2));
+    let text = result(&h, shown);
+    assert!(text.contains('e') && text.starts_with("1.23"), "{text}");
+}
+
+#[test]
+fn more_and_fewer_decimals_count_from_what_the_worksheet_shows() {
+    let (mut h, shown, _) = setup();
+    set_defaults(&mut h, Notation::General, Some(2));
+    select(&mut h, &[shown]);
+    h.command(CommandId::FormatDecimalsMore);
+    assert_eq!(result(&h, shown), "1234.568", "two became three");
+    let RegionKind::Math(m) = &h.sheet().doc.region(shown).unwrap().kind else {
+        panic!()
+    };
+    assert_eq!(m.format().decimals(), Some(3), "the block now sets its own");
+    h.command(CommandId::FormatDecimalsLess);
+    h.command(CommandId::FormatDecimalsLess);
+    assert_eq!(result(&h, shown), "1234.6", "three, then two, then one");
+}
+
+#[test]
+fn switching_a_notation_off_goes_back_to_the_worksheet_or_to_plain_numbers() {
+    let (mut h, shown, _) = setup();
+    select(&mut h, &[shown]);
+    // The worksheet shows plain numbers: off is "set nothing", so nothing is saved.
+    h.command(CommandId::FormatScientific);
+    h.command(CommandId::FormatScientific);
+    let RegionKind::Math(m) = &h.sheet().doc.region(shown).unwrap().kind else {
+        panic!()
+    };
+    assert!(m.format().is_default());
+    // The worksheet shows scientific: the block shows it too, and off means plain.
+    set_defaults(&mut h, Notation::Scientific, None);
+    assert!(result(&h, shown).contains('e'));
+    assert!(h
+        .app
+        .state
+        .active_toggles()
+        .contains(&CommandId::FormatScientific));
+    h.command(CommandId::FormatScientific);
+    assert_eq!(
+        result(&h, shown),
+        "1234.568",
+        "this block says plain numbers"
+    );
 }

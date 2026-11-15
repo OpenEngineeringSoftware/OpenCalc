@@ -85,6 +85,10 @@ pub struct Worksheet {
     /// makes more. 0 means 1 (a file that never set it).
     #[serde(default, skip_serializing_if = "is_one_page")]
     pub(crate) pages: usize,
+    /// How results are shown unless a math region says otherwise: the notation and the
+    /// number of decimals. Display only.
+    #[serde(default, skip_serializing_if = "ResultFormat::is_default")]
+    pub(crate) results: ResultFormat,
     /// Bumped by every applied edit. Not saved; lets caches notice change.
     #[serde(skip)]
     pub(crate) revision: u64,
@@ -103,6 +107,7 @@ impl PartialEq for Worksheet {
             && self.unit_system == other.unit_system
             && self.page == other.page
             && self.headers == other.headers
+            && self.results == other.results
             && self.pages() == other.pages()
             && self.custom_units == other.custom_units
     }
@@ -119,6 +124,7 @@ impl Worksheet {
             page: PageSetup::default(),
             headers: HeaderFooter::default(),
             pages: 1,
+            results: ResultFormat::default(),
             revision: 0,
             eval_revision: 0,
         }
@@ -134,6 +140,11 @@ impl Worksheet {
 
     pub fn headers(&self) -> &HeaderFooter {
         &self.headers
+    }
+
+    /// The notation and decimals results are shown with unless a region sets its own.
+    pub fn result_defaults(&self) -> &ResultFormat {
+        &self.results
     }
 
     /// The least number of pages (at least 1). Content reaching further down makes more.

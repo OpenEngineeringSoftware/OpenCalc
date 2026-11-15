@@ -23,20 +23,22 @@ hand column; the first "yes" decides.
 | Surface | Holds | Ask |
 |---|---|---|
 | **Ribbon** | Actions: commands that do something now, toggles, insert commands | Is it a verb? |
-| **Properties panel** (right) | The settings of whatever is selected. With nothing selected: the settings of the worksheet | Is it a setting of a thing? |
+| **Properties panel** (right) | Tabs: the settings of the selected block, the worksheet's own settings, and the worksheet's problems | Is it a setting of a thing, or a list of what is wrong? |
 | **Left dock** (tabs) | Lists about the document that you browse and jump around: Pages (thumbnails), Find, Functions; later labels, problems, variables and the section outline | Is it a list to look things up in? |
 | **Find** (a dock tab) | Search and replace; the tab stays open while you work | Does it act on the page you are looking at, and need to stay up? |
 | **Popover** (anchored under its button) | One quick choice: a colour, a matrix size | Is it one choice, then done? |
 | **Dialog** (a window) | A decision the app needs before going on (unsaved changes, export anyway), and preferences that are about the app, not the worksheet (Options, Keyboard shortcuts, About) | Does the app need an answer, or is it not about this worksheet? |
 | **Status bar** | State (calculated, page n of m, problems) and view toggles | Is it a fact or a view switch? |
 
-**The Properties panel is context-sensitive all the way down.** One panel, one place to
-look:
+**The Properties panel has up to three tabs, and the person chooses between them.** Selecting
+something never opens the panel or switches the tab (it would keep changing under the
+pointer); the one exception is that a tab with nothing to show is replaced by the worksheet's.
 
-| Selection | The panel shows |
+| Tab | Shows |
 |---|---|
-| A region (shape, plot, table, picture, text, label) | That region's settings |
-| Nothing | The worksheet: paper and margins, background, headers and footers, unit system, title, and later document properties (built so far: paper, margins, background, headers and footers) |
+| The block's (named Math, Shape, Plot, Table, Picture or Text; there only while such a block is selected) | That block's settings. For math: how its result is shown (notation, decimals, unit), each an override of the worksheet's that can be left at "Worksheet" |
+| Worksheet | Paper and margins, background, unit system, the default notation and decimals, headers and footers |
+| Problems | What is wrong in the worksheet, each with the block it is about; Run checks opens it |
 
 ## 3. Behaviour rules
 

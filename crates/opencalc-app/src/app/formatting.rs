@@ -183,10 +183,23 @@ fn toggle_style(state: &mut AppState, bold: bool) {
     }
 }
 
-/// Whether every selected math region shows `notation` (and there is one).
+/// The worksheet's default result format, which a math region's own format sits over.
+pub fn defaults(state: &AppState) -> ResultFormat {
+    state
+        .active_sheet()
+        .map(|s| s.doc.result_defaults().clone())
+        .unwrap_or_default()
+}
+
+/// Whether every selected math region shows `notation` (and there is one), whether it
+/// sets that itself or takes it from the worksheet.
 pub fn all_in(state: &AppState, notation: Notation) -> bool {
     let formats = selected_formats(state);
-    !formats.is_empty() && formats.iter().all(|(_, f)| f.notation() == notation)
+    let base = defaults(state);
+    !formats.is_empty()
+        && formats
+            .iter()
+            .all(|(_, f)| f.resolved(&base).notation() == notation)
 }
 
 /// The Result unit menu for the selection: the units the selected results can be
@@ -289,22 +302,41 @@ pub fn dispatch_format(state: &mut AppState, command: CommandId) -> Option<Vec<E
         toggle_style(state, command == FormatBold);
         return Some(Vec::new());
     }
+    let base = defaults(state);
     let choose: Box<dyn Fn(ResultFormat) -> ResultFormat> = match command {
-        FormatDecimalsMore => Box::new(|f| f.more_decimals()),
-        FormatDecimalsLess => Box::new(|f| f.fewer_decimals()),
+        // One more or fewer than what is shown, which may come from the worksheet; the
+        // region then sets that number itself.
+        FormatDecimalsMore => {
+            let base = base.clone();
+            Box::new(move |f| {
+                let shown = f.resolved(&base).more_decimals();
+                f.with_decimals(shown.decimals())
+            })
+        }
+        FormatDecimalsLess => {
+            let base = base.clone();
+            Box::new(move |f| {
+                let shown = f.resolved(&base).fewer_decimals();
+                f.with_decimals(shown.decimals())
+            })
+        }
         FormatScientific | FormatEngineering => {
             let notation = if command == FormatScientific {
                 Notation::Scientific
             } else {
                 Notation::Engineering
             };
-            // Pressing it again, with everything already so, puts it back.
+            // Pressing it again, with everything already so, puts it back: to what the
+            // worksheet says if that is plain numbers, else to plain numbers.
             let target = if all_in(state, notation) {
-                Notation::General
+                match base.notation() {
+                    Notation::General => None,
+                    _ => Some(Notation::General),
+                }
             } else {
-                notation
+                Some(notation)
             };
-            Box::new(move |f| f.with_notation(target))
+            Box::new(move |f| f.with_notation_override(target))
         }
         UnitsDisplayReset => Box::new(|f| f.with_unit(None)),
         UnitsShowIn(unit) => Box::new(move |f| f.with_custom_unit(Some(unit.to_owned()))),

@@ -64,12 +64,10 @@ pub struct AppState {
     /// The File menu behind the app button.
     pub app_menu_open: bool,
     pub about_open: bool,
-    /// The Page setup window.
-    /// The Properties panel is open. The user's to open and close; selecting
-    /// something with settings opens it (see `panels::properties::sync`).
+    /// The right panel is open.
     pub properties_open: bool,
-    /// What the panel was last showing, so a new selection can be told from the same one.
-    pub properties_target: Option<crate::panels::properties::Target>,
+    /// Which tab of it is chosen. Only a click, Run checks or Page setup changes it.
+    pub properties_tab: crate::commands::PropertiesTab,
     /// A text box (not the math editor) held the keyboard last frame.
     pub text_box_focus: bool,
     /// A short note for the status bar ("Saved ..."), and when it was made.
@@ -144,7 +142,7 @@ impl AppState {
             app_menu_open: false,
             about_open: false,
             properties_open: false,
-            properties_target: None,
+            properties_tab: Default::default(),
             text_box_focus: false,
             notice: None,
             render: false,

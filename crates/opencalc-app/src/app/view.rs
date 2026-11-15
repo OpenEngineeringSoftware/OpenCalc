@@ -40,11 +40,19 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
         // nothing selected.
         DocPageSetup => {
             state.properties_open = true;
+            state.properties_tab = crate::commands::PropertiesTab::Worksheet;
             if let Some(i) = state.active {
                 state.sheets[i].canvas.selection.clear();
             }
         }
         ViewProperties => state.properties_open = !state.properties_open,
+        PropertiesShow(tab) => {
+            state.properties_open = true;
+            state.properties_tab = tab;
+            if tab == crate::commands::PropertiesTab::Problems {
+                state.refresh_findings();
+            }
+        }
         DocPageAdd => super::pages::add_page(state),
         DocPageUp => super::pages::move_page(state, -1),
         DocPageDown => super::pages::move_page(state, 1),

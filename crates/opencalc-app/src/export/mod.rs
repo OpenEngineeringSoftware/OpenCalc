@@ -131,6 +131,7 @@ pub fn render_pages(
         snap: false,
         text_box_focus: false,
         render: true,
+        defaults: doc.result_defaults(),
         show_warnings: false,
         highlight: None,
         found: &found,

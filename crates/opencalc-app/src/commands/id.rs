@@ -34,6 +34,17 @@ impl DockTab {
     }
 }
 
+/// What the right panel is showing: the settings of the selected block, the worksheet's
+/// own settings, or its problems. A person chooses; selecting something never switches it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PropertiesTab {
+    /// The selected block's settings (there is no such tab when nothing has any).
+    Block,
+    #[default]
+    Worksheet,
+    Problems,
+}
+
 macro_rules! commands {
     ($($variant:ident: $name:literal, $label:literal, $icon:expr;)*) => {
         /// A user action.
@@ -64,6 +75,8 @@ macro_rules! commands {
             GoToLabel(u16),
             /// Show a tab of the left panel (opening the panel if it is closed).
             DockShow(DockTab),
+            /// Show a tab of the right panel (opening the panel if it is closed).
+            PropertiesShow(PropertiesTab),
             /// Scroll to page n (from 0).
             GoToPage(u16),
             /// Show the selected results in this unit (source text, such as `N/mm^2`).
@@ -95,6 +108,7 @@ macro_rules! commands {
                     CommandId::InsertMatrixSize(..) => "insert.matrix_size",
                     CommandId::GoToLabel(_) => "labels.go_to",
                     CommandId::DockShow(_) => "dock.show",
+                    CommandId::PropertiesShow(_) => "properties.show",
                     CommandId::GoToPage(_) => "pages.go_to",
                     CommandId::UnitsShowIn(_) => "units.show_in",
                 }
@@ -119,6 +133,7 @@ macro_rules! commands {
                     CommandId::InsertMatrixSize(..) => "Insert matrix",
                     CommandId::GoToLabel(_) => "Go to labelled region",
                     CommandId::DockShow(t) => t.title(),
+                    CommandId::PropertiesShow(_) => "Show panel tab",
                     CommandId::GoToPage(_) => "Go to page",
                     CommandId::UnitsShowIn(u) => crate::format::unit_label(u),
                 }
@@ -140,7 +155,7 @@ macro_rules! commands {
                     CommandId::GoToFinding(_) => icons::WARNING,
                     CommandId::InsertMatrixSize(..) => icons::TABLE,
                     CommandId::GoToLabel(_) => icons::TAG,
-                    CommandId::DockShow(_) => icons::LIST,
+                    CommandId::DockShow(_) | CommandId::PropertiesShow(_) => icons::LIST,
                     CommandId::GoToPage(_) => icons::FILE_TEXT,
                     CommandId::UnitsShowIn(_) => icons::RULER,
                 }
@@ -254,7 +269,6 @@ commands! {
     CalcCheck: "calc.check", "Run checks", icons::CHECK;
     WarnNext: "warn.next", "Next", icons::ARROW_DOWN;
     WarnPrev: "warn.prev", "Previous", icons::ARROW_UP;
-    CheckClose: "check.close", "Close Check", icons::CLOSE;
     // View.
     ViewZoomIn: "view.zoom_in", "Zoom in", icons::ZOOM_IN;
     ViewZoomOut: "view.zoom_out", "Zoom out", icons::ZOOM_OUT;
@@ -293,20 +307,20 @@ impl CommandId {
     pub fn is_implemented(self) -> bool {
         use CommandId::*;
         match self {
-            ViewLabels | LabelsClose | GoToLabel(_) | DockShow(_) | GoToPage(_)
-            | FileTypeRegister | FileTypeRemove | HelpShortcuts | HelpShortcutsClose
-            | RegionTag | LabelClose | RegionLock | ArrangeAlignH | ArrangeAlignV | FormatBold
-            | FormatItalic | FormatUnderline | FormatBorder | UnitsShowInMenu
-            | UnitsDisplayReset | FormatDecimalsMore | FormatDecimalsLess | FormatScientific
-            | FormatEngineering | ClipboardPaste | ClipboardCut | ClipboardCopy
-            | ArrangeSeparate | FileExportPdf | FileExportPng | EditFind | EditReplace
-            | FindNext | FindPrev | FindReplaceOne | FindReplaceAll | FindClose | UnitsDefine
-            | UnitsManage | UnitsClose | FileNew | FileNewFromTemplate | FileSaveAsTemplate
-            | FileOpen | FileSave | FileSaveAs | DialogSave | DialogDiscard | DialogCancel
-            | DialogOk | DialogRestore | DialogDropRecovery | DialogExportAnyway
-            | DialogRecalculate | OpenRecent(_) | PinRecent(_) | ForgetRecent(_)
-            | UnitsShowIn(_) | GoToFinding(_) | InsertMatrixSize(..) | MatrixClose
-            | InsertMatrix | InsertRange | InsertSolveBlock | InsertProgram | CheckClose
+            ViewLabels | LabelsClose | GoToLabel(_) | DockShow(_) | PropertiesShow(_)
+            | GoToPage(_) | FileTypeRegister | FileTypeRemove | HelpShortcuts
+            | HelpShortcutsClose | RegionTag | LabelClose | RegionLock | ArrangeAlignH
+            | ArrangeAlignV | FormatBold | FormatItalic | FormatUnderline | FormatBorder
+            | UnitsShowInMenu | UnitsDisplayReset | FormatDecimalsMore | FormatDecimalsLess
+            | FormatScientific | FormatEngineering | ClipboardPaste | ClipboardCut
+            | ClipboardCopy | ArrangeSeparate | FileExportPdf | FileExportPng | EditFind
+            | EditReplace | FindNext | FindPrev | FindReplaceOne | FindReplaceAll | FindClose
+            | UnitsDefine | UnitsManage | UnitsClose | FileNew | FileNewFromTemplate
+            | FileSaveAsTemplate | FileOpen | FileSave | FileSaveAs | DialogSave
+            | DialogDiscard | DialogCancel | DialogOk | DialogRestore | DialogDropRecovery
+            | DialogExportAnyway | DialogRecalculate | OpenRecent(_) | PinRecent(_)
+            | ForgetRecent(_) | UnitsShowIn(_) | GoToFinding(_) | InsertMatrixSize(..)
+            | MatrixClose | InsertMatrix | InsertRange | InsertSolveBlock | InsertProgram
             | CalcCheck | WarnNext | WarnPrev | FileClose | FileExample | AppQuit | AppMenu
             | AppMenuClose | TabHome | EditUndo | EditRedo | EditSelectAll | EditDuplicate
             | RegionDelete | InsertMath | InsertText | InsertArea | InsertPlot | InsertTable

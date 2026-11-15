@@ -482,7 +482,6 @@ mod tests {
             CommandId::FindReplaceOne,     // the Find window
             CommandId::FindReplaceAll,     // the Find window
             CommandId::FindClose,          // the Find window
-            CommandId::CheckClose,         // the Check window
             CommandId::MatrixClose,        // the Matrix window
             CommandId::LabelClose,         // the Label window
             CommandId::LabelsClose,        // the Labels window

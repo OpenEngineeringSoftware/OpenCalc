@@ -1,25 +1,32 @@
-//! The Properties side panel: the settings of the selected plot, table, picture or
-//! text sit beside the page, not over it.
+//! The Properties side panel: tabs for the selected block, the worksheet and its problems,
+//! beside the page, not over it. A person chooses the tab and whether it is open;
+//! selecting something changes neither.
 
 #![cfg(test)]
 
 use opencalc_core::document::{Point, RegionId, RegionKind};
 
 use super::{Harness, F};
-use crate::commands::CommandId;
-use crate::panels::properties::{visible, wanted, Kind};
+use crate::commands::{CommandId, PropertiesTab};
+use crate::panels::properties::{shown_tab, visible, wanted, Kind};
 
 fn add(h: &mut Harness, kind: RegionKind) -> RegionId {
     h.app.state.sheets[0].add(kind, Point::new(40.0, 700.0))
 }
 
+fn select(h: &mut Harness, ids: &[RegionId]) {
+    h.app.state.sheets[0].canvas.selection = ids.to_vec();
+    h.frame();
+    h.frame();
+}
+
 #[test]
-fn each_selection_gets_its_own_settings_and_a_math_region_gets_none() {
+fn each_selection_gets_its_own_block_tab() {
     let mut h = Harness::new();
     h.settle();
-    h.app.state.sheets[0].canvas.selection = vec![F];
-    h.frame();
-    assert_eq!(wanted(&h.app.state), None, "a math region has no panel");
+    assert_eq!(wanted(&h.app.state), None);
+    select(&mut h, &[F]);
+    assert_eq!(wanted(&h.app.state), Some(Kind::Math));
     for (kind, expect) in [
         (RegionKind::plot(), Kind::Plot),
         (RegionKind::table(), Kind::Table),
@@ -32,9 +39,7 @@ fn each_selection_gets_its_own_settings_and_a_math_region_gets_none() {
         ),
     ] {
         let id = add(&mut h, kind);
-        h.app.state.sheets[0].canvas.selection = vec![id];
-        h.frame();
-        h.frame();
+        select(&mut h, &[id]);
         assert_eq!(wanted(&h.app.state), Some(expect));
     }
 }
@@ -45,9 +50,7 @@ fn the_panel_takes_room_from_the_page_instead_of_covering_it() {
     h.settle();
     h.frame();
     let wide = h.app.state.viewport.width();
-    let id = add(&mut h, RegionKind::plot());
-    h.app.state.sheets[0].canvas.selection = vec![id];
-    h.frame();
+    h.command(CommandId::ViewProperties);
     h.frame();
     let narrow = h.app.state.viewport.width();
     assert!(
@@ -60,30 +63,55 @@ fn the_panel_takes_room_from_the_page_instead_of_covering_it() {
 }
 
 #[test]
-fn the_panel_shows_the_worksheet_when_nothing_is_selected() {
+fn selecting_never_opens_the_panel_or_switches_its_tab() {
     let mut h = Harness::new();
     h.settle();
-    h.frame();
-    assert_eq!(visible(&h.app.state), None, "closed to start with");
+    let plot = add(&mut h, RegionKind::plot());
+    select(&mut h, &[plot]);
+    assert!(!h.app.state.properties_open, "a closed panel stays closed");
+    select(&mut h, &[F]);
+    assert!(!h.app.state.properties_open);
+    // Open on the worksheet tab: selecting a plot leaves it there.
     h.command(CommandId::DocPageSetup);
     assert_eq!(visible(&h.app.state), Some(Kind::Worksheet));
-    // Selecting something with settings shows that instead, without closing the panel.
-    let id = add(&mut h, RegionKind::plot());
-    h.app.state.sheets[0].canvas.selection = vec![id];
-    h.frame();
-    assert_eq!(visible(&h.app.state), Some(Kind::Plot));
-    h.app.state.sheets[0].canvas.selection.clear();
-    h.frame();
+    select(&mut h, &[plot]);
     assert_eq!(visible(&h.app.state), Some(Kind::Worksheet));
+    let table = add(&mut h, RegionKind::table());
+    select(&mut h, &[table]);
+    assert_eq!(visible(&h.app.state), Some(Kind::Worksheet));
+    // Only a click on the block tab shows the block settings.
+    h.command(CommandId::PropertiesShow(PropertiesTab::Block));
+    assert_eq!(visible(&h.app.state), Some(Kind::Table));
 }
 
 #[test]
-fn page_setup_clears_the_selection_so_the_worksheet_shows() {
+fn the_block_tab_is_only_there_with_a_block_and_is_remembered() {
+    let mut h = Harness::new();
+    h.settle();
+    let plot = add(&mut h, RegionKind::plot());
+    select(&mut h, &[plot]);
+    h.command(CommandId::PropertiesShow(PropertiesTab::Block));
+    assert_eq!(visible(&h.app.state), Some(Kind::Plot));
+    // Nothing selected: no block tab, so the worksheet tab shows, but the choice is kept.
+    select(&mut h, &[]);
+    assert_eq!(shown_tab(&h.app.state), PropertiesTab::Worksheet);
+    assert_eq!(h.app.state.properties_tab, PropertiesTab::Block);
+    select(&mut h, &[plot]);
+    assert_eq!(
+        visible(&h.app.state),
+        Some(Kind::Plot),
+        "back on the block tab"
+    );
+}
+
+#[test]
+fn page_setup_clears_the_selection_and_shows_the_worksheet() {
     let mut h = Harness::new();
     h.settle();
     let id = add(&mut h, RegionKind::plot());
-    h.app.state.sheets[0].canvas.selection = vec![id];
-    h.frame();
+    select(&mut h, &[id]);
+    h.command(CommandId::ViewProperties);
+    h.command(CommandId::PropertiesShow(PropertiesTab::Block));
     assert_eq!(visible(&h.app.state), Some(Kind::Plot));
     h.command(CommandId::DocPageSetup);
     assert!(h.sheet().canvas.selection.is_empty());
@@ -91,36 +119,14 @@ fn page_setup_clears_the_selection_so_the_worksheet_shows() {
 }
 
 #[test]
-fn a_closed_panel_stays_closed_until_something_else_is_selected() {
+fn several_blocks_of_different_kinds_have_no_block_tab() {
     let mut h = Harness::new();
     h.settle();
-    let a = add(&mut h, RegionKind::plot());
-    h.app.state.sheets[0].canvas.selection = vec![a];
-    h.frame();
-    assert!(h.app.state.properties_open, "selecting a plot opens it");
-    h.command(CommandId::ViewProperties);
-    for _ in 0..3 {
-        h.frame();
-    }
-    assert!(
-        !h.app.state.properties_open,
-        "closing it sticks while the same plot is selected"
-    );
-    let b = add(&mut h, RegionKind::table());
-    h.app.state.sheets[0].canvas.selection = vec![b];
-    h.frame();
-    assert!(
-        h.app.state.properties_open,
-        "a different thing with settings opens it again"
-    );
-}
-
-#[test]
-fn a_math_region_alone_does_not_open_the_panel() {
-    let mut h = Harness::new();
-    h.settle();
-    h.app.state.sheets[0].canvas.selection = vec![F];
-    h.frame();
-    h.frame();
-    assert!(!h.app.state.properties_open);
+    let plot = add(&mut h, RegionKind::plot());
+    select(&mut h, &[F, plot]);
+    assert_eq!(wanted(&h.app.state), None);
+    // Several math blocks together do: one set of settings for all.
+    let other = add(&mut h, RegionKind::math("zq := 2"));
+    select(&mut h, &[F, other]);
+    assert_eq!(wanted(&h.app.state), Some(Kind::Math));
 }

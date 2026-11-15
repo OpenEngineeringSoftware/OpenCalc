@@ -94,7 +94,6 @@ impl App {
         self.state.refresh_find();
         let mut typed: Vec<super::finding::FindCmd> = Vec::new();
         panels::dock::show(ctx, &self.state, &mut cmds, &mut typed, &mut panel_edits);
-        panels::properties::sync(&mut self.state);
         panels::properties::show(ctx, &self.state, &mut cmds, &mut panel_edits);
         egui::CentralPanel::default()
             .frame(bar(theme.base, 0, 0))
@@ -150,6 +149,7 @@ impl App {
         let state = &mut self.state;
         let paper = crate::theme::Theme::paper();
         let headers = state.sheets[sheet].doc.headers().clone();
+        let defaults = state.sheets[sheet].doc.result_defaults().clone();
         let title = state.sheets[sheet].doc.title().to_owned();
         // Who reads what is worked out only while something is selected in Draft view.
         let refs = (!state.render
@@ -171,6 +171,7 @@ impl App {
             snap: state.snap,
             text_box_focus: state.text_box_focus,
             render: state.render,
+            defaults: &defaults,
             show_warnings: state.show_warnings,
             highlight: panels::check::hovered(ctx),
             found: &found,

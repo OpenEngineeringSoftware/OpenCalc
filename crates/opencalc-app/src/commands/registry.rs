@@ -75,6 +75,7 @@ impl Registry {
             | CommandId::GoToFinding(_)
             | CommandId::InsertMatrixSize(..)
             | CommandId::DockShow(_)
+            | CommandId::PropertiesShow(_)
             | CommandId::GoToPage(_)
             | CommandId::GoToLabel(_) => true,
             CommandId::InsertSymbol(_) => self.symbols,

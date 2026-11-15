@@ -1,25 +1,29 @@
-//! The Properties panel: a side panel at the right of the page that holds the
-//! settings of the selected shape, plot, table, picture or text. It shares the window
-//! with the page instead of floating over it, so nothing it shows hides the
-//! worksheet, and it can be made wider or narrower.
+//! The Properties panel: a side panel at the right of the page with up to three tabs: the
+//! settings of the selected block (math, shape, plot, table, picture or text), the
+//! worksheet's own settings, and its problems. It shares the window with the page instead
+//! of floating over it, so nothing it shows hides the worksheet, and it can be made wider
+//! or narrower. Which tab shows is the person's choice: selecting something never opens the
+//! panel or switches the tab.
 
 use eframe::egui::{self, Context, Frame, RichText};
 
 use super::{
-    check, document_panel, picture_window, plot_window, shape_controls, table_window, text_window,
-    Commands,
+    check, document_panel, math_panel, picture_window, plot_window, shape_controls, table_window,
+    text_window, Commands,
 };
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
-use crate::commands::CommandId;
+use crate::commands::{CommandId, PropertiesTab};
 use crate::theme::type_size;
-use opencalc_core::document::RegionId;
 
-/// What the panel is showing settings for.
+/// What the panel is showing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// Nothing is selected: the worksheet's own settings.
+    /// The worksheet's own settings.
     Worksheet,
+    /// The worksheet's problems.
+    Problems,
+    Math,
     Shape,
     Plot,
     Table,
@@ -31,6 +35,8 @@ impl Kind {
     pub fn title(self) -> &'static str {
         match self {
             Kind::Worksheet => "Worksheet",
+            Kind::Problems => "Problems",
+            Kind::Math => "Math",
             Kind::Shape => "Shape",
             Kind::Plot => "Plot",
             Kind::Table => "Table",
@@ -40,7 +46,7 @@ impl Kind {
     }
 }
 
-/// The settings the current selection calls for, if any.
+/// The settings the current selection calls for, if any: what the block tab would show.
 pub fn wanted(state: &AppState) -> Option<Kind> {
     if shape_controls::selected_shape(state).is_some() {
         Some(Kind::Shape)
@@ -52,40 +58,33 @@ pub fn wanted(state: &AppState) -> Option<Kind> {
         Some(Kind::Picture)
     } else if text_window::wanted(state) {
         Some(Kind::Text)
+    } else if math_panel::selected(state) {
+        Some(Kind::Math)
     } else {
         None
     }
 }
 
-/// What the selection is, as far as the panel is concerned: the kind of settings and
-/// which things they are for. Selecting something else is a new target.
-pub type Target = (Kind, Vec<RegionId>);
-
-fn target(state: &AppState) -> Option<Target> {
-    let sheet = state.active_sheet()?;
-    Some((wanted(state)?, sheet.canvas.selection.clone()))
-}
-
-/// Open the panel when the user selects something that has settings, and leave it
-/// alone otherwise: a panel the user closed stays closed until they ask for it again
-/// (View, or the Page setup button) or select something else with settings.
-pub fn sync(state: &mut AppState) {
-    let now = target(state);
-    if now != state.properties_target {
-        if now.is_some() {
-            state.properties_open = true;
-        }
-        state.properties_target = now;
+/// The tab that shows: the one chosen, except that the block tab has nothing to show
+/// when no block with settings is selected, so the worksheet's shows instead (and the
+/// block tab is there again, still chosen, when one is selected).
+pub fn shown_tab(state: &AppState) -> PropertiesTab {
+    match state.properties_tab {
+        PropertiesTab::Block if wanted(state).is_none() => PropertiesTab::Worksheet,
+        tab => tab,
     }
 }
 
-/// The settings the panel shows right now: those of the selection, or the worksheet's
-/// when nothing with settings is selected. `None` when the panel is closed.
+/// What the panel shows right now. `None` when it is closed.
 pub fn visible(state: &AppState) -> Option<Kind> {
     if !state.properties_open || state.active_sheet().is_none() {
         return None;
     }
-    Some(wanted(state).unwrap_or(Kind::Worksheet))
+    Some(match shown_tab(state) {
+        PropertiesTab::Block => wanted(state).unwrap_or(Kind::Worksheet),
+        PropertiesTab::Worksheet => Kind::Worksheet,
+        PropertiesTab::Problems => Kind::Problems,
+    })
 }
 
 pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<CanvasCmd>) {
@@ -103,18 +102,20 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
             // A panel is saved at its frame's width, and a frame shrinks to its
             // content, so claim the full width or the panel collapses.
             ui.set_min_width(ui.available_width());
-            tabs(ui, state, cmds, kind);
+            tabs(ui, state, cmds);
             ui.add_space(4.0);
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    if state.check.open {
+                    if kind == Kind::Problems {
                         check::body(ui, state, cmds);
                         return;
                     }
                     problems(ui, state);
                     match kind {
+                        Kind::Problems => {}
                         Kind::Worksheet => document_panel::body(ui, state, cmds, out),
+                        Kind::Math => math_panel::body(ui, state, out),
                         Kind::Shape => shape_controls::body(ui, state, cmds, out),
                         Kind::Plot => plot_window::body(ui, state, out),
                         Kind::Table => table_window::body(ui, state, cmds, out),
@@ -151,24 +152,25 @@ fn problems(ui: &mut egui::Ui, state: &AppState) {
 }
 
 /// The panel's one top row, as in the left panel: the tabs, and the close button at the
-/// right. The first tab says what the settings are for (the worksheet, or the kind of
-/// block selected); the second is the worksheet's problems, with how many there are.
-fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands, kind: Kind) {
+/// right. The first tab, when something with settings is selected, is named for it (Math,
+/// Shape, Plot, ...). Then the worksheet's, and its problems with how many there are.
+fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
     let theme = state.theme;
     let (errors, warnings) = state.problem_counts();
     let problems = match errors + warnings {
         0 => "Problems".to_owned(),
         n => format!("Problems {n}"),
     };
+    let mut list = Vec::new();
+    if let Some(kind) = wanted(state) {
+        list.push((kind.title().to_owned(), PropertiesTab::Block));
+    }
+    list.push(("Worksheet".to_owned(), PropertiesTab::Worksheet));
+    list.push((problems, PropertiesTab::Problems));
+    let shown = shown_tab(state);
     ui.horizontal(|ui| {
-        for (title, on, command) in [
-            (
-                kind.title().to_owned(),
-                !state.check.open,
-                CommandId::CheckClose,
-            ),
-            (problems, state.check.open, CommandId::CalcCheck),
-        ] {
+        for (title, tab) in list {
+            let on = shown == tab;
             let text = RichText::new(title).size(type_size::BODY).color(if on {
                 theme.text
             } else {
@@ -182,7 +184,7 @@ fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands, kind: Kind) {
                 })
                 .stroke(egui::Stroke::NONE);
             if ui.add(button).clicked() && !on {
-                cmds.push(command);
+                cmds.push(CommandId::PropertiesShow(tab));
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

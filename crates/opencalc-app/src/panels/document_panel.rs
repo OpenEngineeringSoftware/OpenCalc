@@ -6,7 +6,8 @@
 
 use eframe::egui::{self, RichText, Ui};
 use opencalc_core::document::{
-    Background, HeaderFooter, PageSetup, PaperSize, Tint, MARGIN_RANGE_MM,
+    Background, HeaderFooter, Notation, PageSetup, PaperSize, ResultFormat, Tint, MARGIN_RANGE_MM,
+    MAX_DECIMALS,
 };
 use opencalc_core::edit::Edit;
 use opencalc_core::registry::UnitSystem;
@@ -96,6 +97,8 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, edits: &mu
                 cmds.push(unit_command(chosen));
             }
             ui.end_row();
+
+            results(ui, sheet.doc.result_defaults(), edits);
         });
     if ui
         .button("Units...")
@@ -117,6 +120,44 @@ fn heading(ui: &mut Ui, state: &AppState, text: &str) {
             .color(state.theme.text_weak),
     );
     ui.add_space(2.0);
+}
+
+/// The default notation and decimals results are shown with: the rows of the results grid.
+/// A math block can override either on its Math tab.
+fn results(ui: &mut egui::Ui, now: &ResultFormat, edits: &mut Vec<CanvasCmd>) {
+    let mut set = |next: ResultFormat| {
+        edits.push(CanvasCmd::Edit(Edit::SetResultDefaults(next)));
+        edits.push(CanvasCmd::Seal);
+    };
+    ui.label("Notation");
+    let options: Vec<(Notation, String)> = [
+        Notation::General,
+        Notation::Scientific,
+        Notation::Engineering,
+    ]
+    .into_iter()
+    .map(|n| (n, super::math_panel::notation_label(n).to_owned()))
+    .collect();
+    let current = now.notation();
+    let mut chosen = current;
+    combo(ui, "worksheet-notation", &mut chosen, &options);
+    if chosen != current {
+        // Plain numbers are what a worksheet shows when it sets nothing.
+        let own = (chosen != Notation::General).then_some(chosen);
+        set(now.clone().with_notation_override(own));
+    }
+    ui.end_row();
+
+    ui.label("Decimals");
+    let mut options = vec![(None, super::math_panel::decimals_label(None))];
+    options.extend((0..=MAX_DECIMALS).map(|n| (Some(n), n.to_string())));
+    let current = now.decimals();
+    let mut chosen = current;
+    combo(ui, "worksheet-decimals", &mut chosen, &options);
+    if chosen != current {
+        set(now.clone().with_decimals(chosen));
+    }
+    ui.end_row();
 }
 
 /// The background rows of the settings grid: a pattern and a paper colour.

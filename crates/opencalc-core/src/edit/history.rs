@@ -28,6 +28,7 @@ enum RunKey {
     Line(RegionId),
     Page,
     Headers,
+    ResultDefaults,
     Format(RegionId),
     Label(RegionId),
 }
@@ -52,6 +53,7 @@ impl RunKey {
             Edit::SetLineEnds { id, .. } => Some(RunKey::Line(*id)),
             Edit::SetPageSetup(_) => Some(RunKey::Page),
             Edit::SetHeaders(_) => Some(RunKey::Headers),
+            Edit::SetResultDefaults(_) => Some(RunKey::ResultDefaults),
             Edit::SetResultFormat { id, .. } => Some(RunKey::Format(*id)),
             Edit::SetLabel { id, .. } => Some(RunKey::Label(*id)),
             Edit::InsertRegions { .. }

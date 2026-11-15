@@ -2,6 +2,10 @@
 //!
 //! This is display only. Values are never rounded; two regions with different
 //! formats show the same number differently and calculate with the same one.
+//!
+//! The worksheet has a default notation and number of decimals. A math region's own
+//! format is an override: what it leaves unset (`None`) it takes from the worksheet, which
+//! is what [`ResultFormat::resolved`] works out.
 
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +57,8 @@ impl DisplayUnit {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Saved", into = "Saved")]
 pub struct ResultFormat {
-    notation: Notation,
+    /// `None`: the worksheet's.
+    notation: Option<Notation>,
     decimals: Option<u8>,
     unit: Option<DisplayUnit>,
     /// A unit typed as an expression (`N/mm^2`); it wins over `unit`.
@@ -66,8 +71,8 @@ const MAX_CUSTOM_LEN: usize = 64;
 /// The saved form; `from` brings an out-of-range count back into range.
 #[derive(Serialize, Deserialize)]
 struct Saved {
-    #[serde(default)]
-    notation: Notation,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notation: Option<Notation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     decimals: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -78,7 +83,10 @@ struct Saved {
 
 impl From<Saved> for ResultFormat {
     fn from(s: Saved) -> ResultFormat {
-        let f = ResultFormat::new(s.notation, s.decimals).with_unit(s.unit);
+        let f = ResultFormat::default()
+            .with_notation_override(s.notation)
+            .with_decimals(s.decimals)
+            .with_unit(s.unit);
         match s.custom {
             Some(c) => f.with_custom_unit(Some(c)),
             None => f,
@@ -101,15 +109,52 @@ impl ResultFormat {
     /// `decimals` of `None` is the default: up to three, trailing zeros dropped.
     pub fn new(notation: Notation, decimals: Option<u8>) -> ResultFormat {
         ResultFormat {
-            notation,
+            notation: Some(notation),
             decimals: decimals.map(|d| d.min(MAX_DECIMALS)),
             unit: None,
             custom: None,
         }
     }
 
+    /// The notation this format shows in by itself: its own, else plain numbers. For one
+    /// that may leave it to the worksheet, use [`ResultFormat::resolved`] first.
     pub fn notation(&self) -> Notation {
+        self.notation.unwrap_or_default()
+    }
+
+    /// The notation this format sets, or `None` when it leaves it to the worksheet.
+    pub fn notation_override(&self) -> Option<Notation> {
         self.notation
+    }
+
+    /// This format over the worksheet's `defaults`: what it sets wins, and the rest is the
+    /// worksheet's. The notation is always set in the result. The unit is this format's
+    /// alone; a worksheet has none.
+    pub fn resolved(&self, defaults: &ResultFormat) -> ResultFormat {
+        ResultFormat {
+            notation: Some(self.notation.or(defaults.notation).unwrap_or_default()),
+            decimals: self.decimals.or(defaults.decimals),
+            unit: self.unit,
+            custom: self.custom.clone(),
+        }
+    }
+
+    /// Only the notation and decimals of this format: what a worksheet default can hold.
+    pub fn defaults_only(&self) -> ResultFormat {
+        ResultFormat {
+            notation: self.notation,
+            decimals: self.decimals,
+            unit: None,
+            custom: None,
+        }
+    }
+
+    /// The number of decimals set, or `None` for what the worksheet says.
+    pub fn with_decimals(self, decimals: Option<u8>) -> ResultFormat {
+        ResultFormat {
+            decimals: decimals.map(|d| d.min(MAX_DECIMALS)),
+            ..self
+        }
     }
 
     pub fn decimals(&self) -> Option<u8> {
@@ -172,6 +217,14 @@ impl ResultFormat {
     }
 
     pub fn with_notation(self, notation: Notation) -> ResultFormat {
+        ResultFormat {
+            notation: Some(notation),
+            ..self
+        }
+    }
+
+    /// Set the notation, or with `None` leave it to the worksheet.
+    pub fn with_notation_override(self, notation: Option<Notation>) -> ResultFormat {
         ResultFormat { notation, ..self }
     }
 }
@@ -207,6 +260,56 @@ mod tests {
         assert_eq!(serde_json::from_str::<ResultFormat>(&json).unwrap(), f);
         assert!(f.clone().with_custom_unit(Some("  ".into())).is_default());
         assert_eq!(f.with_unit(None).custom_unit(), None);
+    }
+
+    #[test]
+    fn what_a_format_leaves_unset_comes_from_the_worksheet() {
+        let sheet = ResultFormat::new(Notation::Engineering, Some(2));
+        let plain = ResultFormat::default();
+        let r = plain.resolved(&sheet);
+        assert_eq!(
+            (r.notation(), r.decimals()),
+            (Notation::Engineering, Some(2))
+        );
+        // What the block sets wins, whatever the worksheet says.
+        let own = ResultFormat::new(Notation::General, Some(5)).resolved(&sheet);
+        assert_eq!(
+            (own.notation(), own.decimals()),
+            (Notation::General, Some(5))
+        );
+        // Only one of the two set: the other still comes from the worksheet.
+        let some = ResultFormat::default()
+            .with_decimals(Some(0))
+            .resolved(&sheet);
+        assert_eq!(
+            (some.notation(), some.decimals()),
+            (Notation::Engineering, Some(0))
+        );
+        // A worksheet with nothing set, and a block with nothing set, show the default.
+        let none = plain.resolved(&ResultFormat::default());
+        assert_eq!(
+            (none.notation(), none.decimals()),
+            (Notation::General, None)
+        );
+    }
+
+    #[test]
+    fn the_unit_is_the_blocks_alone_and_defaults_hold_no_unit() {
+        let block = ResultFormat::default().with_custom_unit(Some("kPa".into()));
+        let r = block.resolved(&ResultFormat::new(Notation::Scientific, None));
+        assert_eq!(r.custom_unit(), Some("kPa"));
+        assert_eq!(block.defaults_only().custom_unit(), None);
+    }
+
+    #[test]
+    fn an_unset_notation_is_not_saved_and_an_explicit_plain_one_is() {
+        let none = serde_json::to_string(&ResultFormat::default().with_decimals(Some(2))).unwrap();
+        assert!(!none.contains("notation"), "{none}");
+        let plain = ResultFormat::default().with_notation(Notation::General);
+        assert!(!plain.is_default());
+        let back: ResultFormat =
+            serde_json::from_str(&serde_json::to_string(&plain).unwrap()).unwrap();
+        assert_eq!(back.notation_override(), Some(Notation::General));
     }
 
     #[test]

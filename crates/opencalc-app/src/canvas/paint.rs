@@ -255,9 +255,10 @@ fn answer_beside(
     };
     // While a unit is typed, the number already reads in it once it is a unit of
     // the right kind (unit_in ignores anything else).
+    let own = m.format().resolved(env.defaults);
     let format = match typing {
-        Some(t) => m.format().with_custom_unit(Some(t.to_owned())),
-        None => m.format(),
+        Some(t) => own.clone().with_custom_unit(Some(t.to_owned())),
+        None => own.clone(),
     };
     match crate::format::scalar_parts(v, env.units, &format) {
         Some((number, unit)) if !unit.is_empty() => {
@@ -284,7 +285,7 @@ fn answer_beside(
         _ => (
             plain(
                 f,
-                &format!("= {}", format_value_with(v, env.units, &m.format())),
+                &format!("= {}", format_value_with(v, env.units, &own)),
                 colour,
                 size,
             ),

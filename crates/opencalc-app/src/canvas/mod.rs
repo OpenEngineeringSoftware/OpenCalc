@@ -71,6 +71,8 @@ pub struct Env<'a> {
     /// Render View: only what the export prints. No grid, margin box, labels,
     /// warnings, selection or insertion point, and nothing can be edited.
     pub render: bool,
+    /// How results are shown unless a block sets its own: the worksheet's default.
+    pub defaults: &'a opencalc_core::document::ResultFormat,
     /// Draft view marks blocks that have problems.
     pub show_warnings: bool,
     /// A block the Check window is pointing at, to be outlined.

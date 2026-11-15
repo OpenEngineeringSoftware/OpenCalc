@@ -69,6 +69,7 @@ suit version control. A reader must not rely on that.
 | `page` | Paper, orientation and margin (default A4, portrait, 20 mm). See section 6. |
 | `headers` | Text for the top and bottom margins (default none; omitted when blank). See section 6a. |
 | `pages` | The least number of pages (default 1; omitted when 1). See section 6b. |
+| `results` | How results are shown unless a math region says otherwise: `{ "notation": "scientific", "decimals": 2 }`, either part may be omitted (plain numbers, up to three decimals). Omitted when nothing is set. Display only. |
 
 A region has an `id` (unique whole number), a `pos` (top-left corner) and a `size`,
 both in **document units of 1/96 inch**, and a `kind`. A text region may also have
@@ -82,7 +83,7 @@ characters; omitted when empty):
 
 | `kind` | JSON | Notes |
 |---|---|---|
-| Math | `{ "Math": { "source": "…", "format": { "notation": "scientific", "decimals": 4, "unit": "mm" } } }` | The expression, as text. `format` is how the result is shown and may be omitted: `notation` is `"general"` (default), `"scientific"` or `"engineering"`; `decimals` is 0 to 15, or omitted for up to three with trailing zeros dropped. `unit` is `"m"`, `"mm"`, `"in"`, `"N"` or `"kN"`: show the result in that unit when it is a length or a force of the same kind, otherwise ignored. Display only. A count above 15 is read as 15. |
+| Math | `{ "Math": { "source": "…", "format": { "notation": "scientific", "decimals": 4, "unit": "mm" } } }` | The expression, as text. `format` is how the result is shown and may be omitted: `notation` is `"general"`, `"scientific"` or `"engineering"`, or omitted to take the worksheet's `results`; `decimals` is 0 to 15, or omitted to take the worksheet's (up to three, with trailing zeros dropped, when it sets none). `unit` is `"m"`, `"mm"`, `"in"`, `"N"` or `"kN"`: show the result in that unit when it is a length or a force of the same kind, otherwise ignored. Display only. A count above 15 is read as 15. |
 | Text | `{ "Text": { "text": "…" } }` | Styled stretches are saved beside it on the region as `runs`; see section 3d. |
 | Area | `{ "Area": { "title": "…" } }` | A titled box. |
 | Plot | `{ "Plot": { "title": "", "x_label": "", "y_label": "", "x": { "source": "…" }, "series": [ { "source": "…" } ], "options": { … }, "styles": [ { … } ] } }` | At most 8 series, at least 1. Titles, labels, `options` and `styles` may be omitted; see section 3a. |
