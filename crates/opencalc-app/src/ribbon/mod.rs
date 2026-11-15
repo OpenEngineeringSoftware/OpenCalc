@@ -93,6 +93,10 @@ pub trait CommandSource {
     fn is_active(&self, _command: CommandId) -> bool {
         false
     }
+    /// Why a command that is not enabled cannot run now, for its tooltip.
+    fn why_disabled(&self, _command: CommandId) -> Option<&'static str> {
+        None
+    }
     /// A menu filled at run time: its items, and the text on its face (else its
     /// own label).
     fn menu(&self, _menu: CommandId) -> (Vec<CommandId>, Option<String>) {

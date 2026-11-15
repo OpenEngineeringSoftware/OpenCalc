@@ -46,10 +46,10 @@ other product's ribbon. The ribbon is data in `ribbon/defs.rs`.
 | | Result unit | A drop-down of the units of the selected result's kind, Automatic first |
 | | Custom units | Define unit, Manage units |
 | **View** | Zoom | In, Out, Fit, 100% |
-| | Page | Page setup (large), Add Page (large), Move Page Up / Down, Remove Page, Render (toggle: Draft / Render view) |
+| | Page | Page setup (large), Add Page (large), Move Page Up / Down, Remove Page, Print view (toggle: Draft / Print view; also in the status bar) |
 | | Show | Grid, Snap, Labels |
 | | Window | Navigation (large), Properties (large), Reset layout (large) |
-| **Help** | Help | Shortcuts, User guide *(dimmed)*, About |
+| **Help** | Help | Shortcuts, About (User guide returns when it is written) |
 
 ## The Properties panel
 
@@ -88,3 +88,7 @@ colours, and exact RGBA with hex.
 
 - A right-click menu with the draw-order
   commands.
+
+## Status bar
+
+Left: page, calculation state (or "Ready" with no worksheet), problem counts. Right, left to right: Grid and Snap toggles, Print view toggle, Fit, the zoom slider and the percentage. A toggle that is on is lit (the pressed fill), in the status bar and on the ribbon alike. A greyed ribbon button says in its tooltip what it is waiting for (`Registry::why_not`).

@@ -39,10 +39,7 @@ fn home() -> Tab {
             panel(
                 "Clipboard",
                 vec![
-                    Column::LargeSplit(Split {
-                        label: Some("Paste"),
-                        items: vec![it(CommandId::ClipboardPaste)],
-                    }),
+                    Column::Large(it(CommandId::ClipboardPaste)),
                     stack(&[
                         CommandId::ClipboardCut,
                         CommandId::ClipboardCopy,
@@ -288,7 +285,6 @@ fn help() -> Tab {
             "Help",
             vec![
                 Column::Large(it(CommandId::HelpShortcuts)),
-                Column::Large(it(CommandId::HelpGuide)),
                 Column::Large(it(CommandId::HelpAbout)),
             ],
         )],
@@ -462,6 +458,7 @@ mod tests {
         reachable.extend(crate::panels::app_menu::commands());
         reachable.extend(QUICK_ACCESS);
         reachable.extend([
+            CommandId::HelpGuide,          // not built yet, so not on the ribbon
             CommandId::FileClose,          // the worksheet tab's close button, Ctrl+W
             CommandId::FileExample,        // the Home page, the File menu
             CommandId::AppMenu,            // the app button, Alt+F

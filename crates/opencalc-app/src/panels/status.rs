@@ -69,8 +69,14 @@ pub fn show(ui: &mut Ui, state: &AppState, out: &mut Commands) {
                 out.push(CommandId::CalcAll);
             }
         } else {
+            // With no worksheet open there is nothing to calculate.
+            let text = if state.active.is_some() {
+                state.calc_label()
+            } else {
+                "Ready"
+            };
             ui.label(
-                RichText::new(state.calc_label())
+                RichText::new(text)
                     .color(theme.text_weak)
                     .size(type_size::BODY),
             );
@@ -97,9 +103,9 @@ pub fn show(ui: &mut Ui, state: &AppState, out: &mut Commands) {
             if state.active.is_none() {
                 return;
             }
-            let percent = state.zoom_percent();
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-            // Right to left: the slider is placed last, so the view buttons sit left of it.
+            // Right to left: what is placed first is rightmost.
+            let percent = state.zoom_percent();
             let reset = egui::Button::new(format!("{percent:.0}%")).frame(false);
             if ui.add(reset).on_hover_text("Reset zoom to 100%").clicked() {
                 out.push(CommandId::ViewZoom100);
@@ -113,25 +119,79 @@ pub fn show(ui: &mut Ui, state: &AppState, out: &mut Commands) {
             if ui.add(slider).on_hover_text("Zoom").changed() {
                 out.push(CommandId::ZoomTo(value.round() as u16));
             }
-            ui.add_space(8.0);
-            let command = CommandId::ViewRender;
-            {
-                let look = Look {
-                    enabled: true,
-                    active: state.render,
-                };
-                let width = w::small_width(ui, true, Some(command.label()));
-                let label = Some(command.label());
-                let button = w::small_button(ui, &theme, look, Some(command.icon()), label, width);
-                let button = button.on_hover_text(if state.render {
-                    "Render view: the page as it will print. Click for Draft view."
-                } else {
-                    "Draft view. Click for Render view: the page as it will print."
-                });
-                if button.clicked() {
-                    out.push(command);
-                }
+            if mode_button(
+                ui,
+                &theme,
+                CommandId::ViewZoomFit,
+                None,
+                false,
+                "Fit the page to the window",
+            ) {
+                out.push(CommandId::ViewZoomFit);
+            }
+            divider(ui);
+            let print_tip = if state.render {
+                "Print view: the page as it will print. Click for Draft view."
+            } else {
+                "Draft view. Click for Print view: the page as it will print."
+            };
+            let print = CommandId::ViewRender;
+            if mode_button(
+                ui,
+                &theme,
+                print,
+                Some(print.label()),
+                state.render,
+                print_tip,
+            ) {
+                out.push(print);
+            }
+            divider(ui);
+            if mode_button(
+                ui,
+                &theme,
+                CommandId::ViewSnap,
+                None,
+                state.snap,
+                "Snap to the grid",
+            ) {
+                out.push(CommandId::ViewSnap);
+            }
+            if mode_button(
+                ui,
+                &theme,
+                CommandId::ViewGrid,
+                None,
+                state.show_grid,
+                "Show the grid",
+            ) {
+                out.push(CommandId::ViewGrid);
             }
         });
     });
+}
+
+/// A thin vertical line between groups of controls in the bar.
+fn divider(ui: &mut Ui) {
+    ui.add(egui::Separator::default().vertical().spacing(10.0));
+}
+
+/// A mode button in the bar: an icon (and a label), lit when the mode is on, in the same
+/// look as the ribbon's toggles. True when clicked.
+fn mode_button(
+    ui: &mut Ui,
+    theme: &crate::theme::Theme,
+    command: CommandId,
+    label: Option<&str>,
+    on: bool,
+    tip: &str,
+) -> bool {
+    let look = Look {
+        enabled: true,
+        active: on,
+    };
+    let width = w::small_width(ui, true, label);
+    w::small_button(ui, theme, look, Some(command.icon()), label, width)
+        .on_hover_text(tip)
+        .clicked()
 }

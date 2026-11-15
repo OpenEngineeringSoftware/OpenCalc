@@ -283,7 +283,7 @@ commands! {
     DocPageUp: "doc.page_up", "Move Page Up", icons::ARROW_UP;
     DocPageDown: "doc.page_down", "Move Page Down", icons::ARROW_DOWN;
     DocPageRemove: "doc.page_remove", "Remove Page", icons::DELETE;
-    ViewRender: "view.render", "Render", icons::PICTURE;
+    ViewRender: "view.render", "Print view", icons::PICTURE;
     ViewWarnings: "view.warnings", "Warnings", icons::WARNING;
     ViewReferences: "view.references", "References", icons::CONVERT;
     ViewFunctions: "view.functions", "Functions", icons::NAMES;

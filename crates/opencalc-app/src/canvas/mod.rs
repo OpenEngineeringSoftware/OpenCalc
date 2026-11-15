@@ -35,13 +35,13 @@ pub mod text_style;
 pub(crate) mod unit_slot;
 pub mod view;
 
-use eframe::egui::{self, FontId, Pos2, Rect, Sense, Stroke, Ui, Vec2};
+use eframe::egui::{self, Pos2, Rect, Sense, Stroke, Ui};
 use opencalc_core::document::{PageSetup, Point, Region, RegionId, ShapeKind, Size};
 use opencalc_core::edit::Edit;
 use opencalc_core::eval::Output;
 use opencalc_core::registry::UnitSystem;
 
-use crate::theme::{type_size, Theme};
+use crate::theme::Theme;
 use adapt::{rect_of, Sizes};
 use pointer::drag::Drag;
 pub use view::CanvasView;
@@ -358,13 +358,6 @@ pub fn show(
         );
     }
     chrome::pen_preview(ui, &painter, env, env.paper, view, origin, st);
-    painter.text(
-        rect.min + Vec2::new(10.0, 8.0),
-        egui::Align2::LEFT_TOP,
-        format!("{:.0}%", view.zoom * 100.0),
-        FontId::proportional(type_size::SMALL),
-        theme.text_weak,
-    );
     CanvasOut {
         cmds,
         response: resp,

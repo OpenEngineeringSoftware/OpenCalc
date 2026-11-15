@@ -25,9 +25,14 @@ impl Cx<'_> {
     }
 
     pub(super) fn tip(&self, item: &Item) -> String {
-        match self.source.shortcut_text(item.command) {
+        let name = match self.source.shortcut_text(item.command) {
             Some(s) => format!("{} ({s})", item.label),
             None => item.label.to_owned(),
+        };
+        // A command that cannot run says what it needs, so a greyed button is not a mystery.
+        match self.source.why_disabled(item.command) {
+            Some(why) if !self.source.is_enabled(item.command) => format!("{name}\n{why}"),
+            _ => name,
         }
     }
 

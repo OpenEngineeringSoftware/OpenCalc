@@ -27,6 +27,8 @@ pub struct CommandContext {
 }
 
 pub struct Registry {
+    /// A worksheet (not the Home page) is showing.
+    has_sheet: bool,
     enabled: HashSet<CommandId>,
     active: HashSet<CommandId>,
     /// Whether a symbol can be inserted: a math region is being edited.
@@ -40,6 +42,7 @@ impl Registry {
     /// `active`: toggle commands currently switched on.
     pub fn new(ctx: &CommandContext, active: &[CommandId]) -> Registry {
         Registry {
+            has_sheet: ctx.has_sheet,
             enabled: CommandId::ALL
                 .iter()
                 .copied()
@@ -57,6 +60,30 @@ impl Registry {
         self.unit_choices = choices;
         self.unit_face = face;
         self
+    }
+
+    /// What a command that cannot run now is waiting for, in words for a tooltip.
+    pub fn why_not(&self, command: CommandId) -> Option<&'static str> {
+        use CommandId::*;
+        if self.allows(command) || !command.is_implemented() {
+            return None;
+        }
+        if !self.has_sheet {
+            return Some("Open or create a worksheet first.");
+        }
+        match command {
+            RegionDelete | EditDuplicate | ClipboardCut | ClipboardCopy | RegionLock
+            | RegionTag | FormatBorder | ArrangeToFront | ArrangeForward | ArrangeBackward
+            | ArrangeToBack => Some("Select a region first."),
+            FormatDecimalsMore | FormatDecimalsLess | FormatScientific | FormatEngineering
+            | UnitsDisplayReset | UnitsShowInMenu => Some("Select a math region first."),
+            ArrangeAlignH | ArrangeAlignV => Some("Select two or more regions."),
+            FormatBold | FormatItalic | FormatUnderline => Some("Select a text region first."),
+            InsertGreek => Some("Edit a math region first."),
+            EditUndo => Some("Nothing to undo."),
+            EditRedo => Some("Nothing to redo."),
+            _ => None,
+        }
     }
 
     /// Whether a command can run. Parameterised commands (tab select and close)
@@ -203,6 +230,10 @@ impl CommandSource for Registry {
 
     fn is_active(&self, command: CommandId) -> bool {
         self.active.contains(&command)
+    }
+
+    fn why_disabled(&self, command: CommandId) -> Option<&'static str> {
+        self.why_not(command)
     }
 
     fn menu(&self, menu: CommandId) -> (Vec<CommandId>, Option<String>) {
