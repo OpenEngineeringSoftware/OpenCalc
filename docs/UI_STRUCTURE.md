@@ -36,7 +36,7 @@ pointer). The first tab is always there and is the one the panel opens on.
 
 | Tab | Shows |
 |---|---|
-| The block's (named Math, Shape, Plot, Table, Picture or Text for what is selected, else Element) | That block's settings, or "No element selected". For math: how its result is shown (notation, decimals, unit), each an override of the worksheet's that can be left at "Worksheet" |
+| Element (always called that) | The selected element's settings (math, shape, plot, table, picture or text), or "No element selected". For math: how its result is shown (notation, decimals, unit), each an override of the worksheet's that can be left at "Worksheet" |
 | Worksheet | Paper and margins, background, unit system, the default notation and decimals, headers and footers |
 | Problems | What is wrong in the worksheet, each with the block it is about; Run checks opens it |
 

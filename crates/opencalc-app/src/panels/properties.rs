@@ -175,8 +175,8 @@ fn nothing(ui: &mut egui::Ui, state: &AppState) {
 }
 
 /// The panel's one top row, as in the left panel: the tabs, and the close button at the
-/// right. The first tab is the selected block's (named Math, Shape, Plot, ... or Element
-/// when there is none), then the worksheet's, and its problems with how many there are.
+/// right. The first tab is Element: the selected element's settings (math, shape, plot, ...)
+/// or a note that there is none. Then the worksheet's, and its problems with how many there are.
 fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
     let theme = state.theme;
     let (errors, warnings) = state.problem_counts();
@@ -184,10 +184,9 @@ fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
         0 => "Problems".to_owned(),
         n => format!("Problems {n}"),
     };
-    // The first tab is always there, so the strip does not change as things are selected;
-    // it is named for what is selected, else "Element".
-    let block = wanted(state).unwrap_or(Kind::Nothing);
-    let mut list = vec![(block.title().to_owned(), PropertiesTab::Block)];
+    // The first tab is always there and always called Element, so the strip does not
+    // change as things are selected.
+    let mut list = vec![(Kind::Nothing.title().to_owned(), PropertiesTab::Block)];
     list.push(("Worksheet".to_owned(), PropertiesTab::Worksheet));
     list.push((problems, PropertiesTab::Problems));
     let shown = shown_tab(state);
