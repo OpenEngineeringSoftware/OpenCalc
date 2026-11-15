@@ -209,10 +209,18 @@ fn math(ui: &Ui, painter: &Painter, env: &Env, r: &Region, m: &MathRegion, place
             }
             Beside::Failed(e) => Some(warn(e.to_string(), typed.w)),
         };
-        // A name another region also defines: the last one wins, so say so here.
+        // A name another region also defines: the last one wins, so say which this is.
         let after = after.or_else(|| {
-            let name = result::redefined(&env.output.warnings, r.id)?;
-            let text = format!("{} '{name}' is defined again", crate::icons::WARNING);
+            let (name, used) = result::redefined(&env.output.warnings, r.id)?;
+            let which = if used {
+                "this one is used"
+            } else {
+                "not this one"
+            };
+            let text = format!(
+                "{} '{name}' is defined again: {which}",
+                crate::icons::WARNING
+            );
             Some(plain(f, &text, theme.warning, size))
         });
         (typed, after, bands, slot)

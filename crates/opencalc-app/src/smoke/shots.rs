@@ -162,3 +162,23 @@ fn dock_pictures() {
     h.app.state.sheets[0].canvas.selection.clear();
     save(&dir, "13-page-gap", &capture(&mut h));
 }
+
+/// Draft view's notes on blocks: outside the margins, and a name defined twice.
+#[test]
+#[ignore]
+fn note_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.app.state.sheets[0].add(RegionKind::math("F := 25 kN"), Point::new(420.0, 140.0));
+    h.app.state.sheets[0].add(RegionKind::math("note := 1"), Point::new(20.0, 400.0));
+    h.app.recalculate();
+    h.settle();
+    save(&dir, "30-notes-draft", &capture(&mut h));
+    h.command(CommandId::ViewRender);
+    save(&dir, "31-notes-render", &capture(&mut h));
+}

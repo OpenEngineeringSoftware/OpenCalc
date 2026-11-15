@@ -1,13 +1,13 @@
-//! What the page view says about pages: a number under each page, and a warning on
-//! a region that crosses a page edge (print would cut it in two).
+//! What Draft view says about the page: a number under each page, and a note on a block
+//! that print would cut or move: one that crosses a page edge or lies outside the margins.
 //!
 //! Pure geometry is separate from painting so it is tested without a window.
 
 use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, StrokeKind};
-use opencalc_core::document::{PageSetup, Region};
+use opencalc_core::document::{page_of, PageSetup, Region};
 
 use super::adapt::{rect_of, Sizes};
-use super::page::{page_rect, GAP};
+use super::page::{margin_box, page_rect, GAP};
 use super::view::CanvasView;
 use super::Env;
 use crate::theme::{type_size, Theme};
@@ -25,8 +25,32 @@ pub fn crosses_page_edge(setup: &PageSetup, rect: Rect, pages: usize) -> bool {
     })
 }
 
-/// The page view's notes: a number under each page and a warning on each region that
-/// crosses a page edge. Render view has neither: it is what the export prints.
+/// True when `rect` lies on one page but not inside its margins, so print would put it
+/// in the margin (where a printer may cut it off) rather than the text area. A block that
+/// crosses a page edge is not also reported here: that note says more.
+pub fn outside_margins(setup: &PageSetup, rect: Rect, pages: usize) -> bool {
+    if crosses_page_edge(setup, rect, pages) {
+        return false;
+    }
+    // Half a unit of slack, so a block snapped to the margin is not reported for rounding.
+    let page = page_rect(setup, page_of(setup, rect.min.y, pages));
+    let inner = margin_box(page, setup.margin()).expand(0.5);
+    !inner.contains_rect(rect)
+}
+
+/// What to say about one block, most serious first.
+pub fn notes(setup: &PageSetup, rect: Rect, pages: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    if crosses_page_edge(setup, rect, pages) {
+        out.push("Crosses a page edge".to_owned());
+    } else if outside_margins(setup, rect, pages) {
+        out.push("Outside the margins".to_owned());
+    }
+    out
+}
+
+/// The draft view's notes: a number under each page, and an outline with the reason on
+/// each block that has one. Render view has neither: it is what the export prints.
 pub fn paint(
     painter: &Painter,
     env: &Env,
@@ -39,9 +63,10 @@ pub fn paint(
     paint_numbers(painter, view, origin, &env.page, pages, env.theme.text_weak);
     for r in regions {
         let doc_rect = rect_of(r, sizes);
-        if crosses_page_edge(&env.page, doc_rect, pages) {
+        let notes = notes(&env.page, doc_rect, pages);
+        if !notes.is_empty() {
             let screen = view.rect_to_screen(doc_rect, origin);
-            paint_crossing(painter, screen, env.theme);
+            paint_notes(painter, screen, env.theme, &notes);
         }
     }
 }
@@ -75,17 +100,20 @@ pub fn page_label(k: usize) -> String {
     format!("Page {}", k + 1)
 }
 
-/// Outline a region that crosses a page edge, and say why.
-pub fn paint_crossing(painter: &Painter, screen: Rect, theme: &Theme) {
+/// Outline a block and say why, one line above the other, over its top left corner.
+pub fn paint_notes(painter: &Painter, screen: Rect, theme: &Theme, notes: &[String]) {
     let edge = Stroke::new(1.5_f32, theme.warning);
     painter.rect_stroke(screen.expand(2.0), 2.0, edge, StrokeKind::Outside);
-    painter.text(
-        Pos2::new(screen.left(), screen.top() - 4.0),
-        Align2::LEFT_BOTTOM,
-        "Crosses a page edge",
-        FontId::proportional(type_size::SMALL),
-        theme.warning,
-    );
+    let line = type_size::SMALL + 3.0;
+    for (n, note) in notes.iter().enumerate() {
+        painter.text(
+            Pos2::new(screen.left(), screen.top() - 4.0 - line * n as f32),
+            Align2::LEFT_BOTTOM,
+            note,
+            FontId::proportional(type_size::SMALL),
+            theme.warning,
+        );
+    }
 }
 
 #[cfg(test)]
@@ -133,6 +161,44 @@ mod tests {
     fn the_label_counts_from_one() {
         assert_eq!(page_label(0), "Page 1");
         assert_eq!(page_label(2), "Page 3");
+    }
+
+    #[test]
+    fn a_block_in_the_margin_is_outside_it_and_one_in_the_text_area_is_not() {
+        let m = setup().margin();
+        let (w, h) = setup().size();
+        let inside = Rect::from_min_size(Pos2::new(m, m), Vec2::new(100.0, 30.0));
+        assert!(!outside_margins(&setup(), inside, 1), "on the margin is in");
+        let left = inside.translate(Vec2::new(-10.0, 0.0));
+        assert!(outside_margins(&setup(), left, 1));
+        let right = Rect::from_min_size(Pos2::new(w - m - 50.0, m), Vec2::new(100.0, 30.0));
+        assert!(outside_margins(&setup(), right, 1));
+        let top = inside.translate(Vec2::new(0.0, -m + 5.0));
+        assert!(outside_margins(&setup(), top, 1));
+        let foot = Rect::from_min_size(Pos2::new(m, h - m - 10.0), Vec2::new(100.0, 30.0));
+        assert!(outside_margins(&setup(), foot, 1));
+    }
+
+    #[test]
+    fn the_margins_of_a_later_page_are_that_pages_own() {
+        let m = setup().margin();
+        let stride = setup().size().1 + GAP;
+        let inside = Rect::from_min_size(Pos2::new(m, stride + m), Vec2::new(100.0, 30.0));
+        assert!(!outside_margins(&setup(), inside, 2));
+        let above = inside.translate(Vec2::new(0.0, -5.0));
+        assert!(outside_margins(&setup(), above, 2));
+    }
+
+    #[test]
+    fn crossing_a_page_edge_is_said_once_and_not_as_a_margin_too() {
+        let (_, h) = setup().size();
+        let m = setup().margin();
+        let across = Rect::from_min_size(Pos2::new(m, h - 10.0), Vec2::new(100.0, 40.0));
+        assert!(!outside_margins(&setup(), across, 2));
+        assert_eq!(
+            notes(&setup(), across, 2),
+            vec!["Crosses a page edge".to_owned()]
+        );
     }
 
     #[test]

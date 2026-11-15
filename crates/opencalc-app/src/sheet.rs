@@ -127,11 +127,14 @@ impl OpenSheet {
     /// page. Building it is not undoable: undo stops at the finished example.
     pub fn sample() -> OpenSheet {
         let mut s = OpenSheet::new("Beam stress");
+        // Laid out from the page margins in, as a worksheet should be.
+        let m = s.doc.page().margin();
+        let at = |x: f32, y: f32| Point::new(x - 40.0 + m, y - 20.0 + m);
         s.add(
             RegionKind::Text {
                 text: "Axial stress in a square bar".to_owned(),
             },
-            Point::new(40.0, 20.0),
+            at(40.0, 20.0),
         );
         for (src, x, y) in [
             ("\u{03c3} := F / A", 60.0, 204.0),
@@ -142,7 +145,7 @@ impl OpenSheet {
             ("\u{03c3} =", 360.0, 204.0),
             ("w := 50 mm, 60 mm..150 mm", 60.0, 276.0),
         ] {
-            s.add(RegionKind::math(src), Point::new(x, y));
+            s.add(RegionKind::math(src), at(x, y));
         }
         // Stress against bar width, to show a plot.
         let spec = PlotSpec::default()
@@ -150,9 +153,9 @@ impl OpenSheet {
             .with_x("w")
             .with_series(0, "F / w ^ 2")
             .with_labels("width", "stress");
-        s.add(RegionKind::Plot(spec), Point::new(60.0, 336.0));
+        s.add(RegionKind::Plot(spec), at(60.0, 336.0));
         // New regions go below the worked example, not on top of it.
-        s.canvas.insert_at = Pos2::new(40.0, 520.0);
+        s.canvas.insert_at = Pos2::new(m, 520.0 - 20.0 + m);
         s.history = History::default();
         s.mark_clean();
         s

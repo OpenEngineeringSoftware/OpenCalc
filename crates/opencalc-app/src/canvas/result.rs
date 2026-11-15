@@ -40,11 +40,14 @@ pub fn beside<'a>(expr: &Expr, result: Option<&'a Result<Value, EvalError>>) -> 
     }
 }
 
-/// The name this region defines if another region defines it too (the last one in
-/// layout order wins, so every such region is flagged).
-pub fn redefined(warnings: &[Warning], id: RegionId) -> Option<&str> {
+/// The name this region defines if another region defines it too, and whether this
+/// region's is the definition that counts. The last one in layout order wins, so every
+/// such region is flagged and only the last is used.
+pub fn redefined(warnings: &[Warning], id: RegionId) -> Option<(&str, bool)> {
     warnings.iter().find_map(|w| match w {
-        Warning::Redefinition { name, regions } => regions.contains(&id).then_some(name.as_str()),
+        Warning::Redefinition { name, regions } => regions
+            .contains(&id)
+            .then(|| (name.as_str(), regions.last() == Some(&id))),
         Warning::UndefinedEvaluation { .. } => None,
     })
 }
@@ -128,8 +131,8 @@ mod tests {
             (RegionId(3), parse("x := 3")),
         ];
         let out = evaluate(&regions);
-        assert_eq!(redefined(&out.warnings, RegionId(1)), Some("x"));
-        assert_eq!(redefined(&out.warnings, RegionId(3)), Some("x"));
+        assert_eq!(redefined(&out.warnings, RegionId(1)), Some(("x", false)));
+        assert_eq!(redefined(&out.warnings, RegionId(3)), Some(("x", true)));
         assert_eq!(redefined(&out.warnings, RegionId(2)), None);
     }
 

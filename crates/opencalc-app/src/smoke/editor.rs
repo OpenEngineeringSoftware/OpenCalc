@@ -245,6 +245,8 @@ fn clicking_in_the_region_places_the_caret_and_a_double_click_selects_a_node() {
     h.settle();
     let id = h.new_math();
     h.type_text("alpha+beta");
+    // The sample's insertion point is below the bottom of the small test window.
+    h.app.state.sheets[0].view.offset.y -= 200.0;
     h.frame();
     let sheet = h.sheet();
     let r = sheet.doc.region(id).expect("region");
