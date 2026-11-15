@@ -103,27 +103,7 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
             // A panel is saved at its frame's width, and a frame shrinks to its
             // content, so claim the full width or the panel collapses.
             ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(if state.check.open {
-                        "PROBLEMS".to_owned()
-                    } else {
-                        kind.title().to_uppercase()
-                    })
-                    .size(type_size::SMALL)
-                    .color(theme.text_weak),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let close = egui::Button::new(
-                        RichText::new(crate::icons::CLOSE.to_string()).size(type_size::BODY),
-                    )
-                    .frame(false);
-                    if ui.add(close).on_hover_text("Close the panel").clicked() {
-                        cmds.push(CommandId::ViewProperties);
-                    }
-                });
-            });
-            tabs(ui, state, cmds);
+            tabs(ui, state, cmds, kind);
             ui.add_space(4.0);
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
@@ -160,7 +140,7 @@ fn problems(ui: &mut egui::Ui, state: &AppState) {
     }
     let theme = state.theme;
     ui.label(
-        RichText::new("PROBLEMS")
+        RichText::new("PROBLEMS WITH THIS BLOCK")
             .size(type_size::SMALL)
             .color(theme.text_weak),
     );
@@ -170,9 +150,10 @@ fn problems(ui: &mut egui::Ui, state: &AppState) {
     ui.add_space(8.0);
 }
 
-/// The two tabs of the panel: the settings of what is selected, and the worksheet's
-/// problems.
-fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
+/// The panel's one top row, as in the left panel: the tabs, and the close button at the
+/// right. The first tab says what the settings are for (the worksheet, or the kind of
+/// block selected); the second is the worksheet's problems, with how many there are.
+fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands, kind: Kind) {
     let theme = state.theme;
     let (errors, warnings) = state.problem_counts();
     let problems = match errors + warnings {
@@ -182,7 +163,7 @@ fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
     ui.horizontal(|ui| {
         for (title, on, command) in [
             (
-                "Settings".to_owned(),
+                kind.title().to_owned(),
                 !state.check.open,
                 CommandId::CheckClose,
             ),
@@ -204,5 +185,14 @@ fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
                 cmds.push(command);
             }
         }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let close = egui::Button::new(
+                RichText::new(crate::icons::CLOSE.to_string()).size(type_size::BODY),
+            )
+            .frame(false);
+            if ui.add(close).on_hover_text("Close the panel").clicked() {
+                cmds.push(CommandId::ViewProperties);
+            }
+        });
     });
 }
