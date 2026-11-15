@@ -1,7 +1,7 @@
 # Dynamic sheets: sections, templates, document variables (design)
 
 Status: **proposal, partly built.** Written 2026-11-14; section 10 says what exists:
-phase 1 and the Fixed-section half of phase 3. The registry, repeating sections and
+phase 1 and the page controls. The registry, repeating sections and
 collections are not built. Roadmap context:
 `ROADMAP.md`, "Dynamic sheets". Related: `DOCUMENT_FEATURES.md` (templates, headers),
 `DATA_IO.md` (Table region), `ARCHITECTURE.md` (evaluator), `FILE_FORMAT.md`.
@@ -138,7 +138,7 @@ one Template view, with a repeating section being a template plus a driver.]
 
 ### 5.4 Page breaks and boundaries
 - Page boundaries are drawn with numbers; the gap is shaded as non-printing.
-- A manual **page break** inside a Fixed section pushes the content below it to the next page.
+- **Add, move and remove page** are the page controls (a manual page break was tried as a section break and removed).
 - A region crossing a page edge is warned about with "move to next page". [open: warn or
   move automatically; start with the warning]
 - Document view can switch between Page view and Continuous view.
@@ -207,9 +207,9 @@ Each phase lands on its own branch and is useful alone.
 
 | # | Phase | Size | Notes |
 |---|---|---|---|
-| 1 | **Done.** Make the current model visible: page numbers, shaded gap, "Page n of m"; straddle warning. The manual page break became the section break (phase 3) | S to M | Independent of the rest |
+| 1 | **Done.** Make the current model visible: page numbers, shaded gap, "Page n of m"; straddle warning. Adding, moving and removing pages is built; section breaks were built and removed | S to M | Independent of the rest |
 | 2 | Variable registry, Properties, field resolver, Variables panel, recall rules | L | Replaces the header token code |
-| 3 | **Partly done.** Sections (Fixed only) exist as section breaks, with a Draft view. Not done: Template and Document views, layout templates | L | The model change; no repeating yet |
+| 3 | **Not done.** A Draft view exists; sections (section breaks) were built and removed. Not done: Template and Document views, layout templates | L | The model change; no repeating yet |
 | 4 | Scoped evaluation, driver table, Repeating sections, instance stepper | L | The evaluator change |
 | 5 | Collections and fan-in, `max_at`, failed-instance handling | M | |
 | 6 | Export and headers per instance; range driver, Excel import | M | |
@@ -230,29 +230,16 @@ Each phase lands on its own branch and is useful alone.
 | 9 | Format migration rule (7) | Amend the roadmap rule |
 | 10 | Sibling apps' page models (7) | Check before phase 3 |
 
-## 10. What is built (2026-11-14)
+## 10. What is built (2026-11-15)
 
-The design above used "section" for a run of pages with its own name, headers and
-footers. What exists is a **section break**, which fits that and the Fixed section:
+Pages are plain: add, move and remove (`FILE_FORMAT.md` 6b). A page holds the blocks whose
+top is on it, so moving a page moves its blocks, and removing a page removes them.
+`Edit::SetPages`, with `Edit::ShiftRegions` and `Edit::DeleteRegions` in one batch, make
+each one undo step. Draft view runs the pages on with the margins between them cut.
 
-- **Model.** `Section { name, start_page, headers, at }` (`FILE_FORMAT.md` 6b). A break
-  starts a new page at `start_page`; `at` is where the break sits on the page above
-  (distance down from its top margin). `Edit::SetSections`, `Edit::ShiftRegions` and
-  `Edit::SetBreak` (one undo step per drag).
-- **Insertion.** Page > Section Break puts the break at the insertion point (or under the
-  selection). What lies below moves onto the new page, locked blocks included. The line
-  never strikes through a block.
-- **On screen.** A blue line with its name under it: on the page where it was put in Page
-  view (nothing in the gap), across the break in Draft view. Drag it freely; blocks change
-  sides live; click selects it (settings in the Properties panel); Delete removes it.
-- **Draft view.** Pages run on with unused space cut; a page ends at its break line.
-  Margin guides are shown at the sides only, since headers and footers are not drawn.
-- **Fields.** `{section}` joins `{page}`, `{pages}` and `{title}`.
-
-Differences from the proposal: the page is still free placement (no flowing text), a
-break is a position rather than a container, and there is no list of named sections yet.
-
-Known gaps: removing a break does not pull content back up; a drag moves blocks only
-between the two pages beside the break; pulled blocks can overflow the page (the straddle
-warning shows it); Draft view hides header and footer text; a break without `at` falls
-back to the foot of its page.
+**Section breaks were built (2026-11-14) and removed.** A break was a blue line with its
+own name and headers, dragged live between two pages. It cost a layout of its own in
+Draft view, a marker the pointer had to compete with, and a place in the Properties
+panel, for a feature the first users of the app did not need. The sections of this design
+(a named run of pages, Fixed or Repeating) are still the proposal; if they return, they
+should be a list of named runs of pages, not a line drawn on a page.

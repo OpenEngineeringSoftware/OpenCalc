@@ -8,13 +8,13 @@ mod geometry;
 mod header;
 mod order;
 mod page;
+mod pages;
 mod picture;
 mod plot;
 mod plot_style;
 mod region;
 mod result_format;
 mod rich;
-mod section;
 mod shape;
 mod table;
 
@@ -30,6 +30,7 @@ pub use order::Arrange;
 pub use page::{
     Background, PageSetup, PaperSize, Tint, MARGIN_RANGE_MM, PATTERN_SPACING, UNITS_PER_MM,
 };
+pub use pages::{page_of, MAX_PAGES, PAGE_GAP};
 pub use picture::{
     PictureSpec, MAX_PICTURES, MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, MAX_PICTURE_SIDE,
     MAX_PICTURE_TEXT,
@@ -46,10 +47,6 @@ pub use rich::{
     adjust as adjust_runs, all_have as runs_all_have, normalise as normalise_runs,
     restyle as restyle_runs, Run, RunStyle, TEXT_COLOURS,
 };
-pub use section::{
-    clean_at, page_text, sanitised as sanitised_sections, section_at, Section, MAX_SECTIONS,
-    MAX_SECTION_NAME,
-};
 pub use shape::{
     Arrowhead, Dash, ShapeKind, ShapeSpec, MAX_RADIUS, MAX_SIDES, MAX_STROKE, MIN_SIDES,
 };
@@ -58,6 +55,10 @@ pub use table::{TableColumn, TableSpec, MAX_CELLS, MAX_COLUMNS, MAX_TEXT as MAX_
 use crate::expr::Expr;
 use crate::registry::{RegistryError, UnitRegistry, UnitSystem};
 use crate::units::UnitDef;
+
+fn is_one_page(n: &usize) -> bool {
+    *n <= 1
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Worksheet {
@@ -80,10 +81,10 @@ pub struct Worksheet {
     /// Text printed in the top and bottom margins of each page.
     #[serde(default, skip_serializing_if = "HeaderFooter::is_default")]
     pub(crate) headers: HeaderFooter,
-    /// Named runs of pages after the first break; each may have its own header and
-    /// footer. Display only.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(crate) sections: Vec<Section>,
+    /// The least number of pages: blank pages stay. Content that reaches further down
+    /// makes more. 0 means 1 (a file that never set it).
+    #[serde(default, skip_serializing_if = "is_one_page")]
+    pub(crate) pages: usize,
     /// Bumped by every applied edit. Not saved; lets caches notice change.
     #[serde(skip)]
     pub(crate) revision: u64,
@@ -102,7 +103,7 @@ impl PartialEq for Worksheet {
             && self.unit_system == other.unit_system
             && self.page == other.page
             && self.headers == other.headers
-            && self.sections == other.sections
+            && self.pages() == other.pages()
             && self.custom_units == other.custom_units
     }
 }
@@ -117,7 +118,7 @@ impl Worksheet {
             custom_units: Vec::new(),
             page: PageSetup::default(),
             headers: HeaderFooter::default(),
-            sections: Vec::new(),
+            pages: 1,
             revision: 0,
             eval_revision: 0,
         }
@@ -135,9 +136,9 @@ impl Worksheet {
         &self.headers
     }
 
-    /// The section breaks, in page order.
-    pub fn sections(&self) -> &[Section] {
-        &self.sections
+    /// The least number of pages (at least 1). Content reaching further down makes more.
+    pub fn pages(&self) -> usize {
+        self.pages.clamp(1, MAX_PAGES)
     }
 
     pub fn unit_system(&self) -> UnitSystem {

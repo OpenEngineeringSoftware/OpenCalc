@@ -121,7 +121,7 @@ pub fn render_pages(
         paper: &paper,
         page: setup,
         headers: doc.headers(),
-        sections: doc.sections(),
+        min_pages: doc.pages(),
         title: doc.title(),
         output: source.output,
         stale: false,
@@ -149,7 +149,7 @@ pub fn render_pages(
     let count = page::pages_needed(
         &setup,
         page::content_bottom(doc.regions(), &sizes),
-        doc.sections(),
+        doc.pages(),
     );
     if count > MAX_PAGES {
         return Err(format!(

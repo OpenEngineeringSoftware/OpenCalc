@@ -1,4 +1,4 @@
-//! The header and footer editor shared by the worksheet and section views of the
+//! The header and footer editor of the worksheet in the
 //! Properties panel: left, centre and right text for the header and the footer, and
 //! optionally a different first page.
 
@@ -91,7 +91,7 @@ pub(super) fn headers(
     ui.add_space(6.0);
     heading(ui, "HEADER AND FOOTER");
     ui.label(
-        RichText::new("Fields: {page} {pages} {title} {section}")
+        RichText::new("Fields: {page} {pages} {title}")
             .size(type_size::SMALL)
             .color(state.theme.text_weak),
     );

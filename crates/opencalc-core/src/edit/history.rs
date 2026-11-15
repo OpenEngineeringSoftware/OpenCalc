@@ -28,8 +28,6 @@ enum RunKey {
     Line(RegionId),
     Page,
     Headers,
-    Sections,
-    Break(usize),
     Format(RegionId),
     Label(RegionId),
 }
@@ -54,8 +52,6 @@ impl RunKey {
             Edit::SetLineEnds { id, .. } => Some(RunKey::Line(*id)),
             Edit::SetPageSetup(_) => Some(RunKey::Page),
             Edit::SetHeaders(_) => Some(RunKey::Headers),
-            Edit::SetSections(_) => Some(RunKey::Sections),
-            Edit::SetBreak { index, .. } => Some(RunKey::Break(*index)),
             Edit::SetResultFormat { id, .. } => Some(RunKey::Format(*id)),
             Edit::SetLabel { id, .. } => Some(RunKey::Label(*id)),
             Edit::InsertRegions { .. }
@@ -66,6 +62,7 @@ impl RunKey {
             | Edit::SetBorder { .. }
             | Edit::SetFontStyle { .. }
             | Edit::SetLocked { .. }
+            | Edit::SetPages(_)
             | Edit::SetUnitSystem(_)
             | Edit::SetCustomUnits(_)
             | Edit::SetTitle(_)

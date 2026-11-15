@@ -265,8 +265,10 @@ commands! {
     DocPageSetup: "doc.page_setup", "Page setup", icons::FIT;
     ViewProperties: "view.properties", "Properties", icons::PROPERTIES;
     ViewNavigation: "view.navigation", "Navigation", icons::LIST;
-    DocSectionBreak: "doc.section_break", "Section Break", icons::SEPARATE;
-    DocSectionRemove: "doc.section_remove", "Remove Section Break", icons::DELETE;
+    DocPageAdd: "doc.page_add", "Add Page", icons::FILE_NEW;
+    DocPageUp: "doc.page_up", "Move Page Up", icons::ARROW_UP;
+    DocPageDown: "doc.page_down", "Move Page Down", icons::ARROW_DOWN;
+    DocPageRemove: "doc.page_remove", "Remove Page", icons::DELETE;
     ViewPageView: "view.page_view", "Page View", icons::FIT;
     ViewDraftView: "view.draft_view", "Draft View", icons::LIST;
     ViewFunctions: "view.functions", "Functions", icons::NAMES;
@@ -313,12 +315,11 @@ impl CommandId {
             | AppOptionsDefaults | FileClearRecent | ThemeNeutral | ThemeSlate | UnitsSi
             | UnitsUscs | UnitsCgs | HelpAbout | HelpAboutClose | SelectSheet(_)
             | CloseSheet(_) | ZoomTo(_) | PagePaper(_) | PageLandscape(_) | PageMarginMm(_)
-            | DocPageSetup | ViewProperties | ViewNavigation | DocSectionBreak
-            | DocSectionRemove | ViewPageView | ViewDraftView | InsertGreek | InsertSymbol(_)
-            | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle | InsertDiamond
-            | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward | ArrangeToBack => {
-                true
-            }
+            | DocPageSetup | ViewProperties | ViewNavigation | DocPageAdd | DocPageUp
+            | DocPageDown | DocPageRemove | ViewPageView | ViewDraftView | InsertGreek
+            | InsertSymbol(_) | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle
+            | InsertDiamond | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward
+            | ArrangeToBack => true,
             HelpGuide => false,
         }
     }

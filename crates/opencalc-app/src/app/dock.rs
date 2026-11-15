@@ -69,8 +69,8 @@ pub fn dispatch_dock(state: &mut AppState, command: CommandId) -> Option<Vec<Eff
 }
 
 /// Scroll so that page `k` (from 0) is at the top of the view. In draft view that is
-/// the break line above the page's slice.
-fn go_to_page(state: &mut AppState, k: usize) {
+/// the break strip above the page's slice.
+pub(super) fn go_to_page(state: &mut AppState, k: usize) {
     let Some(i) = state.active else { return };
     let sheet = &mut state.sheets[i];
     let top = match sheet.view.flow.as_ref().and_then(|f| f.slice(k)) {

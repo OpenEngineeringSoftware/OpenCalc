@@ -208,7 +208,7 @@ pub fn check(ws: &mut Worksheet) -> Result<Vec<Repair>, LoadError> {
             too_long("header or footer text", s)?;
         }
     }
-    ws.sections = crate::document::sanitised_sections(&ws.sections);
+    ws.pages = ws.pages();
     let mut ids = HashSet::with_capacity(ws.regions.len());
     let mut highest = 0;
     for r in &ws.regions {

@@ -162,14 +162,14 @@ with a shade, an exact RGBA value, or Automatic, as in common office programs.
 
 ## Dynamic sheets (L, proposal)
 
-Design in `DYNAMIC_SHEETS.md`; phase 1 and Fixed sections are built, ten decisions are
+Design in `DYNAMIC_SHEETS.md`; phase 1 is built (section breaks were built and removed), ten decisions are
 open (its section 9).
 Each phase lands on its own branch.
 
-- [x] 1. Make pages visible: page numbers, shaded gap, "Page n of m", straddle warning (2026-11-14). The manual page break is the section break below.
+- [x] 1. Make pages visible: page numbers, shaded gap, "Page n of m", straddle warning (2026-11-14). Adding, moving and removing pages is item 3a.
 - [ ] 2. Variable registry, document properties, field resolver, Variables panel, recall rules.
-- [x] 3a. Section breaks (2026-11-14): a blue line placed at the insertion point and dragged live, with its own name and headers (`{section}` field); Draft view (continuous flow); Properties panel for the worksheet and the break; left dock with Pages, Find and Functions.
-- [ ] 3b. The Document / Template views, layout templates; remove-break pulls content up; header and footer text in Draft view.
+- [x] 3a. Pages (2026-11-15): add a page after the one in view, move it up or down, remove it, from the Page group of the ribbon and the buttons of the Pages tab; each is one undo step and the blocks go with their page. Draft view (continuous flow); Properties panel for the worksheet; left dock with Pages, Find and Functions. Section breaks (a blue line with a name and its own headers) were built on 2026-11-14 and taken out again: too much machinery for what pages need.
+- [ ] 3b. The Document / Template views, layout templates; header and footer text in Draft view.
 - [ ] 4. Scoped evaluation, driver table, Repeating sections, instance stepper.
 - [ ] 5. Collections and fan-in (`result.max`, `max_at`), failed-instance handling.
 - [ ] 6. Export and headers per instance; range driver; Excel import.

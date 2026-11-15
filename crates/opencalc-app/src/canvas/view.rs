@@ -311,7 +311,7 @@ mod tests {
             })
             .unwrap();
         }
-        let flow = Flow::build(&setup, doc.regions(), &Default::default(), &[], 2);
+        let flow = Flow::build(&setup, doc.regions(), &Default::default(), 2);
         let view = CanvasView {
             zoom: 1.5,
             offset: Vec2::new(30.0, 40.0),
@@ -341,20 +341,18 @@ mod tests {
     }
 
     #[test]
-    fn a_block_a_break_line_crosses_keeps_its_size_on_the_screen() {
+    fn a_block_across_the_foot_of_a_page_keeps_its_size_on_the_screen() {
         use super::super::flow::Flow;
-        use opencalc_core::document::{PageSetup, Section};
+        use opencalc_core::document::PageSetup;
         let setup = PageSetup::default();
-        let mut brk = Section::new("", 1);
-        brk.at = Some(100.0);
-        let flow = Flow::build(&setup, &[], &Default::default(), &[brk], 2);
+        let flow = Flow::build(&setup, &[], &Default::default(), 2);
         let view = CanvasView {
             zoom: 2.0,
             offset: Vec2::ZERO,
             flow: Some(flow),
         };
-        // 40 high, from 10 above the line to 30 below it.
-        let top = setup.margin() + 100.0 - 10.0;
+        // 40 high, from 10 above the foot of the text area to 30 below it.
+        let top = setup.margin() + super::super::page::text_height(&setup) - 10.0;
         let r = Rect::from_min_size(Pos2::new(50.0, top), Vec2::new(60.0, 40.0));
         let s = view.rect_to_screen(r, Pos2::ZERO);
         assert!((s.height() - 80.0).abs() < 0.01, "{}", s.height());

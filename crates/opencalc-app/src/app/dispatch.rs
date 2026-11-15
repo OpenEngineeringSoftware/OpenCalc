@@ -471,38 +471,27 @@ mod tests {
     }
 
     #[test]
-    fn a_section_break_goes_on_the_next_page_is_selected_and_undoes() {
+    fn a_page_is_added_after_the_one_in_view_and_removed_one_undo_step_each() {
         let mut s = state();
-        run(&mut s, CommandId::DocSectionBreak);
-        assert_eq!(s.sheets[0].doc.sections().len(), 1);
-        assert_eq!(s.sheets[0].doc.sections()[0].start_page, 1);
-        assert_eq!(
-            s.sheets[0].canvas.section,
-            Some(0),
-            "its marker is selected"
-        );
-        // A second one goes to the next free page, not on top of the first.
-        run(&mut s, CommandId::DocSectionBreak);
-        let starts: Vec<usize> = s.sheets[0]
-            .doc
-            .sections()
-            .iter()
-            .map(|b| b.start_page)
-            .collect();
-        assert_eq!(starts, [1, 2]);
+        run(&mut s, CommandId::DocPageAdd);
+        assert_eq!(s.sheets[0].doc.pages(), 2);
+        assert_eq!(s.page_to_show, Some(1), "the view goes to the new page");
+        // The next frame would say two pages are showing, and the new one is in view.
+        s.page = (2, 2);
+        run(&mut s, CommandId::DocPageRemove);
+        assert_eq!(s.sheets[0].doc.pages(), 1);
         run(&mut s, CommandId::EditUndo);
-        assert_eq!(s.sheets[0].doc.sections().len(), 1, "one undo step each");
+        assert_eq!(s.sheets[0].doc.pages(), 2);
+        run(&mut s, CommandId::EditUndo);
+        assert_eq!(s.sheets[0].doc.pages(), 1, "one undo step each");
     }
 
     #[test]
-    fn removing_the_selected_break_clears_the_selection() {
+    fn the_only_page_cannot_be_removed() {
         let mut s = state();
-        run(&mut s, CommandId::DocSectionBreak);
-        run(&mut s, CommandId::DocSectionRemove);
-        assert!(s.sheets[0].doc.sections().is_empty());
-        assert_eq!(s.sheets[0].canvas.section, None);
-        run(&mut s, CommandId::EditUndo);
-        assert_eq!(s.sheets[0].doc.sections().len(), 1);
+        run(&mut s, CommandId::DocPageRemove);
+        assert_eq!(s.sheets[0].doc.pages(), 1);
+        assert!(!s.sheets[0].can_undo());
     }
 
     #[test]

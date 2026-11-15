@@ -46,7 +46,7 @@ other product's ribbon. The ribbon is data in `ribbon/defs.rs`.
 | | Result unit | A drop-down of the units of the selected result's kind, Automatic first |
 | | Custom units | Define unit, Manage units |
 | **View** | Zoom | In, Out, Fit, 100% |
-| | Page | Page setup (large), Section Break (large), Page View, Draft View |
+| | Page | Page setup (large), Add Page (large), Move Page Up / Down, Remove Page, Page View, Draft View |
 | | Show | Grid, Snap, Labels |
 | | Window | Navigation (large), Properties (large), Reset layout (large) |
 | **Help** | Help | Shortcuts, User guide *(dimmed)*, About |

@@ -1,5 +1,5 @@
-//! The Pages tab: a small picture of every page, the one in view marked. Clicking a
-//! picture scrolls to that page.
+//! The Pages tab: add, move and remove pages, and under that a small picture of every
+//! page, the one in view marked. Clicking a picture scrolls to that page.
 
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 
@@ -21,7 +21,8 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands) {
     let (current, pages) = state.page;
     let pages = pages.max(1);
     let (page_w, page_h) = sheet.doc.page().size();
-    let sections = sheet.doc.sections();
+    buttons(ui, state, cmds);
+    ui.add_space(6.0);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -38,7 +39,7 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands) {
                         cmds.push(CommandId::GoToPage(k as u16));
                     }
                     ui.label(
-                        RichText::new(page_label(sections, k))
+                        RichText::new(page_label(k))
                             .size(type_size::SMALL)
                             .color(theme.text_weak),
                     );
@@ -46,6 +47,25 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands) {
                 }
             });
         });
+}
+
+/// The page commands, as a row of icon buttons: they act on the page in view.
+fn buttons(ui: &mut Ui, state: &AppState, cmds: &mut Commands) {
+    let (current, pages) = state.page;
+    ui.horizontal(|ui| {
+        for (command, on) in [
+            (CommandId::DocPageAdd, true),
+            (CommandId::DocPageUp, current > 1),
+            (CommandId::DocPageDown, current < pages),
+            (CommandId::DocPageRemove, pages > 1),
+        ] {
+            let icon = RichText::new(command.icon().to_string()).size(type_size::BODY);
+            let button = ui.add_enabled(on, egui::Button::new(icon));
+            if button.on_hover_text(command.label()).clicked() {
+                cmds.push(command);
+            }
+        }
+    });
 }
 
 /// One page: its picture (or a blank sheet until it is drawn) and an outline, heavier

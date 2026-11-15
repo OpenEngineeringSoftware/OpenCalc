@@ -4,7 +4,7 @@
 //! Pure geometry is separate from painting so it is tested without a window.
 
 use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, StrokeKind};
-use opencalc_core::document::{section_at, PageSetup, Region, Section};
+use opencalc_core::document::{PageSetup, Region};
 
 use super::adapt::{rect_of, Sizes};
 use super::page::{page_rect, GAP};
@@ -40,8 +40,7 @@ pub fn paint(
         paint_flow_labels(painter, view, origin, env);
         return;
     }
-    let setup = (&env.page, env.sections);
-    paint_numbers(painter, view, origin, setup, pages, env.theme.text_weak);
+    paint_numbers(painter, view, origin, &env.page, pages, env.theme.text_weak);
     for r in regions {
         let doc_rect = rect_of(r, sizes);
         if crosses_page_edge(&env.page, doc_rect, pages) {
@@ -56,7 +55,7 @@ pub fn paint_numbers(
     painter: &Painter,
     view: &CanvasView,
     origin: Pos2,
-    (setup, sections): (&PageSetup, &[Section]),
+    setup: &PageSetup,
     pages: usize,
     colour: eframe::egui::Color32,
 ) {
@@ -68,7 +67,7 @@ pub fn paint_numbers(
         painter.text(
             Pos2::new(screen.right(), screen.bottom() + 2.0),
             Align2::RIGHT_TOP,
-            page_label(sections, k),
+            page_label(k),
             FontId::proportional(type_size::SMALL),
             colour,
         );
@@ -86,29 +85,13 @@ fn paint_flow_labels(painter: &Painter, view: &CanvasView, origin: Pos2, env: &E
         let Some((y0, y1)) = flow.break_above(k) else {
             continue;
         };
-        // A section break's line runs through the strip, so the label goes under it,
-        // on the row of the break's own caption.
-        let broken = env.sections.iter().any(|s| s.start_page == k);
-        let (anchor, y, font) = if broken {
-            let strip = super::page::break_strip(view, &env.page, origin, k);
-            (
-                Align2::RIGHT_TOP,
-                super::section_markers::line_y(strip) + 2.0,
-                FontId::proportional(super::section_markers::CAPTION_SIZE),
-            )
-        } else {
-            (
-                Align2::RIGHT_CENTER,
-                view.flat_to_screen(Pos2::new(w, (y0 + y1) / 2.0), origin).y,
-                font.clone(),
-            )
-        };
+        let y = view.flat_to_screen(Pos2::new(w, (y0 + y1) / 2.0), origin).y;
         let x = view.flat_to_screen(Pos2::new(w, y0), origin).x - 6.0;
         painter.text(
             Pos2::new(x, y),
-            anchor,
-            page_label(env.sections, k - 1),
-            font,
+            Align2::RIGHT_CENTER,
+            page_label(k - 1),
+            font.clone(),
             colour,
         );
     }
@@ -116,18 +99,15 @@ fn paint_flow_labels(painter: &Painter, view: &CanvasView, origin: Pos2, env: &E
     painter.text(
         Pos2::new(end.x, end.y + 2.0),
         Align2::RIGHT_TOP,
-        page_label(env.sections, flow.len().saturating_sub(1)),
+        page_label(flow.len().saturating_sub(1)),
         font,
         env.theme.text_weak,
     );
 }
 
-/// "Page 3", or "Appendix - Page 3" inside a named section.
-pub fn page_label(sections: &[Section], k: usize) -> String {
-    match section_at(sections, k) {
-        Some(s) if !s.name.is_empty() => format!("{} - Page {}", s.name, k + 1),
-        _ => format!("Page {}", k + 1),
-    }
+/// "Page 3": page `k` counting from 0.
+pub fn page_label(k: usize) -> String {
+    format!("Page {}", k + 1)
 }
 
 /// Outline a region that crosses a page edge, and say why.
@@ -185,15 +165,9 @@ mod tests {
     }
 
     #[test]
-    fn the_label_names_the_section() {
-        let list = [Section::new("Appendix", 2), Section::new("", 4)];
-        assert_eq!(page_label(&list, 0), "Page 1");
-        assert_eq!(page_label(&list, 2), "Appendix - Page 3");
-        assert_eq!(
-            page_label(&list, 4),
-            "Page 5",
-            "an unnamed section adds nothing"
-        );
+    fn the_label_counts_from_one() {
+        assert_eq!(page_label(0), "Page 1");
+        assert_eq!(page_label(2), "Page 3");
     }
 
     #[test]

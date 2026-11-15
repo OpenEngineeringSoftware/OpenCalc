@@ -8,14 +8,14 @@
 use eframe::egui::{
     epaint::Shadow, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
 };
-use opencalc_core::document::{page_text, Background, PageSetup, Region, Section, PATTERN_SPACING};
+use opencalc_core::document::{Background, PageSetup, Region, PAGE_GAP, PATTERN_SPACING};
 
 use super::adapt::{rect_of, Sizes};
 use super::view::{CanvasView, MAX_ZOOM, MIN_ZOOM};
 use super::Env;
 
 /// Space between two pages, in document units.
-pub const GAP: f32 = 24.0;
+pub const GAP: f32 = PAGE_GAP;
 /// Screen pixels kept free around a fitted page.
 const FIT_MARGIN: f32 = 24.0;
 
@@ -46,11 +46,10 @@ pub fn page_count(setup: &PageSetup, bottom: f32) -> usize {
     }
 }
 
-/// Pages for content reaching down to `bottom` and for the section breaks: a break
-/// starts its page, so the page exists even when nothing is on it yet.
-pub fn pages_needed(setup: &PageSetup, bottom: f32, sections: &[Section]) -> usize {
-    let by_breaks = sections.last().map_or(0, |s| s.start_page.min(10_000) + 1);
-    page_count(setup, bottom).max(by_breaks)
+/// Pages for content reaching down to `bottom`, and for the worksheet's own page count:
+/// a page added by hand exists even when nothing is on it yet.
+pub fn pages_needed(setup: &PageSetup, bottom: f32, kept: usize) -> usize {
+    page_count(setup, bottom).max(kept)
 }
 
 /// Which page (from 0) a document y falls on or is nearest to, given `count` pages.
@@ -155,7 +154,7 @@ pub fn header_footer(
     if margin < MIN_BAND {
         return;
     }
-    let (header, footer, section) = page_text(env.headers, env.sections, k);
+    let (header, footer) = env.headers.for_page(k);
     let m = margin * zoom;
     let third = (page.width() - 2.0 * m) / 3.0;
     let font = FontId::proportional(BAND_TEXT * zoom);
@@ -166,7 +165,7 @@ pub fn header_footer(
         if band.is_blank() {
             continue;
         }
-        let pieces = band.expanded(k + 1, pages, env.title, section);
+        let pieces = band.expanded(k + 1, pages, env.title);
         for (n, text) in pieces.iter().enumerate() {
             if text.is_empty() {
                 continue;
@@ -197,48 +196,9 @@ pub fn margin_box(page: Rect, margin: f32) -> Rect {
     page.shrink(margin.min(page.width().min(page.height()) / 2.0))
 }
 
-/// Document y of the top of page `k`'s text area: its top margin.
-pub fn text_top(setup: &PageSetup, k: usize) -> f32 {
-    k as f32 * (setup.size().1 + GAP) + setup.margin()
-}
-
 /// The height of a page's text area, inside the top and bottom margins.
 pub fn text_height(setup: &PageSetup) -> f32 {
     (setup.size().1 - 2.0 * setup.margin()).max(0.0)
-}
-
-/// The least of a page's text area above a break's line: one line of text, so the line
-/// can never be dragged to where it and the page above it have no height to show.
-pub const MIN_AT: f32 = 24.0;
-
-/// Document y of a section break's line. It is on the page above the one the section
-/// starts, at the break's own place there (`Section::at`), or at the foot of that page's
-/// text area when it has none.
-pub fn break_y(setup: &PageSetup, section: &Section) -> f32 {
-    let above = section.start_page.saturating_sub(1);
-    let height = text_height(setup);
-    text_top(setup, above)
-        + section
-            .at
-            .unwrap_or(height)
-            .clamp(MIN_AT.min(height), height)
-}
-
-/// The strip above page `k` on the screen: the gap between pages in page view, the
-/// break line in draft view. Section markers sit in it.
-pub fn break_strip(view: &CanvasView, setup: &PageSetup, origin: Pos2, k: usize) -> Rect {
-    let (w, _) = setup.size();
-    let (y0, y1) = match view.flow.as_ref().and_then(|f| f.break_above(k)) {
-        Some(range) => range,
-        None => {
-            let top = page_rect(setup, k).min.y;
-            (top - GAP, top)
-        }
-    };
-    Rect::from_min_max(
-        view.flat_to_screen(Pos2::new(0.0, y0), origin),
-        view.flat_to_screen(Pos2::new(w, y1), origin),
-    )
 }
 
 /// One page's text area on the screen, and where its grid lattice starts.
@@ -292,8 +252,15 @@ fn paint_draft(
         painter.extend(dashed([at(margin, top), at(margin, bottom)]));
         painter.extend(dashed([at(w - margin, top), at(w - margin, bottom)]));
         let page_top = k as f32 * stride;
+        // The grid runs up through the break line above, so no bare band of paper sits
+        // between one page's grid and the next.
+        let grid_top = if k == 0 {
+            top
+        } else {
+            top - super::flow::BREAK
+        };
         drawn.push(Drawn {
-            area: Rect::from_min_max(at(margin, top), at(w - margin, bottom)),
+            area: Rect::from_min_max(at(margin, grid_top), at(w - margin, bottom)),
             anchor: view.doc_to_screen(Pos2::new(margin, page_top + margin), origin),
         });
     }
@@ -369,17 +336,13 @@ mod tests {
     }
 
     #[test]
-    fn a_section_break_makes_its_page_even_when_it_is_empty() {
+    fn a_page_added_by_hand_exists_even_when_it_is_empty() {
         let setup = a4();
-        let breaks = [Section::new("Annex", 3)];
-        assert_eq!(pages_needed(&setup, 0.0, &[]), 1);
-        assert_eq!(pages_needed(&setup, 0.0, &breaks), 4);
+        assert_eq!(pages_needed(&setup, 0.0, 1), 1);
+        assert_eq!(pages_needed(&setup, 0.0, 4), 4);
         let (_, h) = setup.size();
         let tall = 5.0 * (h + GAP);
-        assert!(
-            pages_needed(&setup, tall, &breaks) >= 5,
-            "content can need more"
-        );
+        assert!(pages_needed(&setup, tall, 2) >= 5, "content can need more");
     }
 
     #[test]

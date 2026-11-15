@@ -22,6 +22,8 @@ pub struct CommandContext {
     pub can_redo: bool,
     /// A math region is open for editing (symbols can be inserted into it).
     pub editing_math: bool,
+    /// The page in view (from 1) and the number of pages.
+    pub page: (usize, usize),
 }
 
 pub struct Registry {
@@ -130,9 +132,11 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
             | ViewZoomFit
             | ViewZoom100
             | DocPageSetup
-            | DocSectionBreak
+            | DocPageAdd
+            | DocPageUp
+            | DocPageDown
+            | DocPageRemove
             | ViewNavigation
-            | DocSectionRemove
             | ViewPageView
             | ViewDraftView
             | EditUndo
@@ -181,6 +185,9 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
         && (ctx.can_undo || command != EditUndo)
         && (ctx.can_redo || command != EditRedo)
         && (ctx.editing_math || command != InsertGreek)
+        && (ctx.page.0 > 1 || command != DocPageUp)
+        && (ctx.page.0 < ctx.page.1 || command != DocPageDown)
+        && (ctx.page.1 > 1 || command != DocPageRemove)
 }
 
 impl CommandSource for Registry {
@@ -218,7 +225,31 @@ mod tests {
             can_undo,
             can_redo,
             editing_math: has_sheet,
+            page: (2, 3),
         }
+    }
+
+    #[test]
+    fn page_commands_need_a_page_to_move_to_or_a_page_to_spare() {
+        let on = |page| {
+            let ctx = CommandContext {
+                page,
+                ..ctx(true, false, false, false)
+            };
+            Registry::new(&ctx, &[])
+        };
+        let only = on((1, 1));
+        assert!(only.allows(CommandId::DocPageAdd));
+        assert!(
+            !only.allows(CommandId::DocPageRemove),
+            "the only page stays"
+        );
+        assert!(!only.allows(CommandId::DocPageUp) && !only.allows(CommandId::DocPageDown));
+        let first = on((1, 3));
+        assert!(!first.allows(CommandId::DocPageUp) && first.allows(CommandId::DocPageDown));
+        let last = on((3, 3));
+        assert!(last.allows(CommandId::DocPageUp) && !last.allows(CommandId::DocPageDown));
+        assert!(last.allows(CommandId::DocPageRemove));
     }
 
     #[test]

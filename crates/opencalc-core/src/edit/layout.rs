@@ -1,28 +1,9 @@
-//! Edits that lay out the pages: moving blocks, and moving a section break with the
-//! blocks that change sides.
+//! Edits that lay out the pages: moving blocks.
 
-use super::{Edit, EditError};
+use super::EditError;
 use crate::document::{Point, RegionId, Worksheet};
 
 impl Worksheet {
-    pub(super) fn set_break(
-        &mut self,
-        index: usize,
-        at: Option<f32>,
-        moves: &[(RegionId, Point)],
-    ) -> Result<Edit, EditError> {
-        if index >= self.sections.len() {
-            return Err(EditError::NoSuchSection(index));
-        }
-        let undo = self.move_regions(moves, false)?;
-        let was = std::mem::replace(&mut self.sections[index].at, crate::document::clean_at(at));
-        Ok(Edit::SetBreak {
-            index,
-            at: was,
-            moves: undo,
-        })
-    }
-
     /// Move the regions; with `respect_locks`, a locked one stops the whole move. The
     /// result is what puts them back.
     pub(super) fn move_regions(

@@ -36,7 +36,6 @@ look:
 | Selection | The panel shows |
 |---|---|
 | A region (shape, plot, table, picture, text, label) | That region's settings |
-| A section break | Its name, own header and footer |
 | Nothing | The worksheet: paper and margins, background, headers and footers, unit system, title, and later document properties (built so far: paper, margins, background, headers and footers) |
 
 ## 3. Behaviour rules
@@ -84,11 +83,10 @@ unit-definition form and the modal save/export confirmations.
 
 ## 5. How the dynamic-sheets work uses it
 
-- Section break settings are in the Properties panel (rule: a setting of a selected
-  thing). The break itself is a blue line on the page: click selects it, drag moves it,
-  Delete removes it; the ribbon's Page > Section Break inserts one at the insertion point.
-- Draft view (continuous flow, unused page space cut) and Page view are a View-tab
-  switch; the break line shows in both.
+- Pages are added, moved and removed from the ribbon's Page group and the buttons at the
+  top of the Pages tab; they act on the page in view.
+- Draft view (continuous flow, the margins between pages cut) and Page view are a View-tab
+  switch.
 - The variable registry is a **left dock list**; document properties are the Properties
   panel with nothing selected.
 - Template view and Document view are a view switch in the status bar and the ribbon's

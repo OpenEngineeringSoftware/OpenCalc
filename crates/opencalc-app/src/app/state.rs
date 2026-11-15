@@ -42,6 +42,9 @@ pub struct AppState {
     pub show_grid: bool,
     /// The page in view (from 1) and the number of pages, from the last frame.
     pub page: (usize, usize),
+    /// A page to scroll to once the next frame has laid the pages out (after adding or
+    /// moving one), counting from 0.
+    pub page_to_show: Option<usize>,
     pub snap: bool,
     /// Automatic calculation. Off is manual mode: nothing is calculated until the
     /// Calculate command. A session setting, never saved in a file.
@@ -124,6 +127,7 @@ impl AppState {
             },
             show_grid: true,
             page: (1, 1),
+            page_to_show: None,
             snap: true,
             live_recalc: true,
             dock_open: false,
@@ -201,6 +205,7 @@ impl AppState {
             can_undo: sheet.is_some_and(OpenSheet::can_undo),
             can_redo: sheet.is_some_and(OpenSheet::can_redo),
             editing_math: sheet.is_some_and(|s| s.canvas.field.is_some()),
+            page: self.page,
         }
     }
 

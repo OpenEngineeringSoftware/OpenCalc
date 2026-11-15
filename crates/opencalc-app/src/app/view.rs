@@ -40,12 +40,13 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
             state.properties_open = true;
             if let Some(i) = state.active {
                 state.sheets[i].canvas.selection.clear();
-                state.sheets[i].canvas.section = None;
             }
         }
         ViewProperties => state.properties_open = !state.properties_open,
-        DocSectionBreak => super::actions::add_section_break(state),
-        DocSectionRemove => super::actions::remove_section_break(state),
+        DocPageAdd => super::pages::add_page(state),
+        DocPageUp => super::pages::move_page(state, -1),
+        DocPageDown => super::pages::move_page(state, 1),
+        DocPageRemove => super::pages::remove_page(state),
         ViewPageView => state.draft = false,
         ViewDraftView => state.draft = true,
         // The left panel's commands are view commands too.

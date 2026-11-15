@@ -11,10 +11,11 @@
 mod content;
 mod history;
 mod layout;
+mod pages;
 
 use crate::document::{
     FontStyle, HeaderFooter, PageSetup, PictureSpec, PlotSpec, Point, Region, RegionId, RegionKind,
-    ResultFormat, Run, Section, ShapeSpec, Size, TableSpec, Worksheet,
+    ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
 };
 use crate::registry::{RegistryError, UnitRegistry, UnitSystem};
 use crate::units::UnitDef;
@@ -35,8 +36,8 @@ pub enum Edit {
     MoveRegions {
         moves: Vec<(RegionId, Point)>,
     },
-    /// Move regions as part of laying out the pages, such as a section break pushing
-    /// the content below it onto a new page. Unlike [`Edit::MoveRegions`] it moves
+    /// Move regions as part of laying out the pages, such as moving a page with what
+    /// is on it. Unlike [`Edit::MoveRegions`] it moves
     /// locked regions too: a lock protects what a region says, not where the pages fall.
     ShiftRegions {
         moves: Vec<(RegionId, Point)>,
@@ -132,16 +133,9 @@ pub enum Edit {
     SetPageSetup(PageSetup),
     /// Replace the header and footer text. Display only.
     SetHeaders(Box<HeaderFooter>),
-    /// Replace the section breaks. Display only; the list is cleaned on the way in.
-    SetSections(Vec<Section>),
-    /// Move one break on its page and the blocks that change sides with it, as one
-    /// edit, so dragging a break is one undo step. `moves` should list every block that
-    /// may move (the inverse puts back what it lists); locked blocks move too.
-    SetBreak {
-        index: usize,
-        at: Option<f32>,
-        moves: Vec<(RegionId, Point)>,
-    },
+    /// The least number of pages. Display only; a page is blank until something is put
+    /// on it. Kept between 1 and [`crate::document::MAX_PAGES`].
+    SetPages(usize),
     /// Replace the worksheet's own unit definitions.
     SetCustomUnits(Vec<UnitDef>),
     /// Rename the worksheet.
@@ -164,8 +158,12 @@ pub enum EditError {
     WrongKind(RegionId),
     #[error("region {0:?} is locked")]
     Locked(RegionId),
-    #[error("no section break number {0}")]
-    NoSuchSection(usize),
+    #[error("page {0} does not exist")]
+    NoSuchPage(usize),
+    #[error("a worksheet keeps at least one page")]
+    LastPage,
+    #[error("the worksheet already has the most pages it may have")]
+    TooManyPages,
     #[error("invalid unit definitions: {0}")]
     BadUnits(#[from] RegistryError),
 }
@@ -251,10 +249,9 @@ impl Worksheet {
                 &mut self.headers,
                 h.sanitised(),
             )))),
-            Edit::SetBreak { index, at, moves } => self.set_break(*index, *at, moves),
-            Edit::SetSections(list) => Ok(Edit::SetSections(std::mem::replace(
-                &mut self.sections,
-                crate::document::sanitised_sections(list),
+            Edit::SetPages(n) => Ok(Edit::SetPages(std::mem::replace(
+                &mut self.pages,
+                (*n).clamp(1, crate::document::MAX_PAGES),
             ))),
             Edit::SetPageSetup(page) => Ok(Edit::SetPageSetup(std::mem::replace(
                 &mut self.page,

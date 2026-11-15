@@ -24,7 +24,6 @@ pub mod picture_window;
 pub mod plot_view;
 pub mod plot_window;
 pub mod properties;
-pub mod section_panel;
 pub mod shape_controls;
 pub mod shortcuts;
 pub mod stale;

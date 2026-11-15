@@ -1,18 +1,16 @@
-//! Draft view: pages run on, each cut at its break line, and everything still lands
+//! Draft view: pages run on, the margins between them cut, and everything still lands
 //! where the pointer says.
 
 #![cfg(test)]
 
 use eframe::egui::{Event, Pos2};
-use opencalc_core::document::{Point, RegionId, RegionKind, Section};
-use opencalc_core::edit::Edit;
+use opencalc_core::document::{Point, RegionId, RegionKind};
 
 use super::{press, release, Harness};
 use crate::canvas::page::GAP;
 use crate::commands::CommandId;
 
-/// A sheet with a region at the top of each of pages 1 to 3 (the third is the second
-/// of the new ones), drawn in draft view.
+/// A sheet with a region near the top of pages 2 and 3, drawn in draft view.
 fn three_pages() -> (Harness, Vec<RegionId>) {
     let mut h = Harness::new();
     h.settle();
@@ -27,28 +25,22 @@ fn three_pages() -> (Harness, Vec<RegionId>) {
             )
         })
         .collect();
-    // A break after each of the first two pages, near the top of the text, so the
-    // unused rest of each page is cut in draft view.
-    let breaks = (1..=2)
-        .map(|n| {
-            let mut b = Section::new("", n);
-            b.at = Some(200.0);
-            b
-        })
-        .collect();
-    h.app.state.sheets[0].edit(Edit::SetSections(breaks));
     h.settle();
     h.command(CommandId::ViewDraftView);
-    // Zoomed out so the later pages are on the screen to be clicked.
-    h.command(CommandId::ZoomTo(30));
-    for id in &ids {
-        let at = h.screen_centre(*id);
-        assert!(
-            h.app.state.viewport.contains(at),
-            "region {id:?} is on the screen at {at:?} of {:?}",
-            h.app.state.viewport
-        );
-    }
+    // Zoomed out as far as it goes.
+    h.command(CommandId::ZoomTo(25));
+    // The lowest page is further down than the window reaches at the smallest zoom:
+    // scroll to it.
+    let down = h.screen_centre(ids[1]).y - h.app.state.viewport.center().y;
+    h.app.state.sheets[0].view.offset.y -= down;
+    h.frame();
+    let at = h.screen_centre(ids[1]);
+    assert!(
+        h.app.state.viewport.contains(at),
+        "region {:?} is on the screen at {at:?} of {:?}",
+        ids[1],
+        h.app.state.viewport
+    );
     (h, ids)
 }
 
@@ -57,15 +49,17 @@ fn screen_y(h: &Harness, id: RegionId) -> f32 {
 }
 
 #[test]
-fn the_unused_end_of_each_page_is_cut_so_later_pages_sit_higher() {
+fn the_margins_between_pages_are_cut_so_later_pages_sit_higher() {
     let (mut h, ids) = three_pages();
     let zoom = h.sheet().view.zoom;
     let draft = screen_y(&h, ids[1]);
     h.command(CommandId::ViewPageView);
     let paged = screen_y(&h, ids[1]);
-    // Two pages' unused ends are gone: well over a page of the document.
+    // The top margin of the first page and the bottom and top margins at each of the
+    // two page boundaries above the region are gone: five margins.
     let saved = (paged - draft) / zoom;
-    assert!(saved > 1000.0, "draft view saves only {saved} units");
+    let margin = h.sheet().doc.page().margin();
+    assert!(saved > 4.5 * margin, "draft view saves only {saved} units");
 }
 
 #[test]
@@ -95,33 +89,6 @@ fn dragging_in_draft_view_moves_a_region_by_what_the_pointer_moved() {
     assert!(
         (after.y - before.y - 60.0 / zoom).abs() < 2.0,
         "{before:?} {after:?}"
-    );
-}
-
-#[test]
-fn breaks_are_drawn_and_a_section_marker_works_on_the_break_line() {
-    let (mut h, _) = three_pages();
-    let mut annex = Section::new("Annex", 2);
-    annex.at = Some(200.0);
-    let first = h.sheet().doc.sections()[0].clone();
-    h.app.state.sheets[0].edit(Edit::SetSections(vec![first, annex]));
-    h.frame();
-    h.frame();
-    let strip = crate::canvas::page::break_strip(
-        &h.sheet().view,
-        &h.sheet().doc.page(),
-        h.app.state.viewport.min,
-        2,
-    );
-    let at = Pos2::new(strip.left() + 30.0, strip.center().y);
-    h.frame_with(vec![Event::PointerMoved(at)]);
-    h.frame_with(vec![press(at)]);
-    h.frame_with(vec![release(at)]);
-    h.frame();
-    assert_eq!(
-        h.sheet().canvas.section,
-        Some(1),
-        "the marker on the break is clickable"
     );
 }
 

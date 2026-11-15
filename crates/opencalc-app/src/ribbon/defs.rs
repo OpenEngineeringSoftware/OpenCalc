@@ -249,7 +249,12 @@ fn view() -> Tab {
                 "Page",
                 vec![
                     Column::Large(it(CommandId::DocPageSetup)),
-                    Column::Large(it(CommandId::DocSectionBreak)),
+                    Column::Large(it(CommandId::DocPageAdd)),
+                    stack(&[
+                        CommandId::DocPageUp,
+                        CommandId::DocPageDown,
+                        CommandId::DocPageRemove,
+                    ]),
                     stack(&[CommandId::ViewPageView, CommandId::ViewDraftView]),
                 ],
             ),
@@ -463,7 +468,6 @@ mod tests {
             CommandId::AppOptionsClose,    // the Options window
             CommandId::AppOptionsDefaults, // the Options window
             CommandId::FileClearRecent,    // the Options window
-            CommandId::DocSectionRemove,   // the Properties panel of a section break
             CommandId::ThemeNeutral,       // the Options window
             CommandId::ThemeSlate,         // the Options window
             CommandId::DialogSave,         // the unsaved-changes dialog

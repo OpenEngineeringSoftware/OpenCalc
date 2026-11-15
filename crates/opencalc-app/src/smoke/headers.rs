@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use opencalc_core::document::{HeaderFooter, PageText, Point, RegionKind, Section, Worksheet};
+use opencalc_core::document::{HeaderFooter, PageText, Point, RegionKind, Worksheet};
 use opencalc_core::edit::Edit;
 use opencalc_core::eval::evaluate_with;
 
@@ -143,37 +143,4 @@ fn a_page_with_a_tiny_margin_prints_no_header() {
     })))
     .unwrap();
     assert_eq!(header_ink(&pages(&doc)[0]), 0);
-}
-
-#[test]
-fn a_section_prints_its_own_header_from_its_first_page() {
-    let mut doc = two_pages();
-    let mut appendix = Section::new("Appendix", 1);
-    appendix.headers = Some(HeaderFooter {
-        header: text("{section}"),
-        ..HeaderFooter::default()
-    });
-    doc.apply(Edit::SetSections(vec![appendix])).unwrap();
-    let out = pages(&doc);
-    assert_eq!(out.len(), 2);
-    assert_eq!(header_ink(&out[0]), 0, "page 1 is before the break");
-    assert!(header_ink(&out[1]) > 0, "page 2 shows the section's header");
-}
-
-#[test]
-fn a_section_without_its_own_header_keeps_the_worksheets() {
-    let mut doc = two_pages();
-    doc.apply(Edit::SetHeaders(Box::new(HeaderFooter {
-        header: text("Beam check"),
-        ..HeaderFooter::default()
-    })))
-    .unwrap();
-    doc.apply(Edit::SetSections(vec![Section::new("Appendix", 1)]))
-        .unwrap();
-    let out = pages(&doc);
-    assert!(header_ink(&out[0]) > 0);
-    assert!(
-        header_ink(&out[1]) > 0,
-        "no override, so the worksheet's header"
-    );
 }

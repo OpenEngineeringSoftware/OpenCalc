@@ -6,8 +6,8 @@
 use eframe::egui::{self, Context, Frame, RichText};
 
 use super::{
-    document_panel, picture_window, plot_window, section_panel, shape_controls, table_window,
-    text_window, Commands,
+    document_panel, picture_window, plot_window, shape_controls, table_window, text_window,
+    Commands,
 };
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
@@ -20,7 +20,6 @@ use opencalc_core::document::RegionId;
 pub enum Kind {
     /// Nothing is selected: the worksheet's own settings.
     Worksheet,
-    Section,
     Shape,
     Plot,
     Table,
@@ -32,7 +31,6 @@ impl Kind {
     pub fn title(self) -> &'static str {
         match self {
             Kind::Worksheet => "Worksheet",
-            Kind::Section => "Section break",
             Kind::Shape => "Shape",
             Kind::Plot => "Plot",
             Kind::Table => "Table",
@@ -44,9 +42,7 @@ impl Kind {
 
 /// The settings the current selection calls for, if any.
 pub fn wanted(state: &AppState) -> Option<Kind> {
-    if section_panel::selected(state).is_some() {
-        Some(Kind::Section)
-    } else if shape_controls::selected_shape(state).is_some() {
+    if shape_controls::selected_shape(state).is_some() {
         Some(Kind::Shape)
     } else if plot_window::selected_plot(state).is_some() {
         Some(Kind::Plot)
@@ -63,15 +59,11 @@ pub fn wanted(state: &AppState) -> Option<Kind> {
 
 /// What the selection is, as far as the panel is concerned: the kind of settings and
 /// which things they are for. Selecting something else is a new target.
-pub type Target = (Kind, Vec<RegionId>, Option<usize>);
+pub type Target = (Kind, Vec<RegionId>);
 
 fn target(state: &AppState) -> Option<Target> {
     let sheet = state.active_sheet()?;
-    Some((
-        wanted(state)?,
-        sheet.canvas.selection.clone(),
-        sheet.canvas.section,
-    ))
+    Some((wanted(state)?, sheet.canvas.selection.clone()))
 }
 
 /// Open the panel when the user selects something that has settings, and leave it
@@ -132,7 +124,6 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
                 .auto_shrink([false, false])
                 .show(ui, |ui| match kind {
                     Kind::Worksheet => document_panel::body(ui, state, cmds, out),
-                    Kind::Section => section_panel::body(ui, state, cmds, out),
                     Kind::Shape => shape_controls::body(ui, state, cmds, out),
                     Kind::Plot => plot_window::body(ui, state, out),
                     Kind::Table => table_window::body(ui, state, cmds, out),

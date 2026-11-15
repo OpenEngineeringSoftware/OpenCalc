@@ -27,7 +27,6 @@ pub mod plot;
 mod pointer;
 pub mod resize;
 mod result;
-pub(crate) mod section_markers;
 pub(crate) mod separate;
 mod shape;
 mod table;
@@ -56,8 +55,8 @@ pub struct Env<'a> {
     /// Header and footer text, and the title its `{title}` field shows.
     pub headers: &'a opencalc_core::document::HeaderFooter,
     pub title: &'a str,
-    /// Section breaks: their names and own headers apply from their first page.
-    pub sections: &'a [opencalc_core::document::Section],
+    /// The least number of pages the worksheet keeps.
+    pub min_pages: usize,
     pub output: &'a Output,
     /// Manual calculation and the results are out of date: draw them dimmed.
     pub stale: bool,
@@ -96,11 +95,6 @@ pub enum CanvasCmd {
 /// Ephemeral per-sheet UI state. Not part of the document.
 pub struct CanvasUi {
     pub selection: Vec<RegionId>,
-    /// The selected section marker (index into the worksheet's sections). Selecting
-    /// a region or the blank page lets it go.
-    pub section: Option<usize>,
-    /// While a section break is dragged: what it was when the drag began.
-    pub break_drag: Option<section_markers::BreakDrag>,
     pub editing: Option<RegionId>,
     /// Characters to select when the editor next opens (a template just inserted).
     pub preselect: Option<(usize, usize)>,
@@ -147,8 +141,6 @@ impl Default for CanvasUi {
     fn default() -> Self {
         CanvasUi {
             selection: Vec::new(),
-            section: None,
-            break_drag: None,
             editing: None,
             preselect: None,
             text_sel: None,
@@ -233,17 +225,17 @@ pub fn show(
         view.offset.x += (rect.width() - st.last_width) / 2.0;
     }
     st.last_width = rect.width();
-    // Pages exist as far down as content reaches (and as far as the section breaks).
+    // Pages exist as far down as content reaches, and as far as the worksheet's own count.
     let pages = page::pages_needed(
         &env.page,
         page::content_bottom(regions, &st.sizes),
-        env.sections,
+        env.min_pages,
     );
     // Draft view cuts each page down to its content; every position below goes through
     // the view, so this is all it takes for painting and the pointer to agree.
     view.flow = env
         .draft
-        .then(|| flow::Flow::build(&env.page, regions, &st.sizes, env.sections, pages));
+        .then(|| flow::Flow::build(&env.page, regions, &st.sizes, pages));
     pointer::navigate(ui, &resp, origin, view);
     st.snapper = view::Snapper::new(st.grid.step(), &env.page);
 
@@ -272,7 +264,6 @@ pub fn show(
     }
 
     page_marks::paint(&painter, env, regions, &st.sizes, view, origin, pages);
-    section_markers::show(ui, &resp, (env, view, origin), regions, st, &mut cmds);
     chrome::selection(&painter, env.paper, regions, view, origin, st);
 
     overlay::marks(ui, &painter, view, origin, regions, st, theme);

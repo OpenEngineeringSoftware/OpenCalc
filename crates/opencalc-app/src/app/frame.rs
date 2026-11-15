@@ -149,14 +149,13 @@ impl App {
         let state = &mut self.state;
         let paper = crate::theme::Theme::paper();
         let headers = state.sheets[sheet].doc.headers().clone();
-        let sections = state.sheets[sheet].doc.sections().to_vec();
         let title = state.sheets[sheet].doc.title().to_owned();
         let env = canvas::Env {
             theme: &state.theme,
             paper: &paper,
             page: state.sheets[sheet].doc.page(),
             headers: &headers,
-            sections: &sections,
+            min_pages: state.sheets[sheet].doc.pages(),
             title: &title,
             output: &state.output,
             stale: state.results_stale(),
@@ -177,6 +176,10 @@ impl App {
         );
         state.viewport = out.viewport;
         state.page = out.page;
+        if let Some(k) = state.page_to_show.take() {
+            super::dock::go_to_page(state, k);
+            ctx.request_repaint();
+        }
         let effects = super::dispatch::apply_canvas(state, sheet, out.cmds);
         self.run_effects(ctx, effects);
         // The right-click menu, with what is enabled as of this frame's selection.

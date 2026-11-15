@@ -12,17 +12,15 @@
 use std::sync::Arc;
 
 use eframe::egui::Rect;
-use opencalc_core::document::{PageSetup, Region, Section};
+use opencalc_core::document::{PageSetup, Region};
 
 use super::adapt::{rect_of, Sizes};
-use super::page::{break_y, text_height, GAP};
+use super::page::{text_height, GAP};
 
 /// The height of the break line between two pages, in document units.
 pub const BREAK: f32 = GAP;
 /// Space kept under the lowest region of the last page.
 const PAD: f32 = 16.0;
-/// Space shown above a page's top margin, under the break.
-const TOP_PAD: f32 = 12.0;
 
 /// The part of the document that shows for one page.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,13 +55,7 @@ fn owner(y: f32, stride: f32, pages: usize) -> usize {
 
 impl Flow {
     /// The slices for `pages` pages (at least one) holding `regions`.
-    pub fn build(
-        setup: &PageSetup,
-        regions: &[Region],
-        sizes: &Sizes,
-        sections: &[Section],
-        pages: usize,
-    ) -> Flow {
+    pub fn build(setup: &PageSetup, regions: &[Region], sizes: &Sizes, pages: usize) -> Flow {
         let pages = pages.max(1);
         let stride = setup.size().1 + GAP;
         let margin = setup.margin();
@@ -76,23 +68,19 @@ impl Flow {
         let mut slices = Vec::with_capacity(pages);
         let mut flat = 0.0_f32;
         for (k, &lowest) in bottom.iter().enumerate() {
-            // Where a page starts and ends depends only on the page and its break, never
-            // on where the blocks are, so moving a block moves nothing else. The first
-            // page is whole, from the top of the paper; a page after a break starts a
-            // little above its top margin, where the text begins.
+            // Where a page starts and ends depends only on the page, never on where the
+            // blocks are, so moving a block moves nothing else. Every page starts where
+            // the text begins, at the top margin, so nothing can be placed in the header
+            // area that page view prints.
             let page_top = k as f32 * stride;
-            let start = if k == 0 {
-                page_top
-            } else {
-                page_top + margin - TOP_PAD
-            };
-            // A page a break follows ends at the break's line; any other ends at the foot
-            // of its text area (the last also has room under its lowest block).
+            let start = page_top + margin;
+            // A page ends at the foot of its text area (the last also has room under its
+            // lowest block).
             let foot = page_top + margin + text_height(setup);
-            let end = match sections.iter().find(|s| s.start_page == k + 1) {
-                Some(s) => break_y(setup, s),
-                None if k + 1 == pages && lowest.is_finite() => foot.max(lowest + PAD),
-                None => foot,
+            let end = if k + 1 == pages && lowest.is_finite() {
+                foot.max(lowest + PAD)
+            } else {
+                foot
             };
             slices.push(Slice { start, end, flat });
             flat += (end - start) + BREAK;
@@ -176,7 +164,7 @@ impl Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opencalc_core::document::{Point, RegionKind, Section, Worksheet};
+    use opencalc_core::document::{Point, RegionKind, Worksheet};
     use opencalc_core::edit::Edit;
 
     fn doc_with(ys: &[f32]) -> Worksheet {
@@ -193,7 +181,7 @@ mod tests {
 
     fn flow(doc: &Worksheet, pages: usize) -> Flow {
         // Regions' own sizes are fine: the sizes map is empty, so `rect_of` falls back.
-        Flow::build(&doc.page(), doc.regions(), &Sizes::new(), &[], pages)
+        Flow::build(&doc.page(), doc.regions(), &Sizes::new(), pages)
     }
 
     #[test]
@@ -201,7 +189,11 @@ mod tests {
         let f = flow(&doc_with(&[100.0]), 1);
         let s = f.slice(0).unwrap();
         assert_eq!(s.flat, 0.0);
-        assert_eq!(s.start, 0.0, "from the top of the paper");
+        assert_eq!(
+            s.start,
+            PageSetup::default().margin(),
+            "from the top margin"
+        );
         for ys in [vec![300.0], vec![20.0, 700.0], vec![]] {
             let g = flow(&doc_with(&ys), 1);
             assert_eq!(g.slice(0).unwrap().end, s.end, "{ys:?}");
@@ -212,11 +204,9 @@ mod tests {
     fn moving_blocks_on_any_page_changes_no_slice() {
         let (_, h) = PageSetup::default().size();
         let stride = h + GAP;
-        let mut brk = Section::new("", 1);
-        brk.at = Some(300.0);
         let build = |ys: &[f32]| {
             let doc = doc_with(ys);
-            let f = Flow::build(&doc.page(), doc.regions(), &Sizes::new(), &[brk.clone()], 2);
+            let f = Flow::build(&doc.page(), doc.regions(), &Sizes::new(), 2);
             (0..2)
                 .map(|k| {
                     let s = f.slice(k).unwrap();
@@ -230,31 +220,24 @@ mod tests {
     }
 
     #[test]
-    fn a_page_after_a_break_starts_a_little_above_its_top_margin() {
+    fn every_page_starts_at_its_top_margin() {
         let (_, h) = PageSetup::default().size();
         let stride = h + GAP;
         let margin = PageSetup::default().margin();
         let f = flow(&doc_with(&[100.0, stride + margin + 200.0]), 2);
         let s = f.slice(1).unwrap();
-        assert!((s.start - (stride + margin - TOP_PAD)).abs() < 0.01);
+        assert!((s.start - (stride + margin)).abs() < 0.01);
     }
 
     #[test]
-    fn a_page_a_break_follows_ends_at_the_break_line_wherever_it_is() {
+    fn a_page_that_is_not_the_last_ends_at_the_foot_of_its_text_area() {
         let (_, h) = PageSetup::default().size();
         let stride = h + GAP;
         let doc = doc_with(&[100.0, stride + 120.0]);
         let setup = doc.page();
-        let mut brk = Section::new("", 1);
-        for at in [150.0, 400.0] {
-            brk.at = Some(at);
-            let f = Flow::build(&setup, doc.regions(), &Sizes::new(), &[brk.clone()], 2);
-            let end = f.slice(0).unwrap().end;
-            assert!(
-                (end - (setup.margin() + at)).abs() < 0.01,
-                "the page ends at the line, not under the last block: {end}"
-            );
-        }
+        let f = Flow::build(&setup, doc.regions(), &Sizes::new(), 2);
+        let end = f.slice(0).unwrap().end;
+        assert!((end - (h - setup.margin())).abs() < 0.01, "{end}");
     }
 
     #[test]
@@ -296,11 +279,9 @@ mod tests {
     fn what_lies_in_the_cut_out_part_is_drawn_at_the_top_of_the_next_page() {
         let (_, h) = PageSetup::default().size();
         let stride = h + GAP;
-        let mut brk = Section::new("", 1);
-        brk.at = Some(200.0);
         let doc = doc_with(&[100.0, stride + 120.0]);
         let setup = doc.page();
-        let f = Flow::build(&setup, doc.regions(), &Sizes::new(), &[brk], 2);
+        let f = Flow::build(&setup, doc.regions(), &Sizes::new(), 2);
         let (a, b) = (f.slice(0).unwrap(), f.slice(1).unwrap());
         // Under the line, still on the page above, and above the next page's first row.
         for y in [a.end + 1.0, h - 5.0, h + 10.0, stride + 5.0] {
@@ -310,14 +291,12 @@ mod tests {
     }
 
     #[test]
-    fn a_block_moved_across_a_break_lands_under_it() {
+    fn a_block_moved_across_the_strip_lands_under_it() {
         let (_, h) = PageSetup::default().size();
         let stride = h + GAP;
-        let mut brk = Section::new("", 1);
-        brk.at = Some(200.0);
         let doc = doc_with(&[100.0, stride + 120.0]);
         let setup = doc.page();
-        let f = Flow::build(&setup, doc.regions(), &Sizes::new(), &[brk], 2);
+        let f = Flow::build(&setup, doc.regions(), &Sizes::new(), 2);
         let end = f.slice(0).unwrap().end;
         let b = f.slice(1).unwrap();
         // Moving down by what the screen shows lands on the next page, not in the gap.
