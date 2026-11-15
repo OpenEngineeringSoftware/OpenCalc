@@ -54,6 +54,7 @@ mod shots;
 mod tables;
 mod templates;
 mod text_edit;
+mod text_resize;
 mod units;
 
 /// File dialogs that are never answered: a test must not open a real one.

@@ -190,6 +190,15 @@ fn note_pictures() {
         .expect("the stress region");
     h.app.state.sheets[0].canvas.selection = vec![sigma];
     save(&dir, "32-references", &capture(&mut h));
+    // A text block: only its two sides can be pulled.
+    let note = h.app.state.sheets[0].add(
+        RegionKind::Text {
+            text: "A note that wraps to the width of its block.".into(),
+        },
+        Point::new(420.0, 300.0),
+    );
+    h.app.state.sheets[0].canvas.selection = vec![note];
+    save(&dir, "33-text-handles", &capture(&mut h));
     h.app.state.sheets[0].canvas.selection.clear();
     h.command(CommandId::ViewRender);
     save(&dir, "31-notes-render", &capture(&mut h));

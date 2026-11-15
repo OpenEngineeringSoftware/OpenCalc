@@ -33,10 +33,19 @@ const HANDLE_REACH: f32 = 7.0;
 /// Handle square, in pixels.
 pub(super) const HANDLE_SIZE: f32 = 8.0;
 
-/// Whether the region has a size of its own to pull (typeset regions are sized by
-/// their content) and is free to change.
+/// Whether the region has a size of its own to pull and is free to change. Typeset
+/// regions are sized by their content, except that a text block's width is its own: the
+/// text wraps to it and the height follows.
 pub(super) fn resizable(r: &Region) -> bool {
-    !r.locked && !r.kind.is_auto_sized()
+    !r.locked && (!r.kind.is_auto_sized() || matches!(r.kind, RegionKind::Text { .. }))
+}
+
+/// The handles a region shows: a text block only its two sides, the rest all eight.
+pub(super) fn handles_of(r: &Region) -> &'static [resize::Handle] {
+    match r.kind {
+        RegionKind::Text { .. } => &[resize::Handle::W, resize::Handle::E],
+        _ => &resize::Handle::ALL,
+    }
 }
 
 /// Whether the region shows the eight resize handles. A line does not: its two
@@ -226,7 +235,7 @@ fn handle_under(scene: &Scene, st: &CanvasUi, p: Pos2) -> Option<(RegionId, resi
         .rect_to_screen(rect_of(r, &st.sizes), scene.origin);
     Some((
         r.id,
-        resize::handle_at(screen, p, HANDLE_REACH)?,
+        resize::handle_at(screen, p, HANDLE_REACH, handles_of(r))?,
         rect_of(r, &st.sizes),
     ))
 }

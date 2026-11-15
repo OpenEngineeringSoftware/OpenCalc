@@ -192,7 +192,8 @@ fn math(ui: &Ui, painter: &Painter, env: &Env, r: &Region, m: &MathRegion, place
             Beside::Pending => Some(plain(f, "= \u{2026}", theme.text_weak, size)),
             // `b = 5 m` with no `b` defined only echoes the right side: say so.
             Beside::Value(_)
-                if result::undefined_evaluation(&env.output.warnings, r.id).is_some() =>
+                if !env.render
+                    && result::undefined_evaluation(&env.output.warnings, r.id).is_some() =>
             {
                 let name = result::undefined_evaluation(&env.output.warnings, r.id);
                 let text = format!(
@@ -210,7 +211,11 @@ fn math(ui: &Ui, painter: &Painter, env: &Env, r: &Region, m: &MathRegion, place
             Beside::Failed(e) => Some(warn(e.to_string(), typed.w)),
         };
         // A name another region also defines: the last one wins, so say which this is.
+        // A warning is for the person working, so it is not on the page that prints.
         let after = after.or_else(|| {
+            if env.render {
+                return None;
+            }
             let (name, used) = result::redefined(&env.output.warnings, r.id)?;
             let which = if used {
                 "this one is used"

@@ -5,7 +5,7 @@ use eframe::egui::{Painter, Pos2, Rect, Stroke, StrokeKind, Ui, Vec2};
 use opencalc_core::document::{Region, ShapeKind};
 
 use super::adapt::rect_of;
-use super::{grip, pointer, resize, shape, CanvasUi, CanvasView, Drag, Env};
+use super::{grip, pointer, shape, CanvasUi, CanvasView, Drag, Env};
 use crate::theme::Theme;
 
 /// The frame round each selected region, and the handles and grips of a lone
@@ -29,7 +29,7 @@ pub(super) fn selection(
                 // A line has no box to pull: its two ends are its grips.
                 if pointer::has_handles(r) {
                     painter.rect_stroke(inner, 0.0, grey, StrokeKind::Middle);
-                    for h in resize::Handle::ALL {
+                    for h in pointer::handles_of(r).iter().copied() {
                         let at = h.point(inner);
                         let radius = pointer::HANDLE_SIZE / 2.0;
                         painter.circle_filled(at, radius, eframe::egui::Color32::WHITE);

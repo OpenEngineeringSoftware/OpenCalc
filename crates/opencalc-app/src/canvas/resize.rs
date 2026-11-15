@@ -83,10 +83,10 @@ impl Handle {
 }
 
 /// The handle under `p` on screen, if any. `reach` is how near counts, in pixels.
-pub fn handle_at(screen_rect: Rect, p: Pos2, reach: f32) -> Option<Handle> {
-    Handle::ALL
-        .into_iter()
-        .map(|h| (h, h.point(screen_rect).distance(p)))
+pub fn handle_at(screen_rect: Rect, p: Pos2, reach: f32, among: &[Handle]) -> Option<Handle> {
+    among
+        .iter()
+        .map(|h| (*h, h.point(screen_rect).distance(p)))
         .filter(|(_, d)| *d <= reach)
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(h, _)| h)
@@ -156,6 +156,20 @@ pub fn resized(
     r
 }
 
+/// The narrowest a text block may be made, in document units.
+pub const MIN_TEXT_WIDTH: f32 = 48.0;
+
+/// `b` made at least `least` wide, the side opposite `handle` staying where it is.
+pub fn at_least_wide(b: Rect, handle: Handle, least: f32) -> Rect {
+    if b.width() >= least {
+        return b;
+    }
+    match handle.dir().0 {
+        -1 => Rect::from_min_max(Pos2::new(b.max.x - least, b.min.y), b.max),
+        _ => Rect::from_min_size(b.min, Vec2::new(least, b.height())),
+    }
+}
+
 /// The box for something drawn by dragging from `start` to `end`.
 ///
 /// - `square`: equal sides (the longer drag wins), going the way the pointer went.
@@ -194,22 +208,46 @@ mod tests {
     }
 
     #[test]
+    fn a_side_only_block_has_only_its_sides_to_grab() {
+        let rect = r();
+        let sides = [Handle::W, Handle::E];
+        assert_eq!(
+            handle_at(rect, Pos2::new(300.0, 150.0), 6.0, &sides),
+            Some(Handle::E)
+        );
+        assert_eq!(handle_at(rect, Pos2::new(300.0, 200.0), 6.0, &sides), None);
+        let narrow = Rect::from_min_size(Pos2::new(100.0, 100.0), Vec2::new(10.0, 40.0));
+        assert_eq!(at_least_wide(narrow, Handle::E, 48.0).width(), 48.0);
+        assert_eq!(at_least_wide(narrow, Handle::E, 48.0).min.x, 100.0);
+        let from_left = at_least_wide(narrow, Handle::W, 48.0);
+        assert_eq!((from_left.width(), from_left.max.x), (48.0, 110.0));
+        assert_eq!(
+            at_least_wide(r(), Handle::E, 48.0),
+            r(),
+            "wide enough: as is"
+        );
+    }
+
+    #[test]
     fn a_press_finds_the_nearest_handle_within_reach() {
         let rect = r();
         assert_eq!(
-            handle_at(rect, Pos2::new(103.0, 98.0), 6.0),
+            handle_at(rect, Pos2::new(103.0, 98.0), 6.0, &Handle::ALL),
             Some(Handle::NW)
         );
         assert_eq!(
-            handle_at(rect, Pos2::new(200.0, 103.0), 6.0),
+            handle_at(rect, Pos2::new(200.0, 103.0), 6.0, &Handle::ALL),
             Some(Handle::N)
         );
         assert_eq!(
-            handle_at(rect, Pos2::new(200.0, 150.0), 6.0),
+            handle_at(rect, Pos2::new(200.0, 150.0), 6.0, &Handle::ALL),
             None,
             "the middle is not a handle"
         );
-        assert_eq!(handle_at(rect, Pos2::new(150.0, 100.0), 6.0), None);
+        assert_eq!(
+            handle_at(rect, Pos2::new(150.0, 100.0), 6.0, &Handle::ALL),
+            None
+        );
     }
 
     #[test]
