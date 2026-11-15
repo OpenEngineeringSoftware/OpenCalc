@@ -13,6 +13,7 @@ use crate::canvas::text_style::COLOURS;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
 use crate::theme::type_size;
+use crate::widgets;
 
 /// Whether a text region is selected, so there are text settings to show.
 pub fn wanted(state: &AppState) -> bool {
@@ -46,7 +47,11 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
                 _ => RichText::new(label).underline(),
             };
             if ui
-                .add(egui::Button::new(text).selected(on.contains(&command)))
+                .add(
+                    egui::Button::new(text)
+                        .selected(on.contains(&command))
+                        .min_size(Vec2::splat(crate::theme::metrics::CONTROL_HEIGHT)),
+                )
                 .clicked()
             {
                 cmds.push(command);
@@ -67,7 +72,7 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
             }));
             out.push(CanvasCmd::Seal);
         };
-        if ui.button("Default").clicked() {
+        if widgets::secondary_button(ui, &state.theme, "Default").clicked() {
             choose(None);
         }
         for k in 0..TEXT_COLOURS {

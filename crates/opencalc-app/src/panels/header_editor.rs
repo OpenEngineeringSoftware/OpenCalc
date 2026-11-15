@@ -8,7 +8,8 @@ use opencalc_core::edit::Edit;
 
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
-use crate::theme::type_size;
+use crate::theme::{type_size, Theme};
+use crate::widgets;
 
 /// A panel at least this wide puts a band's three boxes in a row.
 const WIDE: f32 = 380.0;
@@ -17,6 +18,7 @@ const WIDE: f32 = 380.0;
 /// whole setup, so a change rebuilds the setup with only that band replaced.
 fn band(
     ui: &mut egui::Ui,
+    theme: &Theme,
     salt: &str,
     all: &HeaderFooter,
     pick: fn(&mut HeaderFooter) -> &mut PageText,
@@ -42,7 +44,9 @@ fn band(
             } else {
                 ui.available_width()
             };
-            let response = ui.add(
+            let response = widgets::edit(
+                ui,
+                theme,
                 egui::TextEdit::singleline(&mut buffer)
                     .id_salt((salt, n))
                     .hint_text(hint)
@@ -105,6 +109,7 @@ pub(super) fn headers(
     );
     band(
         ui,
+        &state.theme,
         &format!("{salt}-header"),
         all,
         |h| &mut h.header,
@@ -121,6 +126,7 @@ pub(super) fn headers(
     );
     band(
         ui,
+        &state.theme,
         &format!("{salt}-footer"),
         all,
         |h| &mut h.footer,
@@ -128,7 +134,7 @@ pub(super) fn headers(
         edits,
     );
     let mut first = all.different_first;
-    if ui.checkbox(&mut first, "Different first page").changed() {
+    if widgets::checkbox(ui, &state.theme, &mut first, "Different first page").changed() {
         let mut next = all.clone();
         next.different_first = first;
         edits.push(CanvasCmd::Edit(commit(next)));
@@ -138,6 +144,7 @@ pub(super) fn headers(
         heading(ui, "Header, first page");
         band(
             ui,
+            &state.theme,
             &format!("{salt}-first-header"),
             all,
             |h| &mut h.first_header,
@@ -147,6 +154,7 @@ pub(super) fn headers(
         heading(ui, "Footer, first page");
         band(
             ui,
+            &state.theme,
             &format!("{salt}-first-footer"),
             all,
             |h| &mut h.first_footer,

@@ -3,12 +3,14 @@
 //! sizes live in egui's memory (they are not document state); Insert goes out as a
 //! command (rule R4).
 
-use eframe::egui::{self, Align2, Context, Id, Ui};
+use eframe::egui::{self, Context, Id, Ui};
 
 use super::Commands;
 use crate::app::inserting::{MAX_CELLS, MAX_SIDE};
 use crate::app::AppState;
 use crate::commands::CommandId;
+use crate::theme::{metrics, Theme};
+use crate::widgets;
 
 pub fn show(ctx: &Context, state: &AppState, out: &mut Commands) {
     if !state.matrix_open {
@@ -21,26 +23,21 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands) {
     let id = Id::new("matrix-size");
     let (mut rows, mut cols) = ctx.data(|d| d.get_temp::<(u8, u8)>(id)).unwrap_or((2, 2));
     let mut open = true;
-    egui::Window::new("Insert Matrix")
-        .open(&mut open)
-        .collapsible(false)
-        .resizable(false)
-        .pivot(Align2::CENTER_CENTER)
-        .default_pos(super::default_pos(ctx, Align2::CENTER_CENTER, [0.0, 0.0]))
-        .show(ctx, |ui| {
-            let (r, c) = (rows, cols);
-            stepper(ui, "Rows", &mut rows, |n| n * c <= MAX_CELLS);
-            stepper(ui, "Columns", &mut cols, |n| r * n <= MAX_CELLS);
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui.button("Insert").clicked() {
-                    out.push(CommandId::InsertMatrixSize(rows, cols));
-                }
-                if ui.button("Cancel").clicked() {
-                    out.push(CommandId::MatrixClose);
-                }
-            });
+    let theme = &state.theme;
+    widgets::dialog(ctx, theme, "Insert Matrix", &mut open, 260.0, |ui| {
+        let (r, c) = (rows, cols);
+        stepper(ui, theme, "Rows", &mut rows, |n| n * c <= MAX_CELLS);
+        stepper(ui, theme, "Columns", &mut cols, |n| r * n <= MAX_CELLS);
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            if widgets::primary_button(ui, theme, "Insert").clicked() {
+                out.push(CommandId::InsertMatrixSize(rows, cols));
+            }
+            if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                out.push(CommandId::MatrixClose);
+            }
         });
+    });
     ctx.data_mut(|d| d.insert_temp(id, (rows, cols)));
     if !open {
         out.push(CommandId::MatrixClose);
@@ -48,16 +45,22 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands) {
 }
 
 /// A number with minus and plus buttons; plus stops where `allowed` says no.
-fn stepper(ui: &mut Ui, label: &str, value: &mut u8, allowed: impl Fn(u8) -> bool) {
-    ui.horizontal(|ui| {
-        ui.label(format!("{label:8}"));
-        if ui.button("\u{2212}").clicked() {
+fn stepper(ui: &mut Ui, theme: &Theme, label: &str, value: &mut u8, allowed: impl Fn(u8) -> bool) {
+    let side = egui::Vec2::splat(metrics::CONTROL_HEIGHT);
+    widgets::property_row(ui, theme, label, |ui| {
+        if ui
+            .add(egui::Button::new("\u{2212}").min_size(side))
+            .clicked()
+        {
             *value = value.saturating_sub(1).max(1);
         }
-        ui.label(value.to_string());
+        ui.add_sized(
+            [32.0, metrics::CONTROL_HEIGHT],
+            egui::Label::new(value.to_string()),
+        );
         let more = ui.add_enabled(
             *value < MAX_SIDE && allowed(*value + 1),
-            egui::Button::new("+"),
+            egui::Button::new("+").min_size(side),
         );
         if more.clicked() {
             *value += 1;

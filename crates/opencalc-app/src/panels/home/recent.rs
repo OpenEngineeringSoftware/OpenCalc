@@ -74,8 +74,7 @@ pub fn section(ui: &mut Ui, state: &AppState, width: f32, out: &mut Commands) {
         super::section_label(ui, &theme, "Recent worksheets");
         if !recent.is_empty() {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add(egui::Button::new("Clear unpinned").small())
+                if crate::widgets::secondary_button(ui, &theme, "Clear unpinned")
                     .on_hover_text("Forget the recent worksheets that are not pinned (the files are not touched)")
                     .clicked()
                 {

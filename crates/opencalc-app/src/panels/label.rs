@@ -3,7 +3,7 @@
 //! while it is open, so spaces typed at the end are not trimmed away under the
 //! cursor.
 
-use eframe::egui::{self, Align2, Context, Id, Key};
+use eframe::egui::{self, Context, Id, Key};
 use opencalc_core::document::MAX_LABEL_CHARS;
 use opencalc_core::edit::Edit;
 
@@ -11,6 +11,7 @@ use super::Commands;
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
+use crate::widgets;
 
 /// What the window remembers while it is open: the text, for which region, and
 /// whether it has taken the keyboard yet.
@@ -43,37 +44,33 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands, edits: &mut Vec
         };
     }
     let mut open = true;
-    egui::Window::new("Label")
-        .open(&mut open)
-        .collapsible(false)
-        .resizable([true, false])
-        .default_width(320.0)
-        .min_width(240.0)
-        .pivot(Align2::CENTER_CENTER)
-        .default_pos(super::default_pos(ctx, Align2::CENTER_CENTER, [0.0, 0.0]))
-        .show(ctx, |ui| {
-            ui.label("A short name to find this region by.");
-            let before = form.text.clone();
-            let field = ui.add(
-                egui::TextEdit::singleline(&mut form.text)
-                    .char_limit(MAX_LABEL_CHARS)
-                    .hint_text("Label")
-                    .desired_width(ui.available_width()),
-            );
-            if fresh {
-                field.request_focus();
-            }
-            if form.text != before {
-                edits.push(CanvasCmd::Edit(Edit::SetLabel {
-                    id: region,
-                    label: form.text.clone(),
-                }));
-            }
-            let enter = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            if ui.button("Done").clicked() || enter {
-                out.push(CommandId::LabelClose);
-            }
-        });
+    let theme = &state.theme;
+    widgets::dialog(ctx, theme, "Label", &mut open, 340.0, |ui| {
+        ui.label("A short name to find this region by.");
+        let before = form.text.clone();
+        let field = widgets::edit(
+            ui,
+            theme,
+            egui::TextEdit::singleline(&mut form.text)
+                .char_limit(MAX_LABEL_CHARS)
+                .hint_text("Label")
+                .desired_width(ui.available_width()),
+        );
+        if fresh {
+            field.request_focus();
+        }
+        if form.text != before {
+            edits.push(CanvasCmd::Edit(Edit::SetLabel {
+                id: region,
+                label: form.text.clone(),
+            }));
+        }
+        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+        ui.add_space(8.0);
+        if widgets::primary_button(ui, theme, "Done").clicked() || enter {
+            out.push(CommandId::LabelClose);
+        }
+    });
     if !open {
         out.push(CommandId::LabelClose);
     }

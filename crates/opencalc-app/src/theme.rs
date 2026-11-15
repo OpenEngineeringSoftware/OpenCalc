@@ -44,18 +44,17 @@ pub struct Theme {
     pub border: Color32,
     pub border_strong: Color32,
     pub pressed: Color32,
-    // Accent (red, to tell OpenCalc from OpenDraft). The brand colour: the logo and
-    // the Home page's primary tile. Never a selection or focus colour.
+    // Accent (red, where OpenDraft's is teal): the one brand colour. Fills with white
+    // text on them (primary buttons, selected rows and toggles), as in OpenDraft.
     pub accent: Color32,
-    /// Selection and focus: the frame round a selected region, the caret, focus
-    /// rings, the insertion crosshair. Neutral blue, readable on every tone.
+    /// Selection and focus on dark chrome and on the canvas: the frame round a selected
+    /// region, the caret, focus rings, the insertion crosshair. The light coral of
+    /// `accent_text`, readable on every tone.
     pub selection: Color32,
-    // Hover and press on accent fills (SPEC 4.6). Nothing is accent-filled since
-    // the app button became the File menu, so only the contrast test reads them.
-    #[cfg_attr(not(test), allow(dead_code))]
+    // Hover and press on accent fills (SPEC 4.6).
     pub accent_hover: Color32,
-    #[cfg_attr(not(test), allow(dead_code))]
     pub accent_pressed: Color32,
+    /// Accent-coloured text and rings on dark fills: lighter than `accent`.
     pub accent_text: Color32,
     // Status. `error` is for text and icons only, never fills.
     pub warning: Color32,
@@ -64,7 +63,6 @@ pub struct Theme {
     pub text: Color32,
     pub text_weak: Color32,
     pub text_disabled: Color32,
-    #[cfg_attr(not(test), allow(dead_code))]
     pub text_on_accent: Color32,
     /// Line colours for plot series, in order.
     pub series: [Color32; 8],
@@ -100,10 +98,10 @@ impl Theme {
             border,
             border_strong,
             pressed,
-            accent: rgb(0xC62828),
-            selection: rgb(0x86BEF7),
-            accent_hover: rgb(0xD32F2F),
-            accent_pressed: rgb(0xB71C1C),
+            accent: rgb(0xC42E30),
+            selection: rgb(0xFF8A80),
+            accent_hover: rgb(0xD63638),
+            accent_pressed: rgb(0xA82426),
             accent_text: rgb(0xFF8A80),
             warning: rgb(0xF5B942),
             error: rgb(0xFF7B7B),
@@ -137,7 +135,7 @@ impl Theme {
             border_strong: rgb(0x8E8E8E),
             pressed: rgb(0xD0D0D0),
             accent: rgb(0xC62828),
-            selection: rgb(0x1565C0),
+            selection: rgb(0xC62828),
             accent_hover: rgb(0xD32F2F),
             accent_pressed: rgb(0xB71C1C),
             accent_text: rgb(0xB71C1C),
@@ -171,7 +169,7 @@ impl Theme {
 pub mod metrics {
     pub const SPACING: f32 = 8.0;
     pub const RADIUS: u8 = 4;
-    pub const CONTROL_HEIGHT: f32 = 28.0;
+    pub const CONTROL_HEIGHT: f32 = 26.0;
     pub const WINDOW_RADIUS: u8 = RADIUS + 2;
     pub const SCROLLBAR_WIDTH: f32 = 6.0;
     /// Heights of the window's horizontal bars (SPEC 4.1).
@@ -199,7 +197,8 @@ pub fn apply(ctx: &egui::Context, theme: &Theme) {
     let mut visuals = egui::Visuals::dark();
     let r = CornerRadius::same(metrics::RADIUS);
 
-    visuals.override_text_color = Some(theme.text);
+    // No forced text colour: placeholders and weak text keep their own, dimmer colours.
+    visuals.override_text_color = None;
     visuals.panel_fill = theme.base;
     visuals.window_fill = theme.surface;
     visuals.window_stroke = Stroke::new(1.0_f32, theme.border);
@@ -210,10 +209,9 @@ pub fn apply(ctx: &egui::Context, theme: &Theme) {
     visuals.hyperlink_color = theme.accent_text;
     visuals.warn_fg_color = theme.warning;
     visuals.error_fg_color = theme.error;
-    // A selected row or button (and highlighted text) is a lighter grey, not the
-    // brand colour: neutral chrome, with an outline so it differs from a hover.
-    visuals.selection.bg_fill = theme.pressed;
-    visuals.selection.stroke = Stroke::new(1.0_f32, theme.border_strong);
+    // A selected row or toggle (and highlighted text) is the accent, as in OpenDraft.
+    visuals.selection.bg_fill = theme.accent;
+    visuals.selection.stroke = Stroke::new(1.0_f32, theme.text_on_accent);
     visuals.window_shadow = egui::epaint::Shadow {
         offset: [0, 6],
         blur: 18,
@@ -223,30 +221,28 @@ pub fn apply(ctx: &egui::Context, theme: &Theme) {
     visuals.popup_shadow = visuals.window_shadow;
 
     let w = &mut visuals.widgets;
+    // Static surfaces and labels. `bg_stroke` here draws separators.
     w.noninteractive.bg_fill = theme.surface;
+    w.noninteractive.weak_bg_fill = theme.surface;
     w.noninteractive.bg_stroke = Stroke::new(1.0_f32, theme.border);
     w.noninteractive.fg_stroke = Stroke::new(1.0_f32, theme.text);
     w.noninteractive.corner_radius = r;
-    // Resting buttons are flat: raised fill, no outline.
-    w.inactive.bg_fill = theme.raised;
-    w.inactive.weak_bg_fill = theme.raised;
-    w.inactive.bg_stroke = Stroke::NONE;
-    w.inactive.fg_stroke = Stroke::new(1.0_f32, theme.text);
-    w.inactive.corner_radius = r;
-    w.hovered.bg_fill = theme.raised_high;
-    w.hovered.weak_bg_fill = theme.raised_high;
-    w.hovered.bg_stroke = Stroke::new(1.0_f32, theme.border);
-    w.hovered.fg_stroke = Stroke::new(1.0_f32, theme.text);
-    w.hovered.corner_radius = r;
-    w.active.bg_fill = theme.pressed;
-    w.active.weak_bg_fill = theme.pressed;
-    w.active.bg_stroke = Stroke::new(1.0_f32, theme.border_strong);
-    w.active.fg_stroke = Stroke::new(1.0_f32, theme.text);
-    w.active.corner_radius = r;
-    w.open.bg_fill = theme.pressed;
-    w.open.weak_bg_fill = theme.pressed;
-    w.open.bg_stroke = Stroke::NONE;
-    w.open.corner_radius = r;
+    // Interactive controls, as in OpenDraft: a raised fill and a thin border at rest, so
+    // a field, checkbox or drop-down reads as a control; stronger border and fill on hover.
+    let states = [
+        (&mut w.inactive, theme.raised, theme.border),
+        (&mut w.hovered, theme.raised_high, theme.border_strong),
+        (&mut w.active, theme.pressed, theme.border_strong),
+        (&mut w.open, theme.raised_high, theme.border_strong),
+    ];
+    for (state, fill, border) in states {
+        state.bg_fill = fill;
+        state.weak_bg_fill = fill;
+        state.bg_stroke = Stroke::new(1.0_f32, border);
+        state.fg_stroke = Stroke::new(1.0_f32, theme.text);
+        state.corner_radius = r;
+        state.expansion = 0.0;
+    }
 
     ctx.set_visuals(visuals);
 

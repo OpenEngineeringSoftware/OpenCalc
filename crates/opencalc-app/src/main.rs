@@ -21,6 +21,7 @@ mod sheet;
 #[cfg(test)]
 mod smoke;
 mod theme;
+mod widgets;
 
 use eframe::egui;
 

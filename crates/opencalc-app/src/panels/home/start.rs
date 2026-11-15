@@ -15,7 +15,7 @@ const TILE_H: f32 = 62.0;
 /// is the main one.
 const TILES: [(CommandId, &str); 4] = [
     (CommandId::FileNew, "A blank worksheet"),
-    (CommandId::FileOpen, "An OCALC worksheet"),
+    (CommandId::FileOpen, "An .ocalc worksheet"),
     (CommandId::FileNewFromTemplate, "Start from a template"),
     (CommandId::FileExample, "A worked example"),
 ];

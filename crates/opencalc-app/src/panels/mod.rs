@@ -45,17 +45,3 @@ pub struct PanelCx<'a> {
 
 /// Where a panel puts the commands the user raised this frame.
 pub type Commands = Vec<CommandId>;
-
-/// Where a dialog first opens: `align` is the screen corner or centre it sits
-/// against and `offset` how far in. Used with `.pivot(align)` and
-/// `.default_pos(..)` rather than `.anchor(..)`, because an anchored window is
-/// pinned in place and cannot be dragged.
-pub fn default_pos(
-    ctx: &eframe::egui::Context,
-    align: eframe::egui::Align2,
-    offset: [f32; 2],
-) -> eframe::egui::Pos2 {
-    let screen = ctx.screen_rect();
-    let anchor = align.pos_in_rect(&screen);
-    eframe::egui::Pos2::new(anchor.x + offset[0], anchor.y + offset[1])
-}

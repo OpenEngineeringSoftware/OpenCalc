@@ -16,6 +16,7 @@ use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
 use crate::format::format_quantity;
 use crate::theme::type_size;
+use crate::widgets;
 use opencalc_core::registry::UnitSystem;
 
 /// What is typed in the form.
@@ -73,35 +74,29 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands, edits: &mut Vec
     let id = form_id();
     let mut form: Form = ctx.data_mut(|d| d.get_temp(id)).unwrap_or_default();
     let mut open = true;
-    egui::Window::new("Units")
-        .open(&mut open)
-        .collapsible(false)
-        .resizable(true)
-        .default_size([420.0, 500.0])
-        .min_size([340.0, 380.0])
-        .show(ctx, |ui| {
-            let weak = state.theme.text_weak;
-            heading(ui, "YOUR UNITS", weak);
-            list(ui, units, &mut form, edits);
-            ui.add_space(6.0);
-            heading(
-                ui,
-                if form.editing.is_some() {
-                    "EDIT UNIT"
-                } else {
-                    "DEFINE A UNIT"
-                },
-                weak,
-            );
-            editor(ui, state, units, &mut form, edits);
-            ui.add_space(6.0);
-            egui::CollapsingHeader::new(
-                RichText::new("BUILT-IN UNITS")
-                    .size(type_size::SMALL)
-                    .color(weak),
-            )
-            .show(ui, |ui| builtin_list(ui, weak));
-        });
+    widgets::dialog(ctx, &state.theme, "Units", &mut open, 480.0, |ui| {
+        let weak = state.theme.text_weak;
+        heading(ui, "YOUR UNITS", weak);
+        list(ui, units, &mut form, edits);
+        ui.add_space(6.0);
+        heading(
+            ui,
+            if form.editing.is_some() {
+                "EDIT UNIT"
+            } else {
+                "DEFINE A UNIT"
+            },
+            weak,
+        );
+        editor(ui, state, units, &mut form, edits);
+        ui.add_space(6.0);
+        egui::CollapsingHeader::new(
+            RichText::new("BUILT-IN UNITS")
+                .size(type_size::SMALL)
+                .color(weak),
+        )
+        .show(ui, |ui| builtin_list(ui, weak));
+    });
     if !open {
         out.push(CommandId::UnitsClose);
         form = Form::default();
@@ -127,8 +122,7 @@ fn list(ui: &mut Ui, units: &[UnitDef], form: &mut Form, edits: &mut Vec<CanvasC
     }
     egui::ScrollArea::vertical()
         .id_salt("units-list-scroll")
-        // What is left once the form below is allowed for.
-        .max_height((ui.available_height() - 260.0).max(90.0))
+        .max_height(160.0)
         .auto_shrink([false, true])
         .show(ui, |ui| {
             egui::Grid::new("units-list")
@@ -178,16 +172,21 @@ fn editor(
 ) {
     let (symbol_box, definition_box) = ui
         .horizontal(|ui| {
-            let a = ui.add(
+            let theme = &state.theme;
+            let a = widgets::edit(
+                ui,
+                theme,
                 egui::TextEdit::singleline(&mut form.symbol)
                     .hint_text("name, e.g. hand")
-                    .desired_width(120.0),
+                    .desired_width(130.0),
             );
             ui.label("=");
-            let b = ui.add(
+            let b = widgets::edit(
+                ui,
+                theme,
                 egui::TextEdit::singleline(&mut form.definition)
                     .hint_text("what it equals, e.g. 4 in")
-                    .desired_width(190.0),
+                    .desired_width(ui.available_width()),
             );
             (a, b)
         })
@@ -214,7 +213,7 @@ fn editor(
             );
         }
         Some(Err(e)) => {
-            ui.label(RichText::new(e.to_string()).color(state.theme.accent));
+            ui.label(RichText::new(e.to_string()).color(state.theme.error));
         }
         None => {}
     }
@@ -225,7 +224,9 @@ fn editor(
         } else {
             "Add"
         };
-        let add = ui.add_enabled(ready, egui::Button::new(label));
+        let add = ui
+            .add_enabled_ui(ready, |ui| widgets::primary_button(ui, &state.theme, label))
+            .inner;
         let enter = (symbol_box.lost_focus() || definition_box.lost_focus())
             && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if (add.clicked() || enter) && ready {
@@ -234,7 +235,8 @@ fn editor(
                 *form = Form::default();
             }
         }
-        if form.editing.is_some() && ui.button("Cancel").clicked() {
+        if form.editing.is_some() && widgets::secondary_button(ui, &state.theme, "Cancel").clicked()
+        {
             *form = Form::default();
         }
     });

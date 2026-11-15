@@ -15,6 +15,7 @@ use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::commands::{CommandId, PropertiesTab};
 use crate::theme::type_size;
+use crate::widgets;
 
 /// What the panel is showing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,33 +191,14 @@ fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
     list.push(("Worksheet".to_owned(), PropertiesTab::Worksheet));
     list.push((problems, PropertiesTab::Problems));
     let shown = shown_tab(state);
-    ui.horizontal(|ui| {
-        for (title, tab) in list {
-            let on = shown == tab;
-            let text = RichText::new(title).size(type_size::BODY).color(if on {
-                theme.text
-            } else {
-                theme.text_weak
-            });
-            let button = egui::Button::new(text)
-                .fill(if on {
-                    theme.raised
-                } else {
-                    egui::Color32::TRANSPARENT
-                })
-                .stroke(egui::Stroke::NONE);
-            if ui.add(button).clicked() && !on {
-                cmds.push(CommandId::PropertiesShow(tab));
-            }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let close = egui::Button::new(
-                RichText::new(crate::icons::CLOSE.to_string()).size(type_size::BODY),
-            )
-            .frame(false);
-            if ui.add(close).on_hover_text("Close the panel").clicked() {
-                cmds.push(CommandId::ViewProperties);
-            }
-        });
-    });
+    let current = list.iter().position(|(_, t)| *t == shown).unwrap_or(0);
+    let labels: Vec<String> = list.iter().map(|(title, _)| title.clone()).collect();
+    let (clicked, closed) =
+        widgets::tab_strip(ui, &theme, current, &labels, Some("Close the panel"));
+    if let Some(i) = clicked {
+        cmds.push(CommandId::PropertiesShow(list[i].1));
+    }
+    if closed {
+        cmds.push(CommandId::ViewProperties);
+    }
 }

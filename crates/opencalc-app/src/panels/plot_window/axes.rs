@@ -3,9 +3,10 @@
 use eframe::egui::{self, Ui};
 use opencalc_core::document::{LegendMode, MathRegion, PlotKind, PlotOptions, PlotSpec, RegionId};
 
-use super::{choose, field, send, small};
+use super::{choose_row, field, send};
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
+use crate::widgets;
 
 /// Axis limits, grid, legend and log axes.
 pub(super) fn show(
@@ -56,11 +57,12 @@ pub(super) fn show(
             }
             let mut grid = o.grid;
             let (mut x_log, mut y_log, mut y2_log) = (o.x_log, o.y_log, o.y2_log);
-            ui.checkbox(&mut grid, "Grid");
+            let theme = &state.theme;
+            widgets::checkbox(ui, theme, &mut grid, "Grid");
             if !polar {
-                ui.checkbox(&mut x_log, "Logarithmic x axis");
-                ui.checkbox(&mut y_log, "Logarithmic y axis");
-                ui.checkbox(&mut y2_log, "Logarithmic right axis");
+                widgets::checkbox(ui, theme, &mut x_log, "Logarithmic x axis");
+                widgets::checkbox(ui, theme, &mut y_log, "Logarithmic y axis");
+                widgets::checkbox(ui, theme, &mut y2_log, "Logarithmic right axis");
             }
             if (grid, x_log, y_log, y2_log) != (o.grid, o.x_log, o.y_log, o.y2_log) {
                 let options = PlotOptions {
@@ -72,9 +74,10 @@ pub(super) fn show(
                 };
                 send(out, id, spec.clone().with_options(options));
             }
-            small(ui, state, "Legend");
-            if let Some(legend) = choose(
+            if let Some(legend) = choose_row(
                 ui,
+                state,
+                "Legend",
                 ("plot-legend", id.0),
                 o.legend,
                 &LegendMode::ALL,

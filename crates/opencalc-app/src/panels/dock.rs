@@ -2,14 +2,14 @@
 //! list. It is the place for lists and tools that help you move around the worksheet
 //! (docs/UI_STRUCTURE.md); settings of what is selected stay in the Properties panel.
 
-use eframe::egui::{self, Context, Frame, RichText, Ui};
+use eframe::egui::{self, Context, Frame, Ui};
 
 use super::{find, functions, page_list, Commands};
 use crate::app::finding::FindCmd;
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::commands::{CommandId, DockTab};
-use crate::theme::type_size;
+use crate::widgets;
 
 pub fn show(
     ctx: &Context,
@@ -45,32 +45,17 @@ pub fn show(
 
 /// The tab strip and the close button.
 fn tabs(ui: &mut Ui, state: &AppState, cmds: &mut Commands) {
-    let theme = state.theme;
-    ui.horizontal(|ui| {
-        for tab in DockTab::ALL {
-            let on = state.dock_tab == tab;
-            let text = RichText::new(tab.title())
-                .size(type_size::BODY)
-                .color(if on { theme.text } else { theme.text_weak });
-            let button = egui::Button::new(text)
-                .fill(if on {
-                    theme.raised
-                } else {
-                    egui::Color32::TRANSPARENT
-                })
-                .stroke(egui::Stroke::NONE);
-            if ui.add(button).clicked() && !on {
-                cmds.push(CommandId::DockShow(tab));
-            }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let close = egui::Button::new(
-                RichText::new(crate::icons::CLOSE.to_string()).size(type_size::BODY),
-            )
-            .frame(false);
-            if ui.add(close).on_hover_text("Close the panel").clicked() {
-                cmds.push(CommandId::ViewNavigation);
-            }
-        });
-    });
+    let labels: Vec<String> = DockTab::ALL.iter().map(|t| t.title().to_owned()).collect();
+    let current = DockTab::ALL
+        .iter()
+        .position(|t| *t == state.dock_tab)
+        .unwrap_or(0);
+    let (clicked, closed) =
+        widgets::tab_strip(ui, &state.theme, current, &labels, Some("Close the panel"));
+    if let Some(i) = clicked {
+        cmds.push(CommandId::DockShow(DockTab::ALL[i]));
+    }
+    if closed {
+        cmds.push(CommandId::ViewNavigation);
+    }
 }

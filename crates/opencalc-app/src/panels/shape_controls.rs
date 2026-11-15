@@ -14,7 +14,8 @@ use super::colour_picker;
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
-use crate::theme::{type_size, Theme};
+use crate::theme::Theme;
+use crate::widgets;
 
 /// The single selected shape region, if that is what is selected.
 pub fn selected_shape(state: &AppState) -> Option<(RegionId, &ShapeSpec)> {
@@ -119,17 +120,21 @@ impl ShapeControls<'_> {
         let mut changed = false;
         match control {
             ShapeControl::Kind => {
-                egui::ComboBox::from_id_salt("shape-kind")
-                    .selected_text(spec.kind.label())
-                    .width(100.0)
-                    .show_ui(ui, |ui| {
+                widgets::dropdown(
+                    ui,
+                    theme,
+                    "shape-kind",
+                    spec.kind.label(),
+                    ui.available_width(),
+                    |ui| {
                         for k in KINDS {
                             if ui.selectable_label(spec.kind == k, k.label()).clicked() {
                                 next.kind = k;
                                 changed = true;
                             }
                         }
-                    });
+                    },
+                );
             }
             ShapeControl::Fill => {
                 let a = theme.accent.to_srgba_unmultiplied();
@@ -170,57 +175,53 @@ impl ShapeControls<'_> {
             }
             ShapeControl::Width => {
                 let mut v = spec.stroke_width;
-                let r = ui.add(
+                let r = widgets::number_field(
+                    ui,
+                    theme,
                     egui::DragValue::new(&mut v)
                         .range(0.0..=MAX_STROKE)
                         .speed(0.1)
                         .max_decimals(1),
+                    "px",
                 );
                 changed = r.changed() || r.drag_stopped() || r.lost_focus();
                 done = !r.dragged();
                 next.stroke_width = v;
             }
             ShapeControl::Line => {
-                egui::ComboBox::from_id_salt("shape-dash")
-                    .selected_text(dash_label(spec.dash))
-                    .width(100.0)
-                    .show_ui(ui, |ui| {
+                widgets::dropdown(
+                    ui,
+                    theme,
+                    "shape-dash",
+                    dash_label(spec.dash),
+                    ui.available_width(),
+                    |ui| {
                         for d in [Dash::Solid, Dash::Dashed, Dash::Dotted] {
                             if ui.selectable_label(spec.dash == d, dash_label(d)).clicked() {
                                 next.dash = d;
                                 changed = true;
                             }
                         }
-                    });
+                    },
+                );
             }
             ShapeControl::StartHead | ShapeControl::EndHead => {
-                let start = control == ShapeControl::StartHead;
-                let current = if start {
-                    spec.arrow_start
-                } else {
-                    spec.arrow_end
-                };
-                ui.add_enabled_ui(spec.kind == ShapeKind::Line, |ui| {
-                    egui::ComboBox::from_id_salt(if start { "head-start" } else { "head-end" })
-                        .selected_text(current.label())
-                        .width(100.0)
-                        .show_ui(ui, |ui| {
-                            for a in Arrowhead::ALL {
-                                if ui.selectable_label(current == a, a.label()).clicked() {
-                                    if start {
-                                        next.arrow_start = a;
-                                    } else {
-                                        next.arrow_end = a;
-                                    }
-                                    changed = true;
-                                }
-                            }
-                        });
-                });
+                changed = arrowhead(
+                    ui,
+                    theme,
+                    &spec,
+                    &mut next,
+                    control == ShapeControl::StartHead,
+                );
             }
             ShapeControl::Corners if spec.kind == ShapeKind::Polygon => {
                 let mut v = spec.sides;
-                let r = ui.add(egui::DragValue::new(&mut v).range(MIN_SIDES..=MAX_SIDES));
+                let r = widgets::number_field(
+                    ui,
+                    theme,
+                    egui::DragValue::new(&mut v).range(MIN_SIDES..=MAX_SIDES),
+                    "",
+                );
                 changed = r.changed() || r.drag_stopped() || r.lost_focus();
                 done = !r.dragged();
                 next.sides = v;
@@ -228,13 +229,19 @@ impl ShapeControls<'_> {
             ShapeControl::Corners => {
                 let rounded = spec.kind == ShapeKind::Rectangle;
                 let mut v = spec.corner_radius;
-                let r = ui.add_enabled(
-                    rounded,
-                    egui::DragValue::new(&mut v)
-                        .range(0.0..=MAX_RADIUS)
-                        .speed(0.5)
-                        .max_decimals(1),
-                );
+                let r = ui
+                    .add_enabled_ui(rounded, |ui| {
+                        widgets::number_field(
+                            ui,
+                            theme,
+                            egui::DragValue::new(&mut v)
+                                .range(0.0..=MAX_RADIUS)
+                                .speed(0.5)
+                                .max_decimals(1),
+                            "px",
+                        )
+                    })
+                    .inner;
                 changed = r.changed() || r.drag_stopped() || r.lost_focus();
                 done = !r.dragged();
                 next.corner_radius = v;
@@ -246,6 +253,44 @@ impl ShapeControls<'_> {
     }
 }
 
+/// The drop-down for one end of a line's arrowhead; true when a head was chosen.
+fn arrowhead(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &ShapeSpec,
+    next: &mut ShapeSpec,
+    start: bool,
+) -> bool {
+    let current = if start {
+        spec.arrow_start
+    } else {
+        spec.arrow_end
+    };
+    let mut changed = false;
+    ui.add_enabled_ui(spec.kind == ShapeKind::Line, |ui| {
+        widgets::dropdown(
+            ui,
+            theme,
+            if start { "head-start" } else { "head-end" },
+            current.label(),
+            ui.available_width(),
+            |ui| {
+                for a in Arrowhead::ALL {
+                    if ui.selectable_label(current == a, a.label()).clicked() {
+                        if start {
+                            next.arrow_start = a;
+                        } else {
+                            next.arrow_end = a;
+                        }
+                        changed = true;
+                    }
+                }
+            },
+        );
+    });
+    changed
+}
+
 /// The settings of the selected shape, one labelled row each, then what can be done
 /// to it as a region (draw order, lock, delete).
 pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut Vec<CanvasCmd>) {
@@ -255,57 +300,59 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
     let theme = state.theme;
     let kind = spec.kind;
     let mut host = ShapeControls { state, out };
-    egui::Grid::new("shape-settings")
-        .num_columns(2)
-        .spacing([12.0, 8.0])
-        .show(ui, |ui| {
-            let mut rows = vec![
-                ShapeControl::Kind,
-                ShapeControl::Corners,
-                ShapeControl::Fill,
-                ShapeControl::Outline,
-                ShapeControl::Width,
-                ShapeControl::Line,
-            ];
-            if kind == ShapeKind::Line {
-                rows.extend([ShapeControl::StartHead, ShapeControl::EndHead]);
-            }
-            for control in rows {
-                ui.label(
-                    RichText::new(host.label(control))
-                        .size(type_size::SMALL)
-                        .color(theme.text_weak),
-                );
-                host.control(ui, &theme, control);
-                ui.end_row();
-            }
-        });
-    ui.add_space(12.0);
-    ui.label(
-        RichText::new("ARRANGE")
-            .size(type_size::SMALL)
-            .color(theme.text_weak),
-    );
+    widgets::form(ui, "shape-settings", |ui| {
+        let mut rows = vec![
+            ShapeControl::Kind,
+            ShapeControl::Corners,
+            ShapeControl::Fill,
+            ShapeControl::Outline,
+            ShapeControl::Width,
+            ShapeControl::Line,
+        ];
+        if kind == ShapeKind::Line {
+            rows.extend([ShapeControl::StartHead, ShapeControl::EndHead]);
+        }
+        for control in rows {
+            ui.label(RichText::new(host.label(control)).color(theme.text_weak));
+            host.control(ui, &theme, control);
+            ui.end_row();
+        }
+    });
+    widgets::section_header(ui, &theme, "Arrange");
     let locked = state
         .active_sheet()
         .and_then(|s| s.doc.region(id))
         .is_some_and(|r| r.locked);
-    ui.horizontal_wrapped(|ui| {
-        for command in [
-            CommandId::ArrangeToFront,
-            CommandId::ArrangeForward,
-            CommandId::ArrangeBackward,
-            CommandId::ArrangeToBack,
-            CommandId::RegionLock,
-            CommandId::RegionDelete,
-        ] {
-            let button = egui::Button::new(command.label())
-                .selected(command == CommandId::RegionLock && locked);
-            if ui.add(button).clicked() {
-                cmds.push(command);
+    egui::Grid::new("shape-arrange")
+        .num_columns(2)
+        .spacing([4.0, 4.0])
+        .show(ui, |ui| {
+            for (n, command) in [
+                CommandId::ArrangeToFront,
+                CommandId::ArrangeForward,
+                CommandId::ArrangeBackward,
+                CommandId::ArrangeToBack,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if widgets::secondary_button(ui, &theme, command.label()).clicked() {
+                    cmds.push(command);
+                }
+                if n % 2 == 1 {
+                    ui.end_row();
+                }
             }
-        }
-    });
+        });
+    ui.add_space(4.0);
+    let mut lock = locked;
+    if widgets::checkbox(ui, &theme, &mut lock, "Locked").changed() {
+        cmds.push(CommandId::RegionLock);
+    }
+    ui.add_space(4.0);
+    if widgets::secondary_button(ui, &theme, CommandId::RegionDelete.label()).clicked() {
+        cmds.push(CommandId::RegionDelete);
+    }
 }
 
 #[cfg(test)]

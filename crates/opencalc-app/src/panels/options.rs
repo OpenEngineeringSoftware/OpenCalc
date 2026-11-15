@@ -19,6 +19,7 @@ use crate::commands::CommandId;
 use crate::icons;
 use crate::settings::Settings;
 use crate::theme::{metrics, type_size, PaletteKey, Theme};
+use crate::widgets;
 
 /// The themes on offer: the palette and its command.
 pub const THEMES: [(PaletteKey, CommandId); 2] = [
@@ -29,10 +30,13 @@ pub const THEMES: [(PaletteKey, CommandId); 2] = [
 mod sections;
 
 const NAV_WIDTH: f32 = 160.0;
-/// Room kept below the list and the page for the row of buttons.
-const FOOTER: f32 = 48.0;
+/// The dialog's width, and the height of its list and page.
+const WIDTH: f32 = 680.0;
+const HEIGHT: f32 = 340.0;
 /// Width of the column of setting names.
 const NAME_WIDTH: f32 = 140.0;
+/// Width of a setting's drop-down.
+const CHOICE_WIDTH: f32 = 200.0;
 const ROW: f32 = 30.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -82,89 +86,76 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands, change: &mut Op
     }
     let mut open = true;
     let mut section: Section = ctx.data(|d| d.get_temp(section_id()).unwrap_or_default());
-    egui::Window::new("Options")
-        .open(&mut open)
-        .collapsible(false)
-        .resizable(true)
-        .default_size([620.0, 440.0])
-        .min_size([520.0, 340.0])
-        .pivot(Align2::CENTER_CENTER)
-        .default_pos(super::default_pos(ctx, Align2::CENTER_CENTER, [0.0, 0.0]))
-        .show(ctx, |ui| {
-            let t = &state.theme;
-            // The list and the page fill the window: what is left after the buttons
-            // below them is the height, and after the list the width.
-            let height = (ui.available_height() - FOOTER).max(200.0);
-            let pane_width = (ui.available_width() - NAV_WIDTH - 1.0 - 12.0 - 16.0).max(240.0);
-            ui.horizontal_top(|ui| {
-                ui.allocate_ui_with_layout(
-                    vec2(NAV_WIDTH, height),
-                    Layout::top_down(Align::Min),
-                    |ui| {
-                        ui.set_min_size(vec2(NAV_WIDTH, height));
-                        for s in Section::ALL {
-                            if nav_row(ui, t, s, s == section) {
-                                section = s;
-                            }
+    let t = &state.theme;
+    widgets::dialog(ctx, t, "Options", &mut open, WIDTH, |ui| {
+        // The list and the page fill the dialog's fixed height; the page takes the
+        // width the list leaves.
+        let height = HEIGHT;
+        let pane_width = (ui.available_width() - NAV_WIDTH - 1.0 - 12.0).max(240.0);
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                vec2(NAV_WIDTH, height),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    ui.set_min_size(vec2(NAV_WIDTH, height));
+                    for s in Section::ALL {
+                        if nav_row(ui, t, s, s == section) {
+                            section = s;
                         }
-                    },
-                );
-                // A one-pixel divider between the list and the page.
-                let (line, _) = ui.allocate_exact_size(vec2(1.0, height), Sense::hover());
-                ui.painter().rect_filled(line, 0.0, t.border);
-                ui.add_space(12.0);
-                ui.allocate_ui_with_layout(
-                    vec2(pane_width, height),
-                    Layout::top_down(Align::Min),
-                    |ui| {
-                        ui.set_min_size(vec2(pane_width, height));
-                        ui.label(
-                            RichText::new(section.label())
-                                .size(type_size::HEADING)
-                                .color(t.text),
-                        );
-                        ui.add_space(10.0);
-                        let mut next = state.settings;
-                        egui::ScrollArea::vertical()
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| match section {
-                                Section::General => sections::general(ui, state, &mut next, out),
-                                Section::Worksheet => {
-                                    sections::worksheet(ui, state, &mut next, out)
-                                }
-                                Section::NewWorksheets => {
-                                    sections::new_worksheets(ui, t, &mut next)
-                                }
-                                Section::Files => sections::files(ui, state, &mut next, out),
-                            });
-                        if next != state.settings {
-                            *change = Some(next);
-                        }
-                    },
-                );
-            });
-            ui.add_space(4.0);
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui
-                    .button(CommandId::AppOptionsDefaults.label())
-                    .on_hover_text("Put every setting back as it was when OpenCalc was installed")
-                    .clicked()
-                {
-                    out.push(CommandId::AppOptionsDefaults);
-                }
-                ui.label(
-                    RichText::new("Changes apply at once and are kept for next time.")
-                        .size(type_size::SMALL)
-                        .color(t.text_weak),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Close").clicked() {
-                        out.push(CommandId::AppOptionsClose);
                     }
-                });
+                },
+            );
+            // A one-pixel divider between the list and the page.
+            let (line, _) = ui.allocate_exact_size(vec2(1.0, height), Sense::hover());
+            ui.painter().rect_filled(line, 0.0, t.border);
+            ui.add_space(12.0);
+            ui.allocate_ui_with_layout(
+                vec2(pane_width, height),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    ui.set_min_size(vec2(pane_width, height));
+                    ui.label(
+                        RichText::new(section.label())
+                            .size(type_size::HEADING)
+                            .color(t.text),
+                    );
+                    ui.add_space(10.0);
+                    let mut next = state.settings;
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| match section {
+                            Section::General => sections::general(ui, state, &mut next, out),
+                            Section::Worksheet => sections::worksheet(ui, state, &mut next, out),
+                            Section::NewWorksheets => sections::new_worksheets(ui, t, &mut next),
+                            Section::Files => sections::files(ui, state, &mut next, out),
+                        });
+                    if next != state.settings {
+                        *change = Some(next);
+                    }
+                },
+            );
+        });
+        ui.add_space(4.0);
+        ui.separator();
+        ui.horizontal(|ui| {
+            if widgets::secondary_button(ui, t, CommandId::AppOptionsDefaults.label())
+                .on_hover_text("Put every setting back as it was when OpenCalc was installed")
+                .clicked()
+            {
+                out.push(CommandId::AppOptionsDefaults);
+            }
+            ui.label(
+                RichText::new("Changes apply at once and are kept for next time.")
+                    .size(type_size::SMALL)
+                    .color(t.text_weak),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::primary_button(ui, t, "Close").clicked() {
+                    out.push(CommandId::AppOptionsClose);
+                }
             });
         });
+    });
     ctx.data_mut(|d| d.insert_temp(section_id(), section));
     if !open {
         out.push(CommandId::AppOptionsClose);
@@ -246,14 +237,22 @@ pub(super) fn row(ui: &mut Ui, t: &Theme, name: &str, help: &str, control: impl 
 }
 
 /// A drop-down list of choices, one of them chosen.
-pub(super) fn choice<T: Copy + PartialEq>(
+pub(super) fn choice<T: Copy + PartialEq, L: AsRef<str>>(
     ui: &mut Ui,
+    theme: &Theme,
     salt: &str,
     value: &mut T,
-    options: &[(T, &str)],
+    options: &[(T, L)],
 ) {
-    let options: Vec<(T, String)> = options.iter().map(|(o, l)| (*o, (*l).to_owned())).collect();
-    crate::panels::controls::combo(ui, salt, value, &options);
+    let options: Vec<(T, String)> = options
+        .iter()
+        .map(|(o, l)| (*o, l.as_ref().to_owned()))
+        .collect();
+    // A setting's drop-down is a fixed width, not the whole width of the page.
+    ui.scope(|ui| {
+        ui.set_max_width(CHOICE_WIDTH);
+        crate::panels::controls::combo(ui, theme, salt, value, &options);
+    });
 }
 
 /// Show `section` the next time the window draws (tests use it to reach a page).

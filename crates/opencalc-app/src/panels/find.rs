@@ -7,6 +7,7 @@ use super::Commands;
 use crate::app::finding::FindCmd;
 use crate::app::AppState;
 use crate::commands::CommandId;
+use crate::widgets;
 
 /// What the count beside the query says.
 pub fn count_text(state: &AppState) -> String {
@@ -29,7 +30,10 @@ pub fn body(ui: &mut Ui, state: &AppState, out: &mut Commands, typed: &mut Vec<F
     let find = &state.find;
     let weak = state.theme.text_weak;
     let mut query = find.query.clone();
-    let query_box = ui.add(
+    let theme = &state.theme;
+    let query_box = widgets::edit(
+        ui,
+        theme,
         egui::TextEdit::singleline(&mut query)
             .hint_text("Find")
             .desired_width(f32::INFINITY),
@@ -63,7 +67,9 @@ pub fn body(ui: &mut Ui, state: &AppState, out: &mut Commands, typed: &mut Vec<F
     }
     if find.replace {
         let mut replacement = find.replacement.clone();
-        ui.add(
+        widgets::edit(
+            ui,
+            theme,
             egui::TextEdit::singleline(&mut replacement)
                 .hint_text("Replace with")
                 .desired_width(f32::INFINITY),
@@ -74,11 +80,11 @@ pub fn body(ui: &mut Ui, state: &AppState, out: &mut Commands, typed: &mut Vec<F
     }
     ui.horizontal(|ui| {
         let mut case = find.options.match_case;
-        if ui.checkbox(&mut case, "Match case").changed() {
+        if widgets::checkbox(ui, theme, &mut case, "Match case").changed() {
             typed.push(FindCmd::MatchCase(case));
         }
         let mut word = find.options.whole_word;
-        if ui.checkbox(&mut word, "Whole word").changed() {
+        if widgets::checkbox(ui, theme, &mut word, "Whole word").changed() {
             typed.push(FindCmd::WholeWord(word));
         }
     });
@@ -90,20 +96,27 @@ pub fn body(ui: &mut Ui, state: &AppState, out: &mut Commands, typed: &mut Vec<F
             } else {
                 "Previous"
             };
-            if ui.add_enabled(any, egui::Button::new(label)).clicked() {
+            if ui
+                .add_enabled_ui(any, |ui| widgets::secondary_button(ui, theme, label))
+                .inner
+                .clicked()
+            {
                 out.push(command);
             }
         }
         if find.replace {
             for command in [CommandId::FindReplaceOne, CommandId::FindReplaceAll] {
                 if ui
-                    .add_enabled(any, egui::Button::new(command.label()))
+                    .add_enabled_ui(any, |ui| {
+                        widgets::secondary_button(ui, theme, command.label())
+                    })
+                    .inner
                     .clicked()
                 {
                     out.push(command);
                 }
             }
-        } else if ui.button("Replace\u{2026}").clicked() {
+        } else if widgets::secondary_button(ui, theme, "Replace\u{2026}").clicked() {
             out.push(CommandId::EditReplace);
         }
     });

@@ -66,16 +66,18 @@ A blue-slate alternate palette is available for OpenCalc (`base #222933`, `surfa
 | `text_disabled` | `#646464` | Disabled content |
 | `text_on_accent` | `#FFFFFF` | Text on accent fills |
 
-The brand accent is OpenCalc red and is intended to distinguish OpenCalc from its companion OpenDraft. For another app in the family, retain the accent's restrained role and interaction states; a distinct brand hue may be substituted if product identity requires it. Keep warning amber and error red semantically separate from action fills. Never communicate errors through colour alone.
+The brand accent is OpenCalc red (fills `#C42E30`, white text 5.5:1; text, focus rings and selection on dark use the lighter coral `accent_text` `#FF8A80`) and is intended to distinguish OpenCalc from its companion OpenDraft, whose accent is teal; it is used in the same places. For another app in the family, retain the accent's restrained role and interaction states; a distinct brand hue may be substituted if product identity requires it. Keep warning amber and error red semantically separate from action fills. Never communicate errors through colour alone.
 
 Maintain readable contrast: target at least 4.5:1 for normal text, 3:1 for meaningful icons and focus indicators. Verify the chosen theme against every surface tone.
 
 ## 4. Interaction states and components
 
-- **Resting controls:** flat `raised` fill, no outline, main text/icon colour.
-- **Hover:** `raised_high` fill with a subtle `border` outline.
+- **Resting controls:** a `raised` fill (`base` for text fields, number boxes and drop-down wells) and a 1 px `border` outline, main text/icon colour. Ribbon buttons stay flat at rest.
+- **Hover:** `raised_high` fill with a `border_strong` outline.
 - **Pressed/active:** `pressed` fill and stronger outline. Accent actions use the accent pressed token.
-- **Selected:** use the accent for selection/focus emphasis, with text/icons remaining legible. Do not fill large areas with the accent.
+- **Selected:** use the accent (a selected list row, a chosen segment, a checked checkbox) with white text. Do not fill large areas with the accent.
+- **Buttons:** one primary per dialog or panel (accent-filled pill, white text); the rest are outlined pills.
+- **Fields:** placeholder text is dimmer than a typed value; focus is a 1.5 px coral border.
 - **Keyboard focus:** 2 px accent-text ring outside the control bounds. Every custom-painted control must expose the same focus treatment.
 - **Disabled:** use the disabled text/icon token and an unmistakable non-interactive state.
 - **Menus/popups:** surface or raised tone, compact rows, rounded corners, subtle shadow, close on outside click or Escape.

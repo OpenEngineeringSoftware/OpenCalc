@@ -3,12 +3,13 @@
 //! works. The editing keys and mouse actions are handled where the text is edited
 //! or the canvas is read, so they are listed here by hand.
 
-use eframe::egui::{self, Align2, Context, RichText, Ui};
+use eframe::egui::{self, Context, RichText, Ui};
 
 use super::Commands;
 use crate::app::AppState;
 use crate::commands::{keys, CommandId};
 use crate::theme::type_size;
+use crate::widgets;
 
 /// Keys that work while a math or text region is being edited.
 const EDITING: &[(&str, &str)] = &[
@@ -55,16 +56,16 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands) {
         return;
     }
     let mut open = true;
-    egui::Window::new("Keyboard shortcuts")
-        .open(&mut open)
-        .collapsible(false)
-        .resizable(true)
-        .default_width(480.0)
-        .pivot(Align2::CENTER_CENTER)
-        .default_pos(super::default_pos(ctx, Align2::CENTER_CENTER, [0.0, 0.0]))
-        .show(ctx, |ui| {
+    widgets::dialog(
+        ctx,
+        &state.theme,
+        "Keyboard shortcuts",
+        &mut open,
+        520.0,
+        |ui| {
             egui::ScrollArea::vertical()
                 .max_height(420.0)
+                .auto_shrink([false, true])
                 .show(ui, |ui| {
                     let weak = state.theme.text_weak;
                     let commands: Vec<(String, String)> = keys::listed()
@@ -75,7 +76,8 @@ pub fn show(ctx: &Context, state: &AppState, out: &mut Commands) {
                     section(ui, "WHILE EDITING", &owned(EDITING), weak);
                     section(ui, "MOUSE", &owned(MOUSE), weak);
                 });
-        });
+        },
+    );
     if !open {
         out.push(CommandId::HelpShortcutsClose);
     }

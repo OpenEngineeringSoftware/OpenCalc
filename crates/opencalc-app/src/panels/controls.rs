@@ -1,19 +1,17 @@
 //! Small controls shared by the panels.
 
-use eframe::egui::{self, Ui};
+use eframe::egui::Ui;
 
-/// A drop-down list of choices.
-pub fn combo<T: Copy + PartialEq>(ui: &mut Ui, salt: &str, value: &mut T, options: &[(T, String)]) {
-    let shown = options
-        .iter()
-        .find(|(o, _)| o == value)
-        .map_or(String::new(), |(_, l)| l.clone());
-    egui::ComboBox::from_id_salt(salt)
-        .width(140.0)
-        .selected_text(shown)
-        .show_ui(ui, |ui| {
-            for (option, label) in options {
-                ui.selectable_value(value, *option, label.as_str());
-            }
-        });
+use crate::theme::Theme;
+use crate::widgets;
+
+/// A drop-down list of choices that fills its row; true when the choice changed.
+pub fn combo<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    theme: &Theme,
+    salt: &str,
+    value: &mut T,
+    options: &[(T, String)],
+) -> bool {
+    widgets::choice(ui, theme, salt, value, options)
 }

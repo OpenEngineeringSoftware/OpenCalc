@@ -155,6 +155,7 @@ Impact: editing feels structural but is not. Pay by: if structural operations ar
 |---|---|---|---|---|
 | TD-36 | The function-length limit is 150 lines (`scripts/check.ps1`, no exceptions). About 18 production functions are over 100 lines, many of them flat tables or matches (`dispatch`, `is_implemented`, `Expr` printing, `layout_node`). | A tighter limit would need those split; at 150 a function can still grow large before the gate objects. | Tighten to 100 once the flat tables are resolved | M |
 | TD-37 | Copying ignores a failed write to the system clipboard (`NativeClipboard::set`, `app/clipboard.rs`). Paste recognises this app's own copy by comparing the system clipboard's text, so after a failed write it sees whatever was there before and pastes that as a text region instead of the copied regions. | A copy can silently turn into the wrong paste when the clipboard is busy or unavailable. | When it is reported | S |
+| TD-38 | The input widgets (`widgets.rs`, `widgets/`) are copied from `../OpenDraft/crates/opendraft-ui` and adapted to OpenCalc's `Theme`, which still lives in `opencalc-app`. The two copies can drift. The Plot view window (`panels/plot_view.rs`) still uses egui's own window frame and not `widgets::dialog`, because it must resize. | The family look depends on two copies staying alike. | When the theme moves into an `opencalc-ui` crate, or the widgets move to `../OpenAppTemplate` | M |
 
 ## Paid in the 2026-11-06 review
 

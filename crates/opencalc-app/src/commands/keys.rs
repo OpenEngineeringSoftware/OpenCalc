@@ -121,6 +121,14 @@ fn key_label(key: Key) -> String {
         Key::Minus => "-".to_owned(),
         Key::Equals => "=".to_owned(),
         Key::Num0 => "0".to_owned(),
+        Key::OpenBracket => "[".to_owned(),
+        Key::CloseBracket => "]".to_owned(),
+        Key::Comma => ",".to_owned(),
+        Key::Period => ".".to_owned(),
+        Key::Slash => "/".to_owned(),
+        Key::Backslash => "\\".to_owned(),
+        Key::Semicolon => ";".to_owned(),
+        Key::Colon => ":".to_owned(),
         other => format!("{other:?}"),
     }
 }

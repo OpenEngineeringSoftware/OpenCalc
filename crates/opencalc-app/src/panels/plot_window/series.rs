@@ -5,7 +5,7 @@ use opencalc_core::document::{
     Marker, PlotKind, PlotSpec, RegionId, SeriesKind, SeriesStyle, YAxis, PALETTE_SIZE,
 };
 
-use super::{choose, field, send, small};
+use super::{choose_row, field, send};
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 
@@ -22,9 +22,10 @@ pub(super) fn style(
     egui::CollapsingHeader::new(format!("Style of series {}", k + 1))
         .id_salt(("plot-style", id.0, k))
         .show(ui, |ui| {
-            small(ui, state, "Type");
-            if let Some(kind) = choose(
+            if let Some(kind) = choose_row(
                 ui,
+                state,
+                "Type",
                 ("plot-kind", id.0, k),
                 style.kind,
                 &SeriesKind::ALL,
@@ -40,9 +41,10 @@ pub(super) fn style(
                 style.kind,
                 SeriesKind::Markers | SeriesKind::LineMarkers | SeriesKind::Stem
             ) {
-                small(ui, state, "Marker");
-                if let Some(marker) = choose(
+                if let Some(marker) = choose_row(
                     ui,
+                    state,
+                    "Marker",
                     ("plot-marker", id.0, k),
                     style.marker,
                     &Marker::ALL,
@@ -55,7 +57,6 @@ pub(super) fn style(
                     send(out, id, spec.clone().with_style(k, new));
                 }
             }
-            small(ui, state, "Colour");
             let colours: Vec<Option<u8>> = std::iter::once(None)
                 .chain((0..PALETTE_SIZE).map(Some))
                 .collect();
@@ -63,8 +64,10 @@ pub(super) fn style(
                 None => "Automatic".to_owned(),
                 Some(n) => format!("\u{25a0} Colour {}", n + 1),
             };
-            if let Some(colour) = choose(
+            if let Some(colour) = choose_row(
                 ui,
+                state,
+                "Colour",
                 ("plot-colour", id.0, k),
                 style.colour,
                 &colours,
@@ -85,12 +88,15 @@ pub(super) fn style(
             });
             let polar = spec.options.kind == PlotKind::Polar;
             if !polar {
-                small(ui, state, "Measured on");
-                if let Some(axis) =
-                    choose(ui, ("plot-axis", id.0, k), style.axis, &YAxis::ALL, &|o| {
-                        o.label().to_owned()
-                    })
-                {
+                if let Some(axis) = choose_row(
+                    ui,
+                    state,
+                    "Measured on",
+                    ("plot-axis", id.0, k),
+                    style.axis,
+                    &YAxis::ALL,
+                    &|o| o.label().to_owned(),
+                ) {
                     let new = SeriesStyle {
                         axis,
                         ..style.clone()

@@ -10,6 +10,7 @@ use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
 use crate::theme::type_size;
+use crate::widgets;
 
 /// The single selected picture region, if that is what is selected.
 pub fn selected_picture(state: &AppState) -> Option<(RegionId, &PictureSpec)> {
@@ -47,11 +48,14 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
         _ => weak(ui, "No image yet (PNG, up to 2 MB)".into()),
     }
     ui.horizontal(|ui| {
-        if ui.button("Choose image...").clicked() {
+        if widgets::secondary_button(ui, &state.theme, "Choose image...").clicked() {
             cmds.push(CommandId::PictureChoose);
         }
         if ui
-            .add_enabled(!spec.is_empty(), egui::Button::new("Remove"))
+            .add_enabled_ui(!spec.is_empty(), |ui| {
+                widgets::secondary_button(ui, &state.theme, "Remove")
+            })
+            .inner
             .clicked()
         {
             out.push(CanvasCmd::Edit(Edit::SetPicture {
@@ -64,7 +68,9 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
     ui.add_space(4.0);
     weak(ui, "Description (for anyone who cannot see it)".into());
     let mut text = spec.alt.clone();
-    let response = ui.add(
+    let response = widgets::edit(
+        ui,
+        &state.theme,
         egui::TextEdit::multiline(&mut text)
             .desired_rows(2)
             .desired_width(f32::INFINITY)

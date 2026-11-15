@@ -200,27 +200,50 @@ pub fn button(
     theme: &Theme,
 ) -> Option<Pick> {
     let face = current.map(|c| c.resolve(auto));
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(46.0, 22.0), Sense::click());
-    let inner = Rect::from_min_size(rect.min + Vec2::new(3.0, 3.0), Vec2::new(26.0, 16.0));
+    // The same size, well and border as a drop-down beside it: a swatch and a chevron.
+    let width = ui.available_width().clamp(56.0, 160.0);
+    let (rect, resp) = ui.allocate_exact_size(
+        Vec2::new(width, crate::theme::metrics::CONTROL_HEIGHT),
+        Sense::click(),
+    );
+    let inner = Rect::from_min_size(
+        rect.min + Vec2::new(5.0, 4.0),
+        Vec2::new(30.0, rect.height() - 8.0),
+    );
+    let radius = crate::theme::metrics::RADIUS;
     ui.painter().rect_filled(
         rect,
-        3.0,
+        radius,
         if resp.hovered() {
             theme.raised_high
         } else {
             theme.base
         },
     );
-    swatch(ui, inner, face, theme);
-    crate::ribbon::widgets::paint_arrow(
-        ui,
-        Rect::from_min_max(Pos2::new(rect.right() - 16.0, rect.top()), rect.max),
-        theme,
-        crate::ribbon::widgets::Look {
-            enabled: true,
-            active: false,
-        },
+    ui.painter().rect_stroke(
+        rect,
+        radius,
+        Stroke::new(
+            1.0_f32,
+            if resp.hovered() {
+                theme.border_strong
+            } else {
+                theme.border
+            },
+        ),
+        egui::StrokeKind::Inside,
     );
+    swatch(ui, inner, face, theme);
+    ui.painter().text(
+        Pos2::new(rect.right() - 14.0, rect.center().y),
+        egui::Align2::CENTER_CENTER,
+        crate::icons::CHEVRON_DOWN,
+        egui::FontId::proportional(14.0),
+        theme.text,
+    );
+    if resp.has_focus() {
+        crate::theme::focus_ring(ui.painter(), rect, theme);
+    }
     let popup = id.with("colour-popup");
     if resp.clicked() {
         ui.memory_mut(|m| m.toggle_popup(popup));
@@ -291,7 +314,7 @@ pub fn button(
             }
         },
     );
-    if let Some(done) = dialog(ui.ctx(), dialog_key) {
+    if let Some(done) = dialog(ui.ctx(), theme, dialog_key) {
         pick = Some(done);
     }
     pick

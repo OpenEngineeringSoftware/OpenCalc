@@ -13,6 +13,7 @@ use super::controls::combo;
 use crate::app::{formatting, AppState};
 use crate::canvas::CanvasCmd;
 use crate::theme::type_size;
+use crate::widgets;
 
 /// Whether the selection is math blocks only, all free to change (so there is something
 /// to set).
@@ -73,60 +74,61 @@ pub fn body(ui: &mut Ui, state: &AppState, edits: &mut Vec<CanvasCmd>) {
             .color(state.theme.text_weak),
     );
     ui.add_space(4.0);
-    egui::Grid::new("math-result")
-        .num_columns(2)
-        .spacing([16.0, 8.0])
-        .show(ui, |ui| {
-            ui.label("Notation");
-            let worksheet = format!("Worksheet ({})", notation_label(base.notation()));
-            let mut options = vec![(None, worksheet)];
-            for n in [
-                Notation::General,
-                Notation::Scientific,
-                Notation::Engineering,
-            ] {
-                options.push((Some(n), notation_label(n).to_owned()));
-            }
-            let current = first.notation_override();
-            let mut chosen = current;
-            combo(ui, "math-notation", &mut chosen, &options);
-            if chosen != current {
-                apply(edits, state, |f| f.with_notation_override(chosen));
-                edits.push(CanvasCmd::Seal);
-            }
-            ui.end_row();
+    let theme = &state.theme;
+    widgets::form(ui, "math-result", |ui| {
+        ui.label("Notation");
+        let worksheet = format!("Worksheet ({})", notation_label(base.notation()));
+        let mut options = vec![(None, worksheet)];
+        for n in [
+            Notation::General,
+            Notation::Scientific,
+            Notation::Engineering,
+        ] {
+            options.push((Some(n), notation_label(n).to_owned()));
+        }
+        let current = first.notation_override();
+        let mut chosen = current;
+        combo(ui, theme, "math-notation", &mut chosen, &options);
+        if chosen != current {
+            apply(edits, state, |f| f.with_notation_override(chosen));
+            edits.push(CanvasCmd::Seal);
+        }
+        ui.end_row();
 
-            ui.label("Decimals");
-            let worksheet = format!("Worksheet ({})", decimals_label(base.decimals()));
-            let mut options = vec![(None, worksheet)];
-            options.extend((0..=MAX_DECIMALS).map(|n| (Some(n), n.to_string())));
-            let current = first.decimals();
-            let mut chosen = current;
-            combo(ui, "math-decimals", &mut chosen, &options);
-            if chosen != current {
-                apply(edits, state, |f| f.with_decimals(chosen));
-                edits.push(CanvasCmd::Seal);
-            }
-            ui.end_row();
+        ui.label("Decimals");
+        let worksheet = format!("Worksheet ({})", decimals_label(base.decimals()));
+        let mut options = vec![(None, worksheet)];
+        options.extend((0..=MAX_DECIMALS).map(|n| (Some(n), n.to_string())));
+        let current = first.decimals();
+        let mut chosen = current;
+        combo(ui, theme, "math-decimals", &mut chosen, &options);
+        if chosen != current {
+            apply(edits, state, |f| f.with_decimals(chosen));
+            edits.push(CanvasCmd::Seal);
+        }
+        ui.end_row();
 
-            ui.label("Show in unit");
-            let mut text = first
-                .custom_unit()
-                .or(first.unit().map(|u| u.symbol()))
-                .unwrap_or("")
-                .to_owned();
-            let field = egui::TextEdit::singleline(&mut text)
-                .hint_text("automatic")
-                .desired_width(140.0);
-            if ui.add(field).changed() {
-                apply(edits, state, |f| f.with_custom_unit(Some(text.clone())));
-            }
-            ui.end_row();
-        });
+        ui.label("Show in unit");
+        let mut text = first
+            .custom_unit()
+            .or(first.unit().map(|u| u.symbol()))
+            .unwrap_or("")
+            .to_owned();
+        let field = egui::TextEdit::singleline(&mut text)
+            .hint_text("automatic")
+            .desired_width(f32::INFINITY);
+        if widgets::edit(ui, theme, field).changed() {
+            apply(edits, state, |f| f.with_custom_unit(Some(text.clone())));
+        }
+        ui.end_row();
+    });
     ui.add_space(6.0);
     let overridden = formats.iter().any(|(_, f)| !f.is_default());
     if ui
-        .add_enabled(overridden, egui::Button::new("Reset to worksheet settings"))
+        .add_enabled_ui(overridden, |ui| {
+            widgets::secondary_button(ui, theme, "Reset to worksheet settings")
+        })
+        .inner
         .clicked()
     {
         apply(edits, state, |_| ResultFormat::default());

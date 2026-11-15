@@ -9,6 +9,7 @@ use opencalc_core::functions::{all, category, FunctionDef};
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::theme::type_size;
+use crate::widgets;
 
 /// Group order in the window.
 const GROUPS: [&str; 9] = [
@@ -45,7 +46,9 @@ pub fn show(ui: &mut Ui, state: &AppState, out: &mut Vec<CanvasCmd>) {
     let mut query: String = ui
         .data_mut(|d| d.get_temp::<String>(search_id))
         .unwrap_or_default();
-    ui.add(
+    widgets::edit(
+        ui,
+        &theme,
         egui::TextEdit::singleline(&mut query)
             .hint_text("Search functions")
             .desired_width(f32::INFINITY),
@@ -62,7 +65,7 @@ pub fn show(ui: &mut Ui, state: &AppState, out: &mut Vec<CanvasCmd>) {
     });
     if target.is_none() {
         ui.label(
-            RichText::new("Double-click a math region, then choose a function to add it.")
+            RichText::new("Edit a math region, then click a function to add it.")
                 .size(type_size::SMALL)
                 .color(theme.text_weak),
         );
@@ -86,15 +89,19 @@ pub fn show(ui: &mut Ui, state: &AppState, out: &mut Vec<CanvasCmd>) {
                     .color(theme.text_weak),
             );
             for f in items {
+                // Always drawn as a live control: greyed out, the whole list looked broken.
+                let tip = if target.is_some() {
+                    f.summary
+                } else {
+                    "Start editing a math region to add this function to it."
+                };
                 let row = ui
-                    .add_enabled(
-                        target.is_some(),
-                        egui::Button::new(RichText::new(f.signature).monospace())
+                    .add(
+                        egui::Button::new(RichText::new(f.signature).monospace().color(theme.text))
                             .frame(false)
                             .wrap_mode(egui::TextWrapMode::Truncate),
                     )
-                    .on_hover_text(f.summary)
-                    .on_disabled_hover_text(f.summary);
+                    .on_hover_text(tip);
                 if row.clicked() {
                     if let Some((id, source)) = &target {
                         out.push(CanvasCmd::Edit(Edit::SetMathSource {

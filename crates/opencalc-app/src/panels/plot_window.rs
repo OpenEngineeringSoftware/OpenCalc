@@ -10,6 +10,7 @@ use opencalc_core::edit::Edit;
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::theme::type_size;
+use crate::widgets;
 
 mod axes;
 mod series;
@@ -60,7 +61,9 @@ fn field(
             .color(state.theme.text_weak),
     );
     let mut buffer = text.to_owned();
-    let response = ui.add(
+    let response = widgets::edit(
+        ui,
+        &state.theme,
         egui::TextEdit::singleline(&mut buffer)
             .char_limit(opencalc_core::persist::MAX_TEXT_CHARS)
             .desired_width(f32::INFINITY),
@@ -79,29 +82,43 @@ fn field(
 /// A drop-down of `options`; returns the new choice when it changed.
 fn choose<T: Copy + PartialEq>(
     ui: &mut Ui,
+    theme: &crate::theme::Theme,
     salt: impl std::hash::Hash,
     current: T,
     options: &[T],
     text: &dyn Fn(T) -> String,
 ) -> Option<T> {
     let mut chosen = current;
-    egui::ComboBox::from_id_salt(salt)
-        .selected_text(text(current))
-        .width(150.0)
-        .show_ui(ui, |ui| {
+    widgets::dropdown(
+        ui,
+        theme,
+        salt,
+        &text(current),
+        ui.available_width(),
+        |ui| {
             for option in options {
                 ui.selectable_value(&mut chosen, *option, text(*option));
             }
-        });
+        },
+    );
     (chosen != current).then_some(chosen)
 }
 
-fn small(ui: &mut Ui, state: &AppState, text: &str) {
-    ui.label(
-        RichText::new(text)
-            .size(type_size::SMALL)
-            .color(state.theme.text_weak),
-    );
+/// A labelled drop-down on one row: the label in the shared label column, the list filling
+/// the rest. Returns the new choice when it changed.
+fn choose_row<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    state: &AppState,
+    label: &str,
+    salt: impl std::hash::Hash,
+    current: T,
+    options: &[T],
+    text: &dyn Fn(T) -> String,
+) -> Option<T> {
+    let theme = &state.theme;
+    widgets::property_row(ui, theme, label, |ui| {
+        choose(ui, theme, salt, current, options, text)
+    })
 }
 
 /// Fields for what a plot shows. Each change is an edit of the whole spec, built
@@ -114,9 +131,10 @@ fn plot_editor(
     out: &mut Vec<CanvasCmd>,
 ) {
     let polar = spec.options.kind == PlotKind::Polar;
-    small(ui, state, "Plot type");
-    if let Some(kind) = choose(
+    if let Some(kind) = choose_row(
         ui,
+        state,
+        "Plot type",
         ("plot-type", id.0),
         spec.options.kind,
         &PlotKind::ALL,
@@ -157,11 +175,14 @@ fn plot_editor(
         series::style(ui, state, id, spec, k, out);
     }
     ui.horizontal(|ui| {
-        if spec.series.len() < MAX_SERIES && ui.button("Add series").clicked() {
+        let theme = &state.theme;
+        if spec.series.len() < MAX_SERIES
+            && widgets::secondary_button(ui, theme, "Add series").clicked()
+        {
             let next = spec.series.len();
             send(out, id, spec.clone().with_series(next, ""));
         }
-        if spec.series.len() > 1 && ui.button("Remove last").clicked() {
+        if spec.series.len() > 1 && widgets::secondary_button(ui, theme, "Remove last").clicked() {
             let last = spec.series.len() - 1;
             send(out, id, spec.clone().without_series(last));
         }
@@ -197,8 +218,7 @@ fn plot_editor(
     }
     axes::show(ui, state, id, spec, out);
     ui.add_space(4.0);
-    if ui
-        .button("Explore this plot\u{2026}")
+    if widgets::secondary_button(ui, &state.theme, "Explore this plot\u{2026}")
         .on_hover_text("A larger window: hover for values, scroll to zoom, drag to pan")
         .clicked()
     {

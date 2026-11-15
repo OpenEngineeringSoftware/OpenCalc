@@ -9,6 +9,7 @@ use crate::app::AppState;
 use crate::commands::CommandId;
 use crate::icons;
 use crate::theme::metrics;
+use crate::widgets;
 
 /// What a dialog asks, after the Windows convention: an icon beside the question,
 /// and the buttons in a row at bottom right, the primary one first.
@@ -21,7 +22,6 @@ struct Layout<'a> {
     buttons: &'a [CommandId],
 }
 
-const BUTTON: egui::Vec2 = egui::vec2(88.0, 28.0);
 /// Every edge of the dialog sits on one margin; the icon gets its own column so the
 /// text always starts at the same x, however long it runs.
 const WIDTH: f32 = 440.0;
@@ -91,16 +91,11 @@ fn layout(ui: &mut egui::Ui, state: &AppState, out: &mut Commands, l: Layout) {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 for (i, &command) in l.buttons.iter().enumerate().rev() {
-                    let text = RichText::new(command.label());
-                    let button = if i == 0 {
-                        egui::Button::new(text.strong()).fill(theme.raised_high)
+                    let response = if i == 0 {
+                        widgets::primary_button(ui, &theme, command.label())
                     } else {
-                        egui::Button::new(text)
+                        widgets::secondary_button(ui, &theme, command.label())
                     };
-                    let response = ui.add_sized(BUTTON, button);
-                    if response.hovered() {
-                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                    }
                     if response.clicked() {
                         out.push(command);
                     }
