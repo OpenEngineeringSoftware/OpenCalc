@@ -31,6 +31,43 @@ pub struct Finding {
     pub range: Option<(usize, usize)>,
 }
 
+/// What to say about block `id`, one of the `regions` that define `name`: which definition
+/// is used and which is not. The last of them is the one used.
+pub fn redefinition_message(
+    ws: &Worksheet,
+    name: &str,
+    regions: &[RegionId],
+    id: RegionId,
+) -> String {
+    let summary = |ids: &[RegionId]| -> String {
+        let list: Vec<String> = ids
+            .iter()
+            .filter_map(|i| ws.region(*i))
+            .map(|r| format!("\"{}\"", r.summary()))
+            .collect();
+        list.join(", ")
+    };
+    match regions.split_last() {
+        Some((last, _)) if *last == id => {
+            let others: Vec<RegionId> = regions.iter().copied().filter(|o| *o != id).collect();
+            format!(
+                "'{name}' is also defined by {}. This one is the last, so it is the one used.",
+                summary(&others)
+            )
+        }
+        Some((last, _)) => format!(
+            "'{name}' is defined again by {}, which is the last, so that one is used. This one is not.",
+            summary(&[*last])
+        ),
+        None => format!("'{name}' is defined more than once"),
+    }
+}
+
+/// What to say about a block that evaluates `name` when nothing defines it.
+pub fn undefined_message(name: &str) -> String {
+    format!("'{name}' is not defined, so this only calculates the value. Use := to define it.")
+}
+
 /// Everything wrong with `ws`, in layout order. Blank math regions are fine.
 pub fn check(ws: &Worksheet) -> Vec<Finding> {
     let units = ws.units().unwrap_or_else(|_| UnitRegistry::builtin());
@@ -107,7 +144,7 @@ pub fn check(ws: &Worksheet) -> Vec<Finding> {
                         region: *id,
                         at: place(*id),
                         label: label(*id),
-                        message: format!("'{name}' is defined more than once; the last one wins"),
+                        message: redefinition_message(ws, name, regions, *id),
                         source,
                         range: None,
                     });
@@ -123,9 +160,7 @@ pub fn check(ws: &Worksheet) -> Vec<Finding> {
                     region: *region,
                     at: place(*region),
                     label: label(*region),
-                    message: format!(
-                        "'{name}' is not defined, so this only calculates the value; use := to define it"
-                    ),
+                    message: undefined_message(name),
                     source,
                     range: None,
                 });

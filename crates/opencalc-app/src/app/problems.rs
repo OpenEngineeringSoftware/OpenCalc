@@ -2,25 +2,14 @@
 //! and says nothing; the Properties panel gives the reasons for the selected block, and
 //! the Check window lists them for the whole worksheet.
 
-use opencalc_core::check::{Finding, Severity};
+use opencalc_core::check::{redefinition_message, undefined_message, Finding, Severity};
 use opencalc_core::document::{RegionId, RegionKind};
 use opencalc_core::eval::Warning;
 
 use super::state::AppState;
 use crate::canvas::adapt::rect_of;
 use crate::canvas::page_marks::notes;
-use crate::canvas::references::summary;
 use crate::sheet::OpenSheet;
-
-/// The names of the blocks that define the same name, for a sentence.
-fn named(sheet: &OpenSheet, ids: &[RegionId]) -> String {
-    let list: Vec<String> = ids
-        .iter()
-        .filter_map(|id| sheet.doc.region(*id))
-        .map(|r| format!("\u{201c}{}\u{201d}", summary(r)))
-        .collect();
-    list.join(", ")
-}
 
 /// Everything to say about block `id`, most serious first: an error in what it calculates,
 /// a warning about its names, and where it sits on the page.
@@ -45,24 +34,11 @@ pub fn of_block(state: &AppState, id: RegionId) -> Vec<String> {
         for w in &state.output.warnings {
             match w {
                 Warning::Redefinition { name, regions } if regions.contains(&id) => {
-                    let others: Vec<RegionId> =
-                        regions.iter().copied().filter(|o| *o != id).collect();
-                    if regions.last() == Some(&id) {
-                        out.push(format!(
-                            "\u{2018}{name}\u{2019} is also defined by {}. This one is the last, so it is the one used.",
-                            named(sheet, &others)
-                        ));
-                    } else {
-                        let last = regions.last().copied().into_iter().collect::<Vec<_>>();
-                        out.push(format!(
-                            "\u{2018}{name}\u{2019} is defined again by {}, which is the last, so that one is used. This one is not.",
-                            named(sheet, &last)
-                        ));
-                    }
+                    out.push(redefinition_message(&sheet.doc, name, regions, id));
                 }
-                Warning::UndefinedEvaluation { name, region } if *region == id => out.push(format!(
-                    "\u{2018}{name}\u{2019} is not defined, so this only calculates the value. Use := to define it."
-                )),
+                Warning::UndefinedEvaluation { name, region } if *region == id => {
+                    out.push(undefined_message(name));
+                }
                 _ => {}
             }
         }

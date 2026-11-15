@@ -218,6 +218,32 @@ pub struct Region {
     pub z: i32,
 }
 
+/// The longest a block's summary is, in characters.
+const SUMMARY_CHARS: usize = 24;
+
+impl Region {
+    /// A few words that name the block: its label, else the start of what it holds.
+    pub fn summary(&self) -> String {
+        let said = if self.label.trim().is_empty() {
+            match &self.kind {
+                RegionKind::Math(m) => m.source().lines().next().unwrap_or("").to_owned(),
+                RegionKind::Text { text } => text.lines().next().unwrap_or("").to_owned(),
+                RegionKind::Area { title } => title.clone(),
+                other => other.label().to_owned(),
+            }
+        } else {
+            self.label.clone()
+        };
+        let said = said.trim();
+        if said.chars().count() > SUMMARY_CHARS {
+            let cut: String = said.chars().take(SUMMARY_CHARS - 1).collect();
+            format!("{cut}\u{2026}")
+        } else {
+            said.to_owned()
+        }
+    }
+}
+
 fn is_zero(z: &i32) -> bool {
     *z == 0
 }

@@ -12,7 +12,7 @@ use eframe::egui::{
     pos2, Align2, Color32, CursorIcon, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Ui,
     Vec2,
 };
-use opencalc_core::document::{Region, RegionId, RegionKind};
+use opencalc_core::document::{Region, RegionId};
 use opencalc_core::eval::References;
 
 use super::adapt::{rect_of, Sizes};
@@ -28,8 +28,6 @@ const SOURCE: Color32 = Color32::from_rgb(0, 136, 120);
 const USER: Color32 = Color32::from_rgb(138, 84, 200);
 /// The most chips shown at one edge; the rest are counted.
 const MAX_CHIPS: usize = 4;
-/// The longest a chip's name of a block is, in characters.
-const NAME_CHARS: usize = 24;
 const CHIP_HEIGHT: f32 = 22.0;
 const CHIP_GAP: f32 = 4.0;
 
@@ -73,26 +71,7 @@ pub fn related(refs: &References, selection: &[RegionId]) -> Vec<(RegionId, Role
 
 /// A few words that name a block: its label, else what it holds.
 pub fn summary(r: &Region) -> String {
-    let said = if r.label.trim().is_empty() {
-        match &r.kind {
-            RegionKind::Math(m) => m.source().lines().next().unwrap_or("").to_owned(),
-            RegionKind::Text { text } => text.lines().next().unwrap_or("").to_owned(),
-            RegionKind::Area { title } => title.clone(),
-            RegionKind::Plot(_) => "Plot".to_owned(),
-            RegionKind::Table(_) => "Table".to_owned(),
-            RegionKind::Picture(_) => "Picture".to_owned(),
-            RegionKind::Shape(_) => "Shape".to_owned(),
-        }
-    } else {
-        r.label.clone()
-    };
-    let said = said.trim();
-    if said.chars().count() > NAME_CHARS {
-        let cut: String = said.chars().take(NAME_CHARS - 1).collect();
-        format!("{cut}\u{2026}")
-    } else {
-        said.to_owned()
-    }
+    r.summary()
 }
 
 /// A chip on the screen: where it is, and the block it takes you to.
@@ -274,7 +253,7 @@ pub fn click(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opencalc_core::document::{Point, Worksheet};
+    use opencalc_core::document::{Point, RegionKind, Worksheet};
     use opencalc_core::edit::Edit;
 
     fn sheet(sources: &[&str]) -> (Worksheet, Vec<RegionId>) {
@@ -318,7 +297,7 @@ mod tests {
         let (w, id) = sheet(&["F := 10 kN", "a_very_long_name := 1 + 2 + 3 + 4 + 5 + 6"]);
         assert_eq!(summary(w.region(id[0]).unwrap()), "F := 10 kN");
         let long = summary(w.region(id[1]).unwrap());
-        assert_eq!(long.chars().count(), NAME_CHARS);
+        assert_eq!(long.chars().count(), 24);
         assert!(long.ends_with('\u{2026}'));
         let mut r = w.region(id[0]).unwrap().clone();
         r.label = "Load".into();

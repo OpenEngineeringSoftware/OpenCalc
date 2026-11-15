@@ -98,7 +98,14 @@ fn a_warning_alone_still_exits_1() {
     let out = run(&[&f], &[]);
     assert_eq!(out.status.code(), Some(1));
     let s = text(&out.stdout);
-    assert!(s.contains("warning: 'a' is defined more than once"), "{s}");
+    assert!(
+        s.contains("warning: 'a' is defined again by \"a := 2\""),
+        "{s}"
+    );
+    assert!(
+        s.contains("This one is the last, so it is the one used"),
+        "{s}"
+    );
     assert!(s.contains("0 error(s), 2 warning(s)"), "{s}");
 }
 
