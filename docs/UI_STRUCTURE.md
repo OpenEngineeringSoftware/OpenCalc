@@ -87,6 +87,12 @@ unit-definition form and the modal save/export confirmations.
   top of the Pages tab; they act on the page in view.
 - Draft view (the page with working feedback) and Render view (the page as it exports,
   read-only) are one toggle: the Render button in the Page group and the status bar.
+- Draft view's feedback appears only for a reason: a block outside the margins or across
+  a page edge is outlined and says so; with something selected, the blocks it reads from
+  (solid teal outline, "source") and the blocks that read from it (dashed violet, "uses
+  this") are marked, and one that is off the screen is a chip at the top or bottom edge
+  that scrolls to it. Direct references only, from the evaluator's own rule (the last
+  definition of a name is the one read).
 - The variable registry is a **left dock list**; document properties are the Properties
   panel with nothing selected.
 - Template view and Document view are a view switch in the status bar and the ribbon's

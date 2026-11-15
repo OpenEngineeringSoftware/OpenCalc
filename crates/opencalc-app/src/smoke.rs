@@ -46,6 +46,7 @@ mod plot_view;
 mod plots;
 mod properties;
 mod recent;
+mod references;
 mod render;
 mod rich_text;
 mod shapes;

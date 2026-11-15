@@ -16,9 +16,11 @@ mod node;
 mod plan;
 mod plot;
 mod program;
+mod refs;
 mod undefined;
 
 pub use plot::{PlotData, PlotSeries};
+pub use refs::{references, References};
 
 use graph::tarjan;
 use meter::Meter;

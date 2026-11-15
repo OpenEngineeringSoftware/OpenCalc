@@ -150,12 +150,16 @@ impl App {
         let paper = crate::theme::Theme::paper();
         let headers = state.sheets[sheet].doc.headers().clone();
         let title = state.sheets[sheet].doc.title().to_owned();
+        // Who reads what is worked out only while something is selected in Draft view.
+        let refs = (!state.render && !state.sheets[sheet].canvas.selection.is_empty())
+            .then(|| state.sheets[sheet].doc.references());
         let env = canvas::Env {
             theme: &state.theme,
             paper: &paper,
             page: state.sheets[sheet].doc.page(),
             headers: &headers,
             min_pages: state.sheets[sheet].doc.pages(),
+            refs: refs.as_ref(),
             title: &title,
             output: &state.output,
             stale: state.results_stale(),

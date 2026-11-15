@@ -179,6 +179,18 @@ fn note_pictures() {
     h.app.recalculate();
     h.settle();
     save(&dir, "30-notes-draft", &capture(&mut h));
+    // Select the stress: what it reads from and what reads it are marked.
+    let sigma = h
+        .sheet()
+        .doc
+        .regions()
+        .iter()
+        .find(|r| matches!(&r.kind, RegionKind::Math(m) if m.source().starts_with("\u{3c3} :=")))
+        .map(|r| r.id)
+        .expect("the stress region");
+    h.app.state.sheets[0].canvas.selection = vec![sigma];
+    save(&dir, "32-references", &capture(&mut h));
+    h.app.state.sheets[0].canvas.selection.clear();
     h.command(CommandId::ViewRender);
     save(&dir, "31-notes-render", &capture(&mut h));
 }

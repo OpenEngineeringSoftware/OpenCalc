@@ -122,6 +122,7 @@ pub fn render_pages(
         page: setup,
         headers: doc.headers(),
         min_pages: doc.pages(),
+        refs: None,
         title: doc.title(),
         output: source.output,
         stale: false,
