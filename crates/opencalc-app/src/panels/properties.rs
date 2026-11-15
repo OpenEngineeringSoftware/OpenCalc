@@ -1,4 +1,4 @@
-//! The Properties panel: a side panel at the right of the page with up to three tabs: the
+//! The Properties panel: a side panel at the right of the page with three tabs: the
 //! settings of the selected block (math, shape, plot, table, picture or text), the
 //! worksheet's own settings, and its problems. It shares the window with the page instead
 //! of floating over it, so nothing it shows hides the worksheet, and it can be made wider
@@ -23,6 +23,9 @@ pub enum Kind {
     Worksheet,
     /// The worksheet's problems.
     Problems,
+    /// The block tab with no block to show: nothing is selected, or what is has no settings
+    /// in common.
+    Nothing,
     Math,
     Shape,
     Plot,
@@ -36,6 +39,7 @@ impl Kind {
         match self {
             Kind::Worksheet => "Worksheet",
             Kind::Problems => "Problems",
+            Kind::Nothing => "Element",
             Kind::Math => "Math",
             Kind::Shape => "Shape",
             Kind::Plot => "Plot",
@@ -65,14 +69,10 @@ pub fn wanted(state: &AppState) -> Option<Kind> {
     }
 }
 
-/// The tab that shows: the one chosen, except that the block tab has nothing to show
-/// when no block with settings is selected, so the worksheet's shows instead (and the
-/// block tab is there again, still chosen, when one is selected).
+/// The tab that shows: the one chosen. Nothing but a click, Run checks or Page setup
+/// changes it.
 pub fn shown_tab(state: &AppState) -> PropertiesTab {
-    match state.properties_tab {
-        PropertiesTab::Block if wanted(state).is_none() => PropertiesTab::Worksheet,
-        tab => tab,
-    }
+    state.properties_tab
 }
 
 /// What the panel shows right now. `None` when it is closed.
@@ -81,7 +81,7 @@ pub fn visible(state: &AppState) -> Option<Kind> {
         return None;
     }
     Some(match shown_tab(state) {
-        PropertiesTab::Block => wanted(state).unwrap_or(Kind::Worksheet),
+        PropertiesTab::Block => wanted(state).unwrap_or(Kind::Nothing),
         PropertiesTab::Worksheet => Kind::Worksheet,
         PropertiesTab::Problems => Kind::Problems,
     })
@@ -114,6 +114,7 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
                     problems(ui, state);
                     match kind {
                         Kind::Problems => {}
+                        Kind::Nothing => nothing(ui, state),
                         Kind::Worksheet => document_panel::body(ui, state, cmds, out),
                         Kind::Math => math_panel::body(ui, state, out),
                         Kind::Shape => shape_controls::body(ui, state, cmds, out),
@@ -151,9 +152,31 @@ fn problems(ui: &mut egui::Ui, state: &AppState) {
     ui.add_space(8.0);
 }
 
+/// The block tab when there is no block to show settings for.
+fn nothing(ui: &mut egui::Ui, state: &AppState) {
+    let weak = state.theme.text_weak;
+    let selected = state
+        .active_sheet()
+        .is_some_and(|s| !s.canvas.selection.is_empty());
+    let (head, hint) = if selected {
+        (
+            "No settings in common.",
+            "The selected elements are of different kinds, or have no settings of their own.",
+        )
+    } else {
+        (
+            "No element selected.",
+            "Select an element on the page to see its settings here.",
+        )
+    };
+    ui.label(RichText::new(head).size(type_size::BODY));
+    ui.add_space(2.0);
+    ui.label(RichText::new(hint).size(type_size::SMALL).color(weak));
+}
+
 /// The panel's one top row, as in the left panel: the tabs, and the close button at the
-/// right. The first tab, when something with settings is selected, is named for it (Math,
-/// Shape, Plot, ...). Then the worksheet's, and its problems with how many there are.
+/// right. The first tab is the selected block's (named Math, Shape, Plot, ... or Element
+/// when there is none), then the worksheet's, and its problems with how many there are.
 fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
     let theme = state.theme;
     let (errors, warnings) = state.problem_counts();
@@ -161,10 +184,10 @@ fn tabs(ui: &mut egui::Ui, state: &AppState, cmds: &mut Commands) {
         0 => "Problems".to_owned(),
         n => format!("Problems {n}"),
     };
-    let mut list = Vec::new();
-    if let Some(kind) = wanted(state) {
-        list.push((kind.title().to_owned(), PropertiesTab::Block));
-    }
+    // The first tab is always there, so the strip does not change as things are selected;
+    // it is named for what is selected, else "Element".
+    let block = wanted(state).unwrap_or(Kind::Nothing);
+    let mut list = vec![(block.title().to_owned(), PropertiesTab::Block)];
     list.push(("Worksheet".to_owned(), PropertiesTab::Worksheet));
     list.push((problems, PropertiesTab::Problems));
     let shown = shown_tab(state);

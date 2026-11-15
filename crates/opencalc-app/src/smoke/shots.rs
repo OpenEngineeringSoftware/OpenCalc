@@ -217,6 +217,12 @@ fn note_pictures() {
     h.command(CommandId::PropertiesShow(
         crate::commands::PropertiesTab::Worksheet,
     ));
+    // Nothing selected: the first tab says so.
+    h.app.state.sheets[0].canvas.selection.clear();
+    h.command(CommandId::PropertiesShow(
+        crate::commands::PropertiesTab::Block,
+    ));
+    save(&dir, "37-no-element", &capture(&mut h));
     // A text block: only its two sides can be pulled.
     let note = h.app.state.sheets[0].add(
         RegionKind::Text {

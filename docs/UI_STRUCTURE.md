@@ -30,13 +30,13 @@ hand column; the first "yes" decides.
 | **Dialog** (a window) | A decision the app needs before going on (unsaved changes, export anyway), and preferences that are about the app, not the worksheet (Options, Keyboard shortcuts, About) | Does the app need an answer, or is it not about this worksheet? |
 | **Status bar** | State (calculated, page n of m, problems) and view toggles | Is it a fact or a view switch? |
 
-**The Properties panel has up to three tabs, and the person chooses between them.** Selecting
+**The Properties panel has three tabs, and the person chooses between them.** Selecting
 something never opens the panel or switches the tab (it would keep changing under the
-pointer); the one exception is that a tab with nothing to show is replaced by the worksheet's.
+pointer). The first tab is always there and is the one the panel opens on.
 
 | Tab | Shows |
 |---|---|
-| The block's (named Math, Shape, Plot, Table, Picture or Text; there only while such a block is selected) | That block's settings. For math: how its result is shown (notation, decimals, unit), each an override of the worksheet's that can be left at "Worksheet" |
+| The block's (named Math, Shape, Plot, Table, Picture or Text for what is selected, else Element) | That block's settings, or "No element selected". For math: how its result is shown (notation, decimals, unit), each an override of the worksheet's that can be left at "Worksheet" |
 | Worksheet | Paper and margins, background, unit system, the default notation and decimals, headers and footers |
 | Problems | What is wrong in the worksheet, each with the block it is about; Run checks opens it |
 

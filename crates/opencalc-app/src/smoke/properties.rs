@@ -85,23 +85,34 @@ fn selecting_never_opens_the_panel_or_switches_its_tab() {
 }
 
 #[test]
-fn the_block_tab_is_only_there_with_a_block_and_is_remembered() {
+fn the_block_tab_is_always_first_and_says_so_when_nothing_is_selected() {
     let mut h = Harness::new();
     h.settle();
+    h.command(CommandId::ViewProperties);
+    assert_eq!(
+        h.app.state.properties_tab,
+        PropertiesTab::Block,
+        "the first tab to start with"
+    );
+    assert_eq!(visible(&h.app.state), Some(Kind::Nothing));
     let plot = add(&mut h, RegionKind::plot());
-    select(&mut h, &[plot]);
-    h.command(CommandId::PropertiesShow(PropertiesTab::Block));
-    assert_eq!(visible(&h.app.state), Some(Kind::Plot));
-    // Nothing selected: no block tab, so the worksheet tab shows, but the choice is kept.
-    select(&mut h, &[]);
-    assert_eq!(shown_tab(&h.app.state), PropertiesTab::Worksheet);
-    assert_eq!(h.app.state.properties_tab, PropertiesTab::Block);
     select(&mut h, &[plot]);
     assert_eq!(
         visible(&h.app.state),
         Some(Kind::Plot),
-        "back on the block tab"
+        "the same tab, now with something"
     );
+    select(&mut h, &[]);
+    assert_eq!(visible(&h.app.state), Some(Kind::Nothing));
+    // Mixed kinds have nothing in common to show, and the tab says that, not "Worksheet".
+    let text = add(&mut h, RegionKind::Text { text: "n".into() });
+    select(&mut h, &[plot, text]);
+    assert_eq!(visible(&h.app.state), Some(Kind::Nothing));
+    // Choosing the worksheet tab keeps it, whatever is selected after.
+    h.command(CommandId::PropertiesShow(PropertiesTab::Worksheet));
+    select(&mut h, &[plot]);
+    assert_eq!(shown_tab(&h.app.state), PropertiesTab::Worksheet);
+    assert_eq!(visible(&h.app.state), Some(Kind::Worksheet));
 }
 
 #[test]

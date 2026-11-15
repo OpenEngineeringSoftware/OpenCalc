@@ -38,9 +38,9 @@ impl DockTab {
 /// own settings, or its problems. A person chooses; selecting something never switches it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PropertiesTab {
-    /// The selected block's settings (there is no such tab when nothing has any).
-    Block,
+    /// The selected block's settings, or a note that there is no block to show them for.
     #[default]
+    Block,
     Worksheet,
     Problems,
 }
