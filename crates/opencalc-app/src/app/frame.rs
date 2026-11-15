@@ -163,7 +163,7 @@ impl App {
             show_grid: state.show_grid,
             snap: state.snap,
             text_box_focus: state.text_box_focus,
-            draft: state.draft,
+            render: state.render,
             found: &found,
         };
         let open = &mut state.sheets[sheet];

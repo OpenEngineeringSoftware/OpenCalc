@@ -85,8 +85,8 @@ unit-definition form and the modal save/export confirmations.
 
 - Pages are added, moved and removed from the ribbon's Page group and the buttons at the
   top of the Pages tab; they act on the page in view.
-- Draft view (continuous flow, the margins between pages cut) and Page view are a View-tab
-  switch.
+- Draft view (the page with working feedback) and Render view (the page as it exports,
+  read-only) are one toggle: the Render button in the Page group and the status bar.
 - The variable registry is a **left dock list**; document properties are the Properties
   panel with nothing selected.
 - Template view and Document view are a view switch in the status bar and the ribbon's

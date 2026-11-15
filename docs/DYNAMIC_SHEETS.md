@@ -141,7 +141,7 @@ one Template view, with a repeating section being a template plus a driver.]
 - **Add, move and remove page** are the page controls (a manual page break was tried as a section break and removed).
 - A region crossing a page edge is warned about with "move to next page". [open: warn or
   move automatically; start with the warning]
-- Document view can switch between Page view and Continuous view.
+- Draft and Render view both show the pages; Render is the page as it exports.
 
 ## 6. Repeating sections
 
@@ -209,7 +209,7 @@ Each phase lands on its own branch and is useful alone.
 |---|---|---|---|
 | 1 | **Done.** Make the current model visible: page numbers, shaded gap, "Page n of m"; straddle warning. Adding, moving and removing pages is built; section breaks were built and removed | S to M | Independent of the rest |
 | 2 | Variable registry, Properties, field resolver, Variables panel, recall rules | L | Replaces the header token code |
-| 3 | **Not done.** A Draft view exists; sections (section breaks) were built and removed. Not done: Template and Document views, layout templates | L | The model change; no repeating yet |
+| 3 | **Not done.** Draft and Render views exist; sections (section breaks) were built and removed. Not done: Template and Document views, layout templates | L | The model change; no repeating yet |
 | 4 | Scoped evaluation, driver table, Repeating sections, instance stepper | L | The evaluator change |
 | 5 | Collections and fan-in, `max_at`, failed-instance handling | M | |
 | 6 | Export and headers per instance; range driver, Excel import | M | |
@@ -235,11 +235,11 @@ Each phase lands on its own branch and is useful alone.
 Pages are plain: add, move and remove (`FILE_FORMAT.md` 6b). A page holds the blocks whose
 top is on it, so moving a page moves its blocks, and removing a page removes them.
 `Edit::SetPages`, with `Edit::ShiftRegions` and `Edit::DeleteRegions` in one batch, make
-each one undo step. Draft view runs the pages on with the margins between them cut.
+each one undo step. One button switches Draft view (the page with working feedback: grid, margin box, page labels, straddle warning, selection) and Render view (the page as the PDF prints it, read-only). The earlier continuous view with the margins cut was dropped.
 
 **Section breaks were built (2026-11-14) and removed.** A break was a blue line with its
 own name and headers, dragged live between two pages. It cost a layout of its own in
-Draft view, a marker the pointer had to compete with, and a place in the Properties
+the continuous view, a marker the pointer had to compete with, and a place in the Properties
 panel, for a feature the first users of the app did not need. The sections of this design
 (a named run of pages, Fixed or Repeating) are still the proposal; if they return, they
 should be a list of named runs of pages, not a line drawn on a page.

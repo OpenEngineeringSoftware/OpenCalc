@@ -12,7 +12,6 @@ pub mod align;
 mod chrome;
 mod editor;
 mod errors;
-pub mod flow;
 mod grid;
 pub mod grip;
 pub mod hit;
@@ -65,8 +64,9 @@ pub struct Env<'a> {
     pub snap: bool,
     /// A text box elsewhere in the window (the Functions search) holds the keyboard.
     pub text_box_focus: bool,
-    /// Draft View: one continuous sheet, no page edges or margin box.
-    pub draft: bool,
+    /// Render View: only what the export prints. No grid, margin box, labels,
+    /// warnings, selection or insertion point, and nothing can be edited.
+    pub render: bool,
     /// Regions that hold matches for the open Find window.
     pub found: &'a crate::app::finding::Found,
 }
@@ -178,6 +178,19 @@ impl CanvasUi {
         self.sizes.retain(|id, _| exists(id));
     }
 
+    /// Let go of the selection and of anything being edited or drawn, as when Render view
+    /// takes over: none of it is shown there.
+    pub fn leave_editing(&mut self) {
+        self.selection.clear();
+        self.editing = None;
+        self.field = None;
+        self.unit_edit = None;
+        self.text_sel = None;
+        self.pen = None;
+        self.armed = false;
+        self.cancel_gesture();
+    }
+
     /// Drop any drag in progress (after undo or redo changed the document under it).
     pub fn cancel_gesture(&mut self) {
         self.drag = None;
@@ -231,17 +244,12 @@ pub fn show(
         page::content_bottom(regions, &st.sizes),
         env.min_pages,
     );
-    // Draft view cuts each page down to its content; every position below goes through
-    // the view, so this is all it takes for painting and the pointer to agree.
-    view.flow = env
-        .draft
-        .then(|| flow::Flow::build(&env.page, regions, &st.sizes, pages));
     pointer::navigate(ui, &resp, origin, view);
     st.snapper = view::Snapper::new(st.grid.step(), &env.page);
 
     // The pages, and the grid inside their margins.
     for page in page::paint(&painter, rect, view, origin, &env.page, pages, env) {
-        if env.show_grid {
+        if env.show_grid && !env.render {
             let on_page = painter.with_clip_rect(page.area.intersect(rect));
             grid::grid(&on_page, page.area, view, page.anchor, env.paper, st.grid);
         }
@@ -263,6 +271,16 @@ pub fn show(
         }
     }
 
+    let middle = view.screen_to_doc(rect.center(), origin).y;
+    if env.render {
+        // The page as it prints: no marks of any kind, and nothing to click.
+        return CanvasOut {
+            cmds,
+            response: resp,
+            viewport: rect,
+            page: (page::page_at(&env.page, middle, pages) + 1, pages),
+        };
+    }
     page_marks::paint(&painter, env, regions, &st.sizes, view, origin, pages);
     chrome::selection(&painter, env.paper, regions, view, origin, st);
 
@@ -339,7 +357,6 @@ pub fn show(
         FontId::proportional(type_size::SMALL),
         theme.text_weak,
     );
-    let middle = view.screen_to_doc(rect.center(), origin).y;
     CanvasOut {
         cmds,
         response: resp,

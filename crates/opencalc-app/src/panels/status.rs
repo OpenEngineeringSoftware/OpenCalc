@@ -114,18 +114,20 @@ pub fn show(ui: &mut Ui, state: &AppState, out: &mut Commands) {
                 out.push(CommandId::ZoomTo(value.round() as u16));
             }
             ui.add_space(8.0);
-            // Right to left, so Draft View is placed first and Page View lands left of it.
-            for (command, on) in [
-                (CommandId::ViewDraftView, state.draft),
-                (CommandId::ViewPageView, !state.draft),
-            ] {
+            let command = CommandId::ViewRender;
+            {
                 let look = Look {
                     enabled: true,
-                    active: on,
+                    active: state.render,
                 };
                 let width = w::small_width(ui, true, Some(command.label()));
                 let label = Some(command.label());
                 let button = w::small_button(ui, &theme, look, Some(command.icon()), label, width);
+                let button = button.on_hover_text(if state.render {
+                    "Render view: the page as it will print. Click for Draft view."
+                } else {
+                    "Draft view. Click for Render view: the page as it will print."
+                });
                 if button.clicked() {
                     out.push(command);
                 }

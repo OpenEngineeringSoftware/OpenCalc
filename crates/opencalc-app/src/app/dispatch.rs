@@ -457,17 +457,17 @@ mod tests {
     }
 
     #[test]
-    fn page_setup_opens_the_panel_and_draft_view_toggles() {
+    fn page_setup_opens_the_panel_and_render_view_toggles() {
         let mut s = state();
         assert!(!s.properties_open);
         run(&mut s, CommandId::DocPageSetup);
         assert!(s.properties_open);
         run(&mut s, CommandId::ViewProperties);
         assert!(!s.properties_open, "the same command closes it");
-        run(&mut s, CommandId::ViewDraftView);
-        assert!(s.draft);
-        run(&mut s, CommandId::ViewPageView);
-        assert!(!s.draft);
+        run(&mut s, CommandId::ViewRender);
+        assert!(s.render);
+        run(&mut s, CommandId::ViewRender);
+        assert!(!s.render, "the same command goes back to Draft view");
     }
 
     #[test]

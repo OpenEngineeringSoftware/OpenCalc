@@ -78,7 +78,6 @@ pub fn fit_width(setup: &PageSetup, viewport: Vec2) -> CanvasView {
     CanvasView {
         zoom,
         offset: Vec2::new((viewport.x - w * zoom) / 2.0, FIT_MARGIN),
-        flow: None,
     }
 }
 
@@ -196,75 +195,11 @@ pub fn margin_box(page: Rect, margin: f32) -> Rect {
     page.shrink(margin.min(page.width().min(page.height()) / 2.0))
 }
 
-/// The height of a page's text area, inside the top and bottom margins.
-pub fn text_height(setup: &PageSetup) -> f32 {
-    (setup.size().1 - 2.0 * setup.margin()).max(0.0)
-}
-
 /// One page's text area on the screen, and where its grid lattice starts.
 pub struct Drawn {
-    /// Inside the margins: what the grid is clipped to. In draft view, the width of
-    /// the margin box and the height of the page's slice.
+    /// Inside the margins: what the grid is clipped to.
     pub area: Rect,
     pub anchor: Pos2,
-}
-
-/// Draft view: one continuous sheet, each page cut down to where it has content, a
-/// shaded break line between pages, and the margins drawn down both sides.
-fn paint_draft(
-    painter: &Painter,
-    viewport: Rect,
-    view: &CanvasView,
-    origin: Pos2,
-    setup: &PageSetup,
-    env: &Env,
-) -> Vec<Drawn> {
-    let Some(flow) = &view.flow else {
-        return Vec::new();
-    };
-    let (w, _) = setup.size();
-    let margin = setup.margin();
-    let at = |x: f32, flat: f32| view.flat_to_screen(Pos2::new(x, flat), origin);
-    let sheet = Rect::from_min_max(at(0.0, 0.0), at(w, flow.height()));
-    if !sheet.intersects(viewport) {
-        return Vec::new();
-    }
-    let shadow = Shadow {
-        offset: [0, 2],
-        blur: 8,
-        spread: 0,
-        color: Color32::from_black_alpha(90),
-    };
-    painter.add(shadow.as_shape(sheet, 0.0));
-    paint_paper(painter, sheet, view.zoom, setup, false);
-    let line = Stroke::new(1.0_f32, env.paper.border);
-    let dashed = |points: [Pos2; 2]| Shape::dashed_line(&points, line, 5.0, 4.0);
-    let stride = setup.size().1 + GAP;
-    let mut drawn = Vec::new();
-    for k in 0..flow.len() {
-        let Some(slice) = flow.slice(k) else { continue };
-        let top = slice.flat;
-        let bottom = slice.flat + (slice.end - slice.start);
-        // The side margins, down every page's slice. They are what content is laid out
-        // against. The top and bottom margins frame a whole sheet and hold its header
-        // and footer, so they belong to page view; here a page is cut to its content
-        // and the break lines show where one ends and the next begins.
-        painter.extend(dashed([at(margin, top), at(margin, bottom)]));
-        painter.extend(dashed([at(w - margin, top), at(w - margin, bottom)]));
-        let page_top = k as f32 * stride;
-        // The grid runs up through the break line above, so no bare band of paper sits
-        // between one page's grid and the next.
-        let grid_top = if k == 0 {
-            top
-        } else {
-            top - super::flow::BREAK
-        };
-        drawn.push(Drawn {
-            area: Rect::from_min_max(at(margin, grid_top), at(w - margin, bottom)),
-            anchor: view.doc_to_screen(Pos2::new(margin, page_top + margin), origin),
-        });
-    }
-    drawn
 }
 
 /// Draw the pages that are visible in `viewport`, and say where each page's text area
@@ -279,9 +214,6 @@ pub fn paint(
     env: &Env,
 ) -> Vec<Drawn> {
     let paper = env.paper;
-    if env.draft {
-        return paint_draft(painter, viewport, view, origin, setup, env);
-    }
     let mut drawn = Vec::new();
     for k in 0..count {
         let screen = view.rect_to_screen(page_rect(setup, k), origin);
@@ -297,17 +229,19 @@ pub fn paint(
         painter.add(shadow.as_shape(screen, 0.0));
         paint_paper(painter, screen, view.zoom, setup, false);
         header_footer(painter, screen, view.zoom, setup, env, k, count);
-        // The margin box, dashed, so the text area is plain to see.
         let inner = view.rect_to_screen(margin_box(page_rect(setup, k), setup.margin()), origin);
-        let corners = [
-            inner.left_top(),
-            inner.right_top(),
-            inner.right_bottom(),
-            inner.left_bottom(),
-            inner.left_top(),
-        ];
-        let stroke = Stroke::new(1.0_f32, paper.border);
-        painter.extend(Shape::dashed_line(&corners, stroke, 5.0, 4.0));
+        if !env.render {
+            // The margin box, dashed, so the text area is plain to see.
+            let corners = [
+                inner.left_top(),
+                inner.right_top(),
+                inner.right_bottom(),
+                inner.left_bottom(),
+                inner.left_top(),
+            ];
+            let stroke = Stroke::new(1.0_f32, paper.border);
+            painter.extend(Shape::dashed_line(&corners, stroke, 5.0, 4.0));
+        }
         drawn.push(Drawn {
             area: inner,
             anchor: inner.min,

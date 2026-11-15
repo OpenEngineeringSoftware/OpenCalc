@@ -81,21 +81,6 @@ fn going_to_a_page_scrolls_it_to_the_top_of_the_view() {
 }
 
 #[test]
-fn going_to_a_page_works_in_draft_view_too() {
-    let mut h = three_pages();
-    h.command(CommandId::ViewDraftView);
-    h.command(CommandId::GoToPage(2));
-    // The break line above page 3 is what comes into view, and page 3's content is
-    // directly under it.
-    let region = h.sheet().doc.regions().last().unwrap().id;
-    let y = h.screen_centre(region).y - h.app.state.viewport.min.y;
-    assert!(
-        y > 0.0 && y < 300.0,
-        "page 3's content is near the top: {y}"
-    );
-}
-
-#[test]
 fn the_navigation_command_closes_and_reopens_the_panel() {
     let mut h = three_pages();
     let with = h.app.state.viewport.min.x;

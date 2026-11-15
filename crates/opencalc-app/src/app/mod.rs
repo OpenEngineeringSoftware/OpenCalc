@@ -25,6 +25,7 @@ mod options;
 pub(crate) mod page_thumbs;
 mod pages;
 mod recovery;
+mod render;
 mod state;
 mod templates;
 pub mod thumbs;

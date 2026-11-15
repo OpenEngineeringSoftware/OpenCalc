@@ -47,8 +47,7 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
         DocPageUp => super::pages::move_page(state, -1),
         DocPageDown => super::pages::move_page(state, 1),
         DocPageRemove => super::pages::remove_page(state),
-        ViewPageView => state.draft = false,
-        ViewDraftView => state.draft = true,
+        ViewRender => super::render::toggle(state),
         // The left panel's commands are view commands too.
         _ => return super::dock::dispatch_dock(state, command),
     }

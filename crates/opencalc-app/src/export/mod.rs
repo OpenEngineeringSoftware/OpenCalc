@@ -129,7 +129,7 @@ pub fn render_pages(
         show_grid: false,
         snap: false,
         text_box_focus: false,
-        draft: false,
+        render: true,
         found: &found,
     };
     let mut session = Session::new(scale);

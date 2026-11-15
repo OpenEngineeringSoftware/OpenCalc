@@ -255,7 +255,7 @@ fn view() -> Tab {
                         CommandId::DocPageDown,
                         CommandId::DocPageRemove,
                     ]),
-                    stack(&[CommandId::ViewPageView, CommandId::ViewDraftView]),
+                    Column::Large(it(CommandId::ViewRender)),
                 ],
             ),
             panel(

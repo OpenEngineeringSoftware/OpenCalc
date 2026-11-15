@@ -74,8 +74,9 @@ pub struct AppState {
     pub text_box_focus: bool,
     /// A short note for the status bar ("Saved ..."), and when it was made.
     pub notice: Option<(String, std::time::Instant)>,
-    /// Draft View (one continuous sheet) instead of Page View.
-    pub draft: bool,
+    /// Render View: the pages as the export prints them, with none of the working marks.
+    /// Off is Draft View, the page with its feedback.
+    pub render: bool,
     /// The Options window (settings such as the theme).
     pub options_open: bool,
     /// Whether `.ocalc` can be registered here, and whether it is (read when Options opens).
@@ -142,7 +143,7 @@ impl AppState {
             properties_target: None,
             text_box_focus: false,
             notice: None,
-            draft: false,
+            render: false,
             options_open: false,
             file_type: (false, false),
             units_open: false,
@@ -223,11 +224,7 @@ impl AppState {
         .filter_map(|(on, command)| on.then_some(command))
         .chain(self.unit_system_command())
         .chain(self.notation_commands())
-        .chain(Some(if self.draft {
-            CommandId::ViewDraftView
-        } else {
-            CommandId::ViewPageView
-        }))
+        .chain(self.render.then_some(CommandId::ViewRender))
         .chain(Some(match self.palette {
             PaletteKey::Neutral => CommandId::ThemeNeutral,
             PaletteKey::Slate => CommandId::ThemeSlate,
@@ -413,8 +410,8 @@ mod tests {
     fn active_toggles_list_exactly_the_switched_on_ones() {
         let mut s = AppState::new(PaletteKey::Neutral);
         // The side panels start off here (the real app opens them); the grid,
-        // snapping, automatic calculation, the unit system and the theme choice are on.
-        assert_eq!(s.active_toggles().len(), 6);
+        // snapping, automatic calculation, the unit system and the theme choice are on (Render is off: Draft).
+        assert_eq!(s.active_toggles().len(), 5);
         assert!(s.active_toggles().contains(&CommandId::ViewGrid));
         s.snap = false;
         s.show_dock_tab(crate::commands::DockTab::Functions);

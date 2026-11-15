@@ -82,7 +82,7 @@ fn window_pictures() {
     }
     h.app.state.sheets[0].canvas.selection.clear();
 
-    // Several pages: page view, then draft view, of the same worksheet.
+    // Several pages: draft view, then render view, of the same worksheet.
     h.app.state.sheets[0].canvas.selection.clear();
     h.command(CommandId::ViewProperties);
     let (_, page_h) = h.sheet().doc.page().size();
@@ -95,20 +95,16 @@ fn window_pictures() {
     }
     h.settle();
     h.command(CommandId::ZoomTo(40));
-    save(&dir, "6-pages-page-view", &capture(&mut h));
-    h.command(CommandId::ViewDraftView);
-    save(&dir, "7-pages-draft-view", &capture(&mut h));
-    // Draft view at full size, scrolled to the first page boundary.
-    h.command(CommandId::ZoomTo(100));
-    h.app.state.sheets[0].view.offset.y = -560.0;
-    save(&dir, "8-draft-100", &capture(&mut h));
+    save(&dir, "6-pages-draft-view", &capture(&mut h));
+    h.command(CommandId::ViewRender);
+    save(&dir, "7-pages-render-view", &capture(&mut h));
     // The top of the first page, in each view, at the same size.
     h.command(CommandId::ZoomTo(100));
     h.app.state.sheets[0].view.offset.y = 24.0;
-    save(&dir, "9-top-draft", &capture(&mut h));
-    h.command(CommandId::ViewPageView);
+    save(&dir, "9-top-render", &capture(&mut h));
+    h.command(CommandId::ViewRender);
     h.app.state.sheets[0].view.offset.y = 24.0;
-    save(&dir, "9-top-page", &capture(&mut h));
+    save(&dir, "9-top-draft", &capture(&mut h));
 }
 
 /// The two side panels as the app opens them, on a worksheet of several pages.

@@ -36,7 +36,7 @@ setting is edited (Page setup window) and drawn in both places.
 - **Printing.** Patterns are for working on screen. Exports leave them out unless
   "Print the background" is ticked (default off), because a pale grid on every
   printed page is rarely wanted. A tint follows the same switch.
-- Draft view shows the background too (it is one long sheet).
+- Both Draft and Render view show the background.
 
 **Decision A:** is that set of styles right, and is "off when exporting" the right default?
 

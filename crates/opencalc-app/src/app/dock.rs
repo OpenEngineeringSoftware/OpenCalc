@@ -2,7 +2,7 @@
 
 use super::dispatch::Effect;
 use super::state::AppState;
-use crate::canvas::{flow, page};
+use crate::canvas::page;
 use crate::commands::{CommandId, DockTab};
 
 /// Space kept above a page that has been scrolled to, in screen pixels.
@@ -68,16 +68,11 @@ pub fn dispatch_dock(state: &mut AppState, command: CommandId) -> Option<Vec<Eff
     Some(Vec::new())
 }
 
-/// Scroll so that page `k` (from 0) is at the top of the view. In draft view that is
-/// the break strip above the page's slice.
+/// Scroll so that page `k` (from 0) is at the top of the view.
 pub(super) fn go_to_page(state: &mut AppState, k: usize) {
     let Some(i) = state.active else { return };
     let sheet = &mut state.sheets[i];
-    let top = match sheet.view.flow.as_ref().and_then(|f| f.slice(k)) {
-        Some(slice) if k > 0 => slice.flat - flow::BREAK,
-        Some(slice) => slice.flat,
-        None => page::page_rect(&sheet.doc.page(), k).min.y,
-    };
+    let top = page::page_rect(&sheet.doc.page(), k).min.y;
     sheet.view.offset.y = TOP_GAP - top * sheet.view.zoom;
 }
 

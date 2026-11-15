@@ -149,14 +149,6 @@ pub(super) fn continue_drag(
                     guides = s.guides;
                 }
             }
-            // In draft view a block follows the pointer across a break line.
-            if let Some(flow) = &view.flow {
-                for (id, p) in &mut moved {
-                    if let Some((_, at)) = origins.iter().find(|(o, _)| o == id) {
-                        p.y = flow.shift(at.y, p.y - at.y);
-                    }
-                }
-            }
             let moves = moved.into_iter().map(|(id, p)| (id, point(p))).collect();
             cmds.push(CanvasCmd::Edit(Edit::MoveRegions { moves }));
         }

@@ -168,8 +168,8 @@ Each phase lands on its own branch.
 
 - [x] 1. Make pages visible: page numbers, shaded gap, "Page n of m", straddle warning (2026-11-14). Adding, moving and removing pages is item 3a.
 - [ ] 2. Variable registry, document properties, field resolver, Variables panel, recall rules.
-- [x] 3a. Pages (2026-11-15): add a page after the one in view, move it up or down, remove it, from the Page group of the ribbon and the buttons of the Pages tab; each is one undo step and the blocks go with their page. Draft view (continuous flow); Properties panel for the worksheet; left dock with Pages, Find and Functions. Section breaks (a blue line with a name and its own headers) were built on 2026-11-14 and taken out again: too much machinery for what pages need.
-- [ ] 3b. The Document / Template views, layout templates; header and footer text in Draft view.
+- [x] 3a. Pages (2026-11-15): add a page after the one in view, move it up or down, remove it, from the Page group of the ribbon and the buttons of the Pages tab; each is one undo step and the blocks go with their page. Draft and Render view (one toggle: Draft has the working feedback, Render is the page as the export prints it); Properties panel for the worksheet; left dock with Pages, Find and Functions. Section breaks (a blue line with a name and its own headers) were built on 2026-11-14 and taken out again: too much machinery for what pages need.
+- [ ] 3b. The Document / Template views, layout templates; (Draft and Render views are done).
 - [ ] 4. Scoped evaluation, driver table, Repeating sections, instance stepper.
 - [ ] 5. Collections and fan-in (`result.max`, `max_at`), failed-instance handling.
 - [ ] 6. Export and headers per instance; range driver; Excel import.

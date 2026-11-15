@@ -26,7 +26,7 @@ pub fn crosses_page_edge(setup: &PageSetup, rect: Rect, pages: usize) -> bool {
 }
 
 /// The page view's notes: a number under each page and a warning on each region that
-/// crosses a page edge. Draft view has no page edges, so it has neither.
+/// crosses a page edge. Render view has neither: it is what the export prints.
 pub fn paint(
     painter: &Painter,
     env: &Env,
@@ -36,10 +36,6 @@ pub fn paint(
     origin: Pos2,
     pages: usize,
 ) {
-    if env.draft {
-        paint_flow_labels(painter, view, origin, env);
-        return;
-    }
     paint_numbers(painter, view, origin, &env.page, pages, env.theme.text_weak);
     for r in regions {
         let doc_rect = rect_of(r, sizes);
@@ -72,37 +68,6 @@ pub fn paint_numbers(
             colour,
         );
     }
-}
-
-/// Draft view's page labels: each break line names the page above it, and the last
-/// page is named under the sheet, just as page view names a page under its bottom edge.
-fn paint_flow_labels(painter: &Painter, view: &CanvasView, origin: Pos2, env: &Env) {
-    let Some(flow) = &view.flow else { return };
-    let (w, _) = env.page.size();
-    let font = FontId::proportional(type_size::SMALL);
-    let colour = env.paper.text_weak;
-    for k in 1..flow.len() {
-        let Some((y0, y1)) = flow.break_above(k) else {
-            continue;
-        };
-        let y = view.flat_to_screen(Pos2::new(w, (y0 + y1) / 2.0), origin).y;
-        let x = view.flat_to_screen(Pos2::new(w, y0), origin).x - 6.0;
-        painter.text(
-            Pos2::new(x, y),
-            Align2::RIGHT_CENTER,
-            page_label(k - 1),
-            font.clone(),
-            colour,
-        );
-    }
-    let end = view.flat_to_screen(Pos2::new(w, flow.height()), origin);
-    painter.text(
-        Pos2::new(end.x, end.y + 2.0),
-        Align2::RIGHT_TOP,
-        page_label(flow.len().saturating_sub(1)),
-        font,
-        env.theme.text_weak,
-    );
 }
 
 /// "Page 3": page `k` counting from 0.
@@ -176,7 +141,6 @@ mod tests {
         let view = CanvasView {
             zoom: 0.4,
             offset: Vec2::ZERO,
-            flow: None,
         };
         assert!(GAP * view.zoom < LABEL_ROOM);
     }
