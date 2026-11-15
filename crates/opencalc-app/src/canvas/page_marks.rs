@@ -1,19 +1,17 @@
-//! What Draft view says about the page: a number under each page, and an outline on a
-//! block that has something to say, with the words in a tooltip so that the page stays
-//! clear. A block has something to say when print would cut or move it (it crosses a page
-//! edge or lies outside the margins), when its name is defined more than once, when it
-//! evaluates a name nothing defines, or when it is related to the selection.
+//! What Draft view says about the page: a number under each page, and an orange outline on
+//! a block that has something to say. There are no words on the page, so it stays clear;
+//! the reasons are worked out here as text for whoever lists them. A block has something to
+//! say when print would cut or move it (it crosses a page edge or lies outside the
+//! margins), when its name is defined more than once, or when it evaluates a name nothing
+//! defines.
 //!
 //! Pure geometry is separate from painting so it is tested without a window.
 
-use std::collections::HashMap;
-
-use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, Ui};
-use opencalc_core::document::{page_of, PageSetup, Region, RegionId};
+use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, StrokeKind};
+use opencalc_core::document::{page_of, PageSetup, Region};
 
 use super::adapt::{rect_of, Sizes};
 use super::page::{margin_box, page_rect, GAP};
-use super::references::Role;
 use super::result;
 use super::view::CanvasView;
 use super::Env;
@@ -75,46 +73,24 @@ pub fn warnings(env: &Env, r: &Region) -> Vec<String> {
     out
 }
 
-/// What a block's relation to the selection says, for its tooltip.
-pub fn role_note(role: Role) -> &'static str {
-    match role {
-        Role::Source => "The selected block reads from this one",
-        Role::User => "This reads from the selected block",
-    }
-}
-
 /// The draft view's notes: a number under each page, and an outline on each block that has
-/// something to say, with the words in a tooltip. Render view has neither: it is what the
-/// export prints.
+/// something to say. Render view has neither: it is what the export prints.
 pub fn paint(
-    ui: &Ui,
     painter: &Painter,
     env: &Env,
     (regions, sizes): (&[Region], &Sizes),
     (view, origin): (&CanvasView, Pos2),
     pages: usize,
-    roles: &HashMap<RegionId, Role>,
 ) {
     paint_numbers(painter, view, origin, &env.page, pages, env.theme.text_weak);
     for r in regions {
         let doc_rect = rect_of(r, sizes);
-        let mut said = notes(&env.page, doc_rect, pages);
-        said.extend(warnings(env, r));
+        if notes(&env.page, doc_rect, pages).is_empty() && warnings(env, r).is_empty() {
+            continue;
+        }
         let screen = view.rect_to_screen(doc_rect, origin);
-        if !said.is_empty() {
-            let edge = Stroke::new(1.5_f32, env.theme.warning);
-            painter.rect_stroke(screen.expand(2.0), 2.0, edge, StrokeKind::Outside);
-        }
-        said.extend(roles.get(&r.id).map(|role| role_note(*role).to_owned()));
-        if !said.is_empty() {
-            let id = ui.id().with(("block-notes", r.id));
-            ui.interact(screen.expand(2.0), id, Sense::hover())
-                .on_hover_ui(|ui| {
-                    for note in &said {
-                        ui.label(note);
-                    }
-                });
-        }
+        let edge = Stroke::new(1.5_f32, env.theme.warning);
+        painter.rect_stroke(screen.expand(2.0), 2.0, edge, StrokeKind::Outside);
     }
 }
 

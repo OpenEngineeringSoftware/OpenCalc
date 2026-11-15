@@ -19,7 +19,7 @@ pub(super) fn draft_marks(
 ) -> Vec<references::Chip> {
     let roles = references::roles(env, &st.selection);
     let at = (view, origin);
-    page_marks::paint(ui, painter, env, (regions, &st.sizes), at, pages, &roles);
+    page_marks::paint(painter, env, (regions, &st.sizes), at, pages);
     references::show(
         ui,
         painter,
