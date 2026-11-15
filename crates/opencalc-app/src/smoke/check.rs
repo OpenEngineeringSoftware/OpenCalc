@@ -12,8 +12,8 @@ fn with_problems() -> (Harness, RegionId, RegionId) {
     let mut h = Harness::new();
     h.settle();
     let sheet = &mut h.app.state.sheets[0];
-    let late = sheet.add(RegionKind::math("q := 1 m + 2 s"), Point::new(40.0, 900.0));
-    let early = sheet.add(RegionKind::math("zq = 5 m"), Point::new(40.0, 800.0));
+    let late = sheet.add(RegionKind::math("q := 1 m + 2 s"), Point::new(100.0, 900.0));
+    let early = sheet.add(RegionKind::math("zq = 5 m"), Point::new(100.0, 800.0));
     h.app.recalculate();
     h.settle();
     (h, early, late)
@@ -76,7 +76,7 @@ fn a_clean_worksheet_says_so_and_the_findings_follow_edits() {
     h.command(CommandId::CalcCheck);
     assert!(h.app.state.check.findings.is_empty());
     // Fixing a problem takes it off the list at once, with the window open.
-    let id = h.app.state.sheets[0].add(RegionKind::math("zq = 5 m"), Point::new(40.0, 900.0));
+    let id = h.app.state.sheets[0].add(RegionKind::math("zq = 5 m"), Point::new(100.0, 900.0));
     h.frame();
     assert_eq!(h.app.state.check.findings.len(), 1);
     h.app.state.sheets[0].edit(opencalc_core::edit::Edit::SetMathSource {
@@ -115,10 +115,10 @@ fn the_status_bar_counts_what_the_check_window_lists() {
     h.settle();
     assert_eq!(h.app.state.problem_counts(), (0, 0));
     let sheet = &mut h.app.state.sheets[0];
-    sheet.add(RegionKind::math("1 m + 2 s"), Point::new(40.0, 900.0));
-    sheet.add(RegionKind::math("zq = 5 m"), Point::new(40.0, 950.0));
+    sheet.add(RegionKind::math("1 m + 2 s"), Point::new(100.0, 900.0));
+    sheet.add(RegionKind::math("zq = 5 m"), Point::new(100.0, 950.0));
     // A blank region is not a problem.
-    sheet.add(RegionKind::math("  "), Point::new(40.0, 1000.0));
+    sheet.add(RegionKind::math("  "), Point::new(100.0, 1000.0));
     h.app.recalculate();
     h.settle();
     let found = check(&h.app.state.sheets[0].doc);

@@ -44,6 +44,7 @@ mod pages;
 mod pictures;
 mod plot_view;
 mod plots;
+mod problems;
 mod properties;
 mod recent;
 mod references;

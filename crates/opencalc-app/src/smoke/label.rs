@@ -12,8 +12,8 @@ fn two() -> (Harness, RegionId, RegionId) {
     let mut h = Harness::new();
     h.settle();
     let s = &mut h.app.state.sheets[0];
-    let a = s.add(RegionKind::math("a := 1"), Point::new(60.0, 700.0));
-    let b = s.add(RegionKind::math("zq = 5 m"), Point::new(60.0, 760.0));
+    let a = s.add(RegionKind::math("a := 1"), Point::new(100.0, 700.0));
+    let b = s.add(RegionKind::math("zq = 5 m"), Point::new(100.0, 760.0));
     h.app.recalculate();
     h.settle();
     (h, a, b)

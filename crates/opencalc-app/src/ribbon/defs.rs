@@ -260,11 +260,14 @@ fn view() -> Tab {
             ),
             panel(
                 "Show",
-                vec![stack(&[
-                    CommandId::ViewGrid,
-                    CommandId::ViewSnap,
-                    CommandId::ViewLabels,
-                ])],
+                vec![
+                    stack(&[
+                        CommandId::ViewGrid,
+                        CommandId::ViewSnap,
+                        CommandId::ViewLabels,
+                    ]),
+                    stack(&[CommandId::ViewWarnings, CommandId::ViewReferences]),
+                ],
             ),
             panel(
                 "Window",

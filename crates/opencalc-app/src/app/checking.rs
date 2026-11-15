@@ -13,8 +13,10 @@ use crate::commands::CommandId;
 #[derive(Default)]
 pub struct CheckState {
     pub open: bool,
+    /// What is wrong, in reading order: core's findings and the page-position ones.
     pub findings: Vec<Finding>,
-    /// Which worksheet and revision `findings` were made for.
+    /// Core's findings alone, for the worksheet and revision in `for_sheet`.
+    calculated: Vec<Finding>,
     for_sheet: Option<(u32, u64)>,
 }
 
@@ -26,22 +28,25 @@ fn order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
 }
 
 impl AppState {
-    /// Bring the findings up to date with the active worksheet (cheap when it has
-    /// not changed since).
+    /// Bring the findings up to date with the active worksheet. Evaluating is done once
+    /// for each change; where blocks sit on the page is worked out each time, since the
+    /// sizes it needs are measured as the page is drawn.
     pub fn refresh_findings(&mut self) {
-        let Some(sheet) = self.active_sheet() else {
+        let Some(sheet) = self.active.and_then(|i| self.sheets.get(i)) else {
             self.check.findings.clear();
+            self.check.calculated.clear();
             self.check.for_sheet = None;
             return;
         };
         let stamp = (sheet.key, sheet.doc.revision());
-        if self.check.for_sheet == Some(stamp) {
-            return;
+        if self.check.for_sheet != Some(stamp) {
+            self.check.calculated = check(&sheet.doc);
+            self.check.for_sheet = Some(stamp);
         }
-        let mut findings = check(&sheet.doc);
+        let mut findings = self.check.calculated.clone();
+        findings.extend(super::problems::layout_findings(sheet, self.page.1));
         findings.sort_by(order);
         self.check.findings = findings;
-        self.check.for_sheet = Some(stamp);
     }
 
     /// Select the region the finding is about and bring it into view.

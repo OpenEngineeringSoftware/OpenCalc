@@ -77,6 +77,10 @@ pub struct AppState {
     /// Render View: the pages as the export prints them, with none of the working marks.
     /// Off is Draft View, the page with its feedback.
     pub render: bool,
+    /// Draft view marks blocks with problems, and marks what a selection reads from and
+    /// what reads it. Both are on until switched off; neither is saved.
+    pub show_warnings: bool,
+    pub show_references: bool,
     /// The Options window (settings such as the theme).
     pub options_open: bool,
     /// Whether `.ocalc` can be registered here, and whether it is (read when Options opens).
@@ -144,6 +148,8 @@ impl AppState {
             text_box_focus: false,
             notice: None,
             render: false,
+            show_warnings: true,
+            show_references: true,
             options_open: false,
             file_type: (false, false),
             units_open: false,
@@ -215,6 +221,8 @@ impl AppState {
         [
             (self.show_grid, CommandId::ViewGrid),
             (self.snap, CommandId::ViewSnap),
+            (self.show_warnings, CommandId::ViewWarnings),
+            (self.show_references, CommandId::ViewReferences),
             (self.live_recalc, CommandId::CalcAuto),
             (self.show_functions(), CommandId::ViewFunctions),
             (self.dock_open, CommandId::ViewNavigation),
@@ -338,7 +346,18 @@ impl AppState {
                 _ => false,
             })
             .count();
-        (errors, out.warnings.len())
+        // One for each block a warning is about, as the Check window lists them, and each
+        // block that is not where print would put it.
+        let named: usize = out
+            .warnings
+            .iter()
+            .map(|w| match w {
+                opencalc_core::eval::Warning::Redefinition { regions, .. } => regions.len(),
+                opencalc_core::eval::Warning::UndefinedEvaluation { .. } => 1,
+            })
+            .sum();
+        let placed = super::problems::layout_findings(sheet, self.page.1).len();
+        (errors, named + placed)
     }
 
     /// The calculation indicator on the status bar.
@@ -411,7 +430,7 @@ mod tests {
         let mut s = AppState::new(PaletteKey::Neutral);
         // The side panels start off here (the real app opens them); the grid,
         // snapping, automatic calculation, the unit system and the theme choice are on (Render is off: Draft).
-        assert_eq!(s.active_toggles().len(), 5);
+        assert_eq!(s.active_toggles().len(), 7);
         assert!(s.active_toggles().contains(&CommandId::ViewGrid));
         s.snap = false;
         s.show_dock_tab(crate::commands::DockTab::Functions);

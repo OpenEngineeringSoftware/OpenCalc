@@ -138,6 +138,8 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
             | DocPageRemove
             | ViewNavigation
             | ViewRender
+            | ViewWarnings
+            | ViewReferences
             | EditUndo
             | EditRedo
             | EditSelectAll

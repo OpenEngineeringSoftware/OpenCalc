@@ -131,6 +131,8 @@ pub fn render_pages(
         snap: false,
         text_box_focus: false,
         render: true,
+        show_warnings: false,
+        highlight: None,
         found: &found,
     };
     let mut session = Session::new(scale);

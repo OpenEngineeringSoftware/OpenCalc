@@ -71,3 +71,19 @@ fn render_view_shows_no_chips() {
         "nothing scrolled"
     );
 }
+
+#[test]
+fn switching_references_off_removes_the_chips() {
+    let (mut h, _, s) = two_ends();
+    h.command(CommandId::ViewReferences);
+    h.app.state.sheets[0].view.offset.y = 24.0;
+    h.frame();
+    let at = bottom_chip(&h);
+    h.frame_with(vec![Event::PointerMoved(at)]);
+    h.frame_with(vec![press(at)]);
+    h.frame_with(vec![release(at)]);
+    assert!(
+        !h.app.state.viewport.contains(h.screen_centre(s)),
+        "no chip, so no scroll"
+    );
+}

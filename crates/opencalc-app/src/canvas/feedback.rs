@@ -9,6 +9,26 @@ use super::{page_marks, references, CanvasUi, CanvasView, Env};
 
 /// Draft view's marks on the page: page numbers, outlines with their tooltips, and the
 /// reference marks for the selection. Returns the reference chips for the pointer.
+/// A block the Check window is pointing at: a heavy outline, so the row and the block
+/// can be matched by eye.
+fn highlight(
+    painter: &egui::Painter,
+    env: &Env,
+    regions: &[Region],
+    at: (&CanvasView, Pos2),
+    sizes: &Sizes,
+) {
+    let Some(r) = env
+        .highlight
+        .and_then(|id| regions.iter().find(|r| r.id == id))
+    else {
+        return;
+    };
+    let screen = at.0.rect_to_screen(rect_of(r, sizes), at.1).expand(5.0);
+    let stroke = Stroke::new(3.0_f32, env.theme.selection);
+    painter.rect_stroke(screen, 4.0, stroke, StrokeKind::Outside);
+}
+
 pub(super) fn draft_marks(
     ui: &Ui,
     painter: &egui::Painter,
@@ -20,6 +40,7 @@ pub(super) fn draft_marks(
     let roles = references::roles(env, &st.selection);
     let at = (view, origin);
     page_marks::paint(painter, env, (regions, &st.sizes), at, pages);
+    highlight(painter, env, regions, at, &st.sizes);
     references::show(
         ui,
         painter,

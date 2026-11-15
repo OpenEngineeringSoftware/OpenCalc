@@ -190,6 +190,18 @@ fn note_pictures() {
         .expect("the stress region");
     h.app.state.sheets[0].canvas.selection = vec![sigma];
     save(&dir, "32-references", &capture(&mut h));
+    // The reasons for one block are in the Properties panel.
+    let first = h
+        .sheet()
+        .doc
+        .regions()
+        .iter()
+        .find(|r| matches!(&r.kind, RegionKind::Math(m) if m.source() == "F := 10 kN"))
+        .map(|r| r.id)
+        .expect("the first F");
+    h.app.state.sheets[0].canvas.selection = vec![first];
+    h.app.state.properties_open = true;
+    save(&dir, "34-problems-panel", &capture(&mut h));
     // A text block: only its two sides can be pulled.
     let note = h.app.state.sheets[0].add(
         RegionKind::Text {

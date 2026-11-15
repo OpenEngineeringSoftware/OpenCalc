@@ -151,8 +151,10 @@ impl App {
         let headers = state.sheets[sheet].doc.headers().clone();
         let title = state.sheets[sheet].doc.title().to_owned();
         // Who reads what is worked out only while something is selected in Draft view.
-        let refs = (!state.render && !state.sheets[sheet].canvas.selection.is_empty())
-            .then(|| state.sheets[sheet].doc.references());
+        let refs = (!state.render
+            && state.show_references
+            && !state.sheets[sheet].canvas.selection.is_empty())
+        .then(|| state.sheets[sheet].doc.references());
         let env = canvas::Env {
             theme: &state.theme,
             paper: &paper,
@@ -168,6 +170,8 @@ impl App {
             snap: state.snap,
             text_box_focus: state.text_box_focus,
             render: state.render,
+            show_warnings: state.show_warnings,
+            highlight: panels::check::hovered(ctx),
             found: &found,
         };
         let open = &mut state.sheets[sheet];

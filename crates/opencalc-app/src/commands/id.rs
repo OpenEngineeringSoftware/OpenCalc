@@ -270,6 +270,8 @@ commands! {
     DocPageDown: "doc.page_down", "Move Page Down", icons::ARROW_DOWN;
     DocPageRemove: "doc.page_remove", "Remove Page", icons::DELETE;
     ViewRender: "view.render", "Render", icons::PICTURE;
+    ViewWarnings: "view.warnings", "Warnings", icons::WARNING;
+    ViewReferences: "view.references", "References", icons::CONVERT;
     ViewFunctions: "view.functions", "Functions", icons::NAMES;
     ViewLabels: "view.labels", "Labels", icons::TAG;
     LabelsClose: "view.labels_close", "Close Labels", icons::CLOSE;
@@ -315,11 +317,10 @@ impl CommandId {
             | UnitsUscs | UnitsCgs | HelpAbout | HelpAboutClose | SelectSheet(_)
             | CloseSheet(_) | ZoomTo(_) | PagePaper(_) | PageLandscape(_) | PageMarginMm(_)
             | DocPageSetup | ViewProperties | ViewNavigation | DocPageAdd | DocPageUp
-            | DocPageDown | DocPageRemove | ViewRender | InsertGreek | InsertSymbol(_)
-            | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle | InsertDiamond
-            | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward | ArrangeToBack => {
-                true
-            }
+            | DocPageDown | DocPageRemove | ViewRender | ViewWarnings | ViewReferences
+            | InsertGreek | InsertSymbol(_) | InsertRectangle | InsertEllipse | InsertLine
+            | InsertTriangle | InsertDiamond | InsertPolygon | ArrangeToFront | ArrangeForward
+            | ArrangeBackward | ArrangeToBack => true,
             HelpGuide => false,
         }
     }

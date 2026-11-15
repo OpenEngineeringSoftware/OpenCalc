@@ -8,7 +8,7 @@
 //! Pure geometry is separate from painting so it is tested without a window.
 
 use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, StrokeKind};
-use opencalc_core::document::{page_of, PageSetup, Region};
+use opencalc_core::document::{page_of, PageSetup, Region, UNITS_PER_MM};
 
 use super::adapt::{rect_of, Sizes};
 use super::page::{margin_box, page_rect, GAP};
@@ -30,47 +30,48 @@ pub fn crosses_page_edge(setup: &PageSetup, rect: Rect, pages: usize) -> bool {
     })
 }
 
-/// True when `rect` lies on one page but not inside its margins, so print would put it
-/// in the margin (where a printer may cut it off) rather than the text area. A block that
-/// crosses a page edge is not also reported here: that note says more.
-pub fn outside_margins(setup: &PageSetup, rect: Rect, pages: usize) -> bool {
+/// How far `rect` reaches into each margin of the page it is on, for the sides it does:
+/// the side and the distance in document units. Empty for a block inside the margins and
+/// for one that crosses a page edge (that is said instead, and says more).
+pub fn margin_overshoot(setup: &PageSetup, rect: Rect, pages: usize) -> Vec<(&'static str, f32)> {
     if crosses_page_edge(setup, rect, pages) {
-        return false;
+        return Vec::new();
     }
-    // Half a unit of slack, so a block snapped to the margin is not reported for rounding.
     let page = page_rect(setup, page_of(setup, rect.min.y, pages));
-    let inner = margin_box(page, setup.margin()).expand(0.5);
-    !inner.contains_rect(rect)
+    let inner = margin_box(page, setup.margin());
+    [
+        ("left", inner.min.x - rect.min.x),
+        ("right", rect.max.x - inner.max.x),
+        ("top", inner.min.y - rect.min.y),
+        ("bottom", rect.max.y - inner.max.y),
+    ]
+    .into_iter()
+    // Half a unit of slack, so a block snapped to the margin is not reported for rounding.
+    .filter(|(_, by)| *by > 0.5)
+    .collect()
 }
 
-/// What the page says about one block's place on it.
+/// What the page says about one block's place on it, in words.
 pub fn notes(setup: &PageSetup, rect: Rect, pages: usize) -> Vec<String> {
-    let mut out = Vec::new();
     if crosses_page_edge(setup, rect, pages) {
-        out.push("Crosses a page edge: print would cut it in two".to_owned());
-    } else if outside_margins(setup, rect, pages) {
-        out.push("Outside the page margins".to_owned());
+        return vec!["Crosses a page edge: print would cut it in two".to_owned()];
     }
-    out
+    let over = margin_overshoot(setup, rect, pages);
+    if over.is_empty() {
+        return Vec::new();
+    }
+    let sides: Vec<String> = over
+        .iter()
+        .map(|(side, by)| format!("{:.0} mm past the {side} margin", by / UNITS_PER_MM))
+        .collect();
+    vec![format!("Outside the page margins: {}", sides.join(", "))]
 }
 
-/// What the block's own content says: a name defined again, or evaluated with nothing
-/// defining it. These are warnings; the rest is about where the block sits.
-pub fn warnings(env: &Env, r: &Region) -> Vec<String> {
-    let mut out = Vec::new();
-    if let Some((name, used)) = result::redefined(&env.output.warnings, r.id) {
-        out.push(if used {
-            format!("'{name}' is defined more than once: this is the last, so it is the one used")
-        } else {
-            format!("'{name}' is defined more than once: this one is not used, the last one is")
-        });
-    }
-    if let Some(name) = result::undefined_evaluation(&env.output.warnings, r.id) {
-        out.push(format!(
-            "'{name}' is not defined, so this only calculates the value: use := to define it"
-        ));
-    }
-    out
+/// Whether the block's own content has a warning: a name defined more than once, or
+/// evaluated with nothing defining it.
+pub fn has_warning(env: &Env, r: &Region) -> bool {
+    result::redefined(&env.output.warnings, r.id).is_some()
+        || result::undefined_evaluation(&env.output.warnings, r.id).is_some()
 }
 
 /// The draft view's notes: a number under each page, and an outline on each block that has
@@ -83,9 +84,12 @@ pub fn paint(
     pages: usize,
 ) {
     paint_numbers(painter, view, origin, &env.page, pages, env.theme.text_weak);
+    if !env.show_warnings {
+        return;
+    }
     for r in regions {
         let doc_rect = rect_of(r, sizes);
-        if notes(&env.page, doc_rect, pages).is_empty() && warnings(env, r).is_empty() {
+        if notes(&env.page, doc_rect, pages).is_empty() && !has_warning(env, r) {
             continue;
         }
         let screen = view.rect_to_screen(doc_rect, origin);
@@ -175,15 +179,18 @@ mod tests {
         let m = setup().margin();
         let (w, h) = setup().size();
         let inside = Rect::from_min_size(Pos2::new(m, m), Vec2::new(100.0, 30.0));
-        assert!(!outside_margins(&setup(), inside, 1), "on the margin is in");
+        assert!(
+            margin_overshoot(&setup(), inside, 1).is_empty(),
+            "on the margin is in"
+        );
         let left = inside.translate(Vec2::new(-10.0, 0.0));
-        assert!(outside_margins(&setup(), left, 1));
+        assert!(!margin_overshoot(&setup(), left, 1).is_empty());
         let right = Rect::from_min_size(Pos2::new(w - m - 50.0, m), Vec2::new(100.0, 30.0));
-        assert!(outside_margins(&setup(), right, 1));
+        assert!(!margin_overshoot(&setup(), right, 1).is_empty());
         let top = inside.translate(Vec2::new(0.0, -m + 5.0));
-        assert!(outside_margins(&setup(), top, 1));
+        assert!(!margin_overshoot(&setup(), top, 1).is_empty());
         let foot = Rect::from_min_size(Pos2::new(m, h - m - 10.0), Vec2::new(100.0, 30.0));
-        assert!(outside_margins(&setup(), foot, 1));
+        assert!(!margin_overshoot(&setup(), foot, 1).is_empty());
     }
 
     #[test]
@@ -191,9 +198,9 @@ mod tests {
         let m = setup().margin();
         let stride = setup().size().1 + GAP;
         let inside = Rect::from_min_size(Pos2::new(m, stride + m), Vec2::new(100.0, 30.0));
-        assert!(!outside_margins(&setup(), inside, 2));
+        assert!(margin_overshoot(&setup(), inside, 2).is_empty());
         let above = inside.translate(Vec2::new(0.0, -5.0));
-        assert!(outside_margins(&setup(), above, 2));
+        assert!(!margin_overshoot(&setup(), above, 2).is_empty());
     }
 
     #[test]
@@ -201,7 +208,7 @@ mod tests {
         let (_, h) = setup().size();
         let m = setup().margin();
         let across = Rect::from_min_size(Pos2::new(m, h - 10.0), Vec2::new(100.0, 40.0));
-        assert!(!outside_margins(&setup(), across, 2));
+        assert!(margin_overshoot(&setup(), across, 2).is_empty());
         assert_eq!(
             notes(&setup(), across, 2),
             vec!["Crosses a page edge: print would cut it in two".to_owned()]

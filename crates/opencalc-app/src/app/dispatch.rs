@@ -374,6 +374,8 @@ mod tests {
                 true,
             ),
             (CommandId::ViewSnap, |s| s.snap, true),
+            (CommandId::ViewWarnings, |s| s.show_warnings, true),
+            (CommandId::ViewReferences, |s| s.show_references, true),
             (CommandId::CalcAuto, |s| s.live_recalc, true),
             (CommandId::ViewFunctions, |s| s.show_functions(), false),
             (CommandId::ViewProperties, |s| s.properties_open, false),

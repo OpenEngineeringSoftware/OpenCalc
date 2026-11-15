@@ -122,13 +122,45 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
             ui.add_space(4.0);
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
-                .show(ui, |ui| match kind {
-                    Kind::Worksheet => document_panel::body(ui, state, cmds, out),
-                    Kind::Shape => shape_controls::body(ui, state, cmds, out),
-                    Kind::Plot => plot_window::body(ui, state, out),
-                    Kind::Table => table_window::body(ui, state, cmds, out),
-                    Kind::Picture => picture_window::body(ui, state, cmds, out),
-                    Kind::Text => text_window::body(ui, state, cmds, out),
+                .show(ui, |ui| {
+                    problems(ui, state);
+                    match kind {
+                        Kind::Worksheet => document_panel::body(ui, state, cmds, out),
+                        Kind::Shape => shape_controls::body(ui, state, cmds, out),
+                        Kind::Plot => plot_window::body(ui, state, out),
+                        Kind::Table => table_window::body(ui, state, cmds, out),
+                        Kind::Picture => picture_window::body(ui, state, cmds, out),
+                        Kind::Text => text_window::body(ui, state, cmds, out),
+                    }
                 });
         });
+}
+
+/// What is wrong with the one block that is selected, if anything: the reasons the page
+/// does not give (it only outlines the block). Above the block's own settings.
+fn problems(ui: &mut egui::Ui, state: &AppState) {
+    let Some(sheet) = state.active_sheet() else {
+        return;
+    };
+    let [id] = sheet.canvas.selection.as_slice() else {
+        return;
+    };
+    let said = crate::app::problems::of_block(state, *id);
+    if said.is_empty() {
+        return;
+    }
+    let theme = state.theme;
+    ui.label(
+        RichText::new("PROBLEMS")
+            .size(type_size::SMALL)
+            .color(theme.text_weak),
+    );
+    for line in said {
+        ui.label(
+            RichText::new(format!("{}  {line}", crate::icons::WARNING))
+                .size(type_size::BODY)
+                .color(theme.warning),
+        );
+    }
+    ui.add_space(8.0);
 }

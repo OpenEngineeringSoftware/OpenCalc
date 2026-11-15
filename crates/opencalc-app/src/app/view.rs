@@ -27,6 +27,8 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
         }
         ViewGrid => state.show_grid = !state.show_grid,
         ViewSnap => state.snap = !state.snap,
+        ViewWarnings => state.show_warnings = !state.show_warnings,
+        ViewReferences => state.show_references = !state.show_references,
         ViewResetLayout => {
             state.default_layout();
             state.layout_gen += 1;

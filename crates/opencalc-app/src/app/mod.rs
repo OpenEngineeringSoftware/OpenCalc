@@ -24,6 +24,7 @@ pub mod labels;
 mod options;
 pub(crate) mod page_thumbs;
 mod pages;
+pub(crate) mod problems;
 mod recovery;
 mod render;
 mod state;

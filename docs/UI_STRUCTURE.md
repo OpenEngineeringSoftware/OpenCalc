@@ -90,8 +90,12 @@ unit-definition form and the modal save/export confirmations.
 - Draft view's feedback appears only for a reason, and the page carries no words (a
   tooltip was tried and dropped: it got in the way and could not tell overlapping blocks
   apart). Orange outline: the block is outside the margins or across a page edge, its name
-  is defined more than once, or it evaluates a name nothing defines. The Check list says why
-  for the name warnings; nothing yet says why for the page ones. With something selected, the
+  is defined more than once, or it evaluates a name nothing defines. The words are elsewhere:
+  select the block and its Properties panel has a Problems section above its settings
+  (which definition is used and where the others are, how far into which margin); the
+  Check window lists every block's problems, including the page-position ones, and
+  outlines the block a row is pointed at. The View tab's Show group has Warnings and
+  References switches for the outlines (session settings, not saved). With something selected, the
   blocks it reads from have a solid teal outline and the blocks that read from it a
   dashed violet one; one that is off the screen is a chip at the top or bottom edge that
   scrolls to it. Direct references only, from the evaluator's own rule (the last
