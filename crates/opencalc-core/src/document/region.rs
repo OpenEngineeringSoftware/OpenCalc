@@ -216,15 +216,23 @@ pub enum TextOverflow {
     Cut,
     /// The text stops short of the edge and ends in an ellipsis (the three dots).
     Ellipsis,
+    /// The text is made smaller until the line fits, down to half its size; a line that is
+    /// still too long then ends in an ellipsis.
+    Shrink,
 }
 
 impl TextOverflow {
-    pub const ALL: [TextOverflow; 2] = [TextOverflow::Cut, TextOverflow::Ellipsis];
+    pub const ALL: [TextOverflow; 3] = [
+        TextOverflow::Cut,
+        TextOverflow::Ellipsis,
+        TextOverflow::Shrink,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             TextOverflow::Cut => "Cut off",
             TextOverflow::Ellipsis => "Ellipsis",
+            TextOverflow::Shrink => "Shrink to fit",
         }
     }
 }

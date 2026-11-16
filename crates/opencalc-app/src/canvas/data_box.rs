@@ -80,15 +80,17 @@ pub(super) fn paint(
         None if env.render => (String::new(), theme.text),
         None => (placeholder(spec), theme.text_disabled),
     };
-    let value = painter.layout_job(job_runs(
-        &shown,
-        r.style,
-        &[],
-        TEXT_SIZE * zoom,
-        zoom,
-        colour,
-        wrap,
-    ));
+    let value = super::text_style::lay_out(painter, r.style, wrap, |scale, width| {
+        job_runs(
+            &shown,
+            r.style,
+            &[],
+            TEXT_SIZE * zoom * scale,
+            zoom * scale,
+            colour,
+            width,
+        )
+    });
     let label = (!spec.label.is_empty()).then(|| {
         painter.layout_job(job_runs(
             &spec.label,

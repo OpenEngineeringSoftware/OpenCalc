@@ -884,6 +884,78 @@ mod overflow {
         assert!(per_page_text(&doc).contains("Fits") && !per_page_text(&doc).contains('…'));
     }
 
+    /// The printed lines of a long sentence in a block `width` wide, as (text, font size).
+    fn printed_with_size(style: FontStyle, width: f32) -> Vec<(String, f32)> {
+        let mut doc = Worksheet::new("t");
+        let mut block = doc.new_region(
+            RegionKind::Text {
+                text: "A sentence that is much too long for its small block.".into(),
+            },
+            Point::new(100.0, 100.0),
+        );
+        block.size.w = width;
+        block.style = style;
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, block)],
+        })
+        .unwrap();
+        let output = evaluate_all(
+            &doc.math_regions(),
+            &doc.plot_inputs(),
+            &doc.units().unwrap(),
+        );
+        let theme = Theme::palette(PaletteKey::Neutral);
+        let source = Source {
+            doc: &doc,
+            output: &output,
+            theme: &theme,
+        };
+        let mut lines = Vec::new();
+        render_pages(&source, 1.0, |_, _, runs| {
+            lines = runs.iter().map(|r| (r.text.clone(), r.size)).collect();
+            Ok(())
+        })
+        .unwrap();
+        lines
+    }
+
+    #[test]
+    fn a_line_set_to_shrink_gets_smaller_to_fit_down_to_half_and_then_ends_in_an_ellipsis() {
+        let shrink = FontStyle {
+            wrap: false,
+            overflow: TextOverflow::Shrink,
+            ..FontStyle::default()
+        };
+        let normal = printed_with_size(
+            FontStyle {
+                wrap: false,
+                ..FontStyle::default()
+            },
+            220.0,
+        )[0]
+        .1;
+        // a little too long: the whole sentence, one line, smaller
+        let fitted = printed_with_size(shrink, 220.0);
+        assert_eq!(fitted.len(), 1, "{fitted:?}");
+        assert!(fitted[0].0.ends_with("small block."), "{fitted:?}");
+        assert!(
+            fitted[0].1 < normal * 0.9 && fitted[0].1 >= normal * 0.5,
+            "{} vs {normal}",
+            fitted[0].1
+        );
+        // much too long: it stops at half size and the rest is an ellipsis
+        let extreme = printed_with_size(shrink, 80.0);
+        assert!(extreme[0].0.ends_with('…'), "{extreme:?}");
+        assert!(
+            (extreme[0].1 - normal * 0.5).abs() < 0.6,
+            "{} vs {normal}",
+            extreme[0].1
+        );
+        // text that fits is left at its size
+        let fits = printed_with_size(shrink, 600.0);
+        assert!((fits[0].1 - normal).abs() < 0.01 && fits[0].0.ends_with("block."));
+    }
+
     fn per_page_text(doc: &Worksheet) -> String {
         super::fields::per_page(doc).join("\n")
     }

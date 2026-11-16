@@ -307,7 +307,7 @@ pub(super) fn wrap_controls(ui: &mut Ui, state: &AppState, id: RegionId, out: &m
     }
     small_label(ui, state, "If too long");
     ui.add_enabled_ui(!style.wrap, |ui| {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for overflow in opencalc_core::document::TextOverflow::ALL {
                 let on = style.overflow == overflow;
                 if ui

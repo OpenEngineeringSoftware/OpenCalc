@@ -19,6 +19,37 @@ pub const COLOURS: [(&str, Color32); TEXT_COLOURS as usize] = [
     ("White", Color32::WHITE),
 ];
 
+/// The smallest a shrinking line becomes, as a fraction of its size.
+pub const MIN_SHRINK: f32 = 0.5;
+
+/// Lay out a block's text for `wrap` points of width. `build` makes the job for a scale (of the
+/// text's size) and a width. A line that does not wrap and is set to shrink is made smaller
+/// until it fits, down to [`MIN_SHRINK`], and ends in an ellipsis if it still does not fit.
+pub fn lay_out(
+    painter: &eframe::egui::Painter,
+    style: FontStyle,
+    wrap: f32,
+    build: impl Fn(f32, f32) -> LayoutJob,
+) -> std::sync::Arc<eframe::egui::Galley> {
+    use opencalc_core::document::TextOverflow;
+    if style.wrap || style.overflow != TextOverflow::Shrink {
+        return painter.layout_job(build(1.0, wrap));
+    }
+    let whole = painter.layout_job(build(1.0, f32::INFINITY));
+    let width = whole.size().x;
+    if width <= wrap {
+        return whole;
+    }
+    let scale = (wrap / width * 0.98).max(MIN_SHRINK);
+    let shrunk = painter.layout_job(build(scale, f32::INFINITY));
+    if shrunk.size().x <= wrap {
+        return shrunk;
+    }
+    let mut job = build(scale, wrap);
+    job.wrap.overflow_character = Some('…');
+    painter.layout_job(job)
+}
+
 /// egui's name for where lines sit.
 pub fn halign(align: opencalc_core::document::TextAlign) -> eframe::egui::Align {
     use opencalc_core::document::TextAlign;
@@ -173,7 +204,9 @@ pub fn job_runs(
         job.wrap.max_rows = 1;
         job.wrap.overflow_character = match style.overflow {
             opencalc_core::document::TextOverflow::Ellipsis => Some('\u{2026}'),
-            opencalc_core::document::TextOverflow::Cut => None,
+            // (A shrinking line is measured and scaled by `lay_out`; this is only its start.)
+            opencalc_core::document::TextOverflow::Cut
+            | opencalc_core::document::TextOverflow::Shrink => None,
         };
     }
     job

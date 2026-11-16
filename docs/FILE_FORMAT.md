@@ -75,7 +75,8 @@ both in **document units of 1/96 inch**, and a `kind`. A text region may also ha
 a `style`, `{ "bold": true, "italic": false, "align": "Centre" }` (bold and italic default to false
 and `align` to `"Left"`, the others being `"Centre"` and `"Right"`; omitted when plain). `"wrap": false`
 makes the text one line that stops at the block's edge, and `"overflow": "Ellipsis"` ends such a line with an
-ellipsis instead of cutting it (the default is `"Cut"`); both are left out when they are the defaults. Any region may be `"locked": true` (default false, omitted when
+ellipsis instead of cutting it, and `"overflow": "Shrink"` makes the text smaller until the line fits, down to half its size,
+then ends it with an ellipsis (the default is `"Cut"`); both are left out when they are the defaults. Any region may be `"locked": true` (default false, omitted when
 unlocked): it cannot be moved, edited or deleted until unlocked. Any region may
 have `"border": true` (default false, omitted when off): a thin line is drawn round
 it on the page and in exports. A text region may have a `"fill"` (a colour as in

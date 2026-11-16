@@ -269,3 +269,19 @@ fn wrap_and_overflow_are_saved_only_when_they_differ_and_undo() {
     assert!(h.undo(&mut w).unwrap());
     assert_eq!(w.region(id).unwrap().style, FontStyle::default());
 }
+
+#[test]
+fn shrink_to_fit_is_saved_and_read_back() {
+    use opencalc_core::document::{FontStyle, TextOverflow};
+    let (mut w, id) = sheet("A long heading");
+    let style = FontStyle {
+        wrap: false,
+        overflow: TextOverflow::Shrink,
+        ..FontStyle::default()
+    };
+    w.apply(Edit::SetFontStyle { id, style }).unwrap();
+    let json = String::from_utf8_lossy(&save_bytes(&w).unwrap()).into_owned();
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    assert_eq!(back.region(id).unwrap().style, style);
+    let _ = json;
+}

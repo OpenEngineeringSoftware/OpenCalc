@@ -332,17 +332,19 @@ fn text(painter: &Painter, env: &Env, r: &Region, text: &str, place: Place) -> V
     let (shown, runs) = fields.as_ref().map_or((shown, r.runs.as_slice()), |f| {
         (f.text.as_str(), f.runs.as_slice())
     });
-    let mut job =
-        super::text_style::job_runs(shown, r.style, runs, TEXT_SIZE * zoom, zoom, colour, wrap);
-    if let Some(f) = &fields {
-        let tinted: Vec<_> = f
-            .marks
+    let tinted: Vec<_> = fields.as_ref().map_or_else(Vec::new, |f| {
+        f.marks
             .iter()
             .filter_map(|(a, b, m)| super::fields::tint(env, *m).map(|c| (*a, *b, c)))
-            .collect();
+            .collect()
+    });
+    let galley = super::text_style::lay_out(painter, r.style, wrap, |scale, width| {
+        let size = TEXT_SIZE * zoom * scale;
+        let mut job =
+            super::text_style::job_runs(shown, r.style, runs, size, zoom * scale, colour, width);
         super::text_style::shade(&mut job, &tinted);
-    }
-    let galley = painter.layout_job(job);
+        job
+    });
     if !skip_content {
         let at = top_left + Vec2::new(pad + super::text_style::across(r.style.align, wrap), pad);
         painter.galley(at, galley.clone(), colour);

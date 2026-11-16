@@ -90,7 +90,7 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
   plain which is which: a label, and a bordered, tinted (in Draft) box that edits one named piece of
   data in place, with its own Element tab. A text block with a field in it only shows the data. The
   calculation note's Project Details are data boxes.
-- **Wrap** and **If too long** (cut off or ellipsis) are text options for text blocks and data boxes.
+- **Wrap** and **If too long** (cut off, ellipsis or shrink to fit) are text options for text blocks and data boxes.
 - **Text alignment** (left, centre, right, in the Text panel) was added so the footer can be
   centred across the page; it is part of a text block's style.
 
