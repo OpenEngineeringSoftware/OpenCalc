@@ -4,12 +4,15 @@
 //! Worksheet tab, or in these boxes' source, and writes the calculation below.
 
 use crate::document::{
-    title_block, Colour, MasterId, Point, Region, RegionKind, Run, RunStyle, Worksheet,
+    title_block, Colour, MasterId, Point, Region, RegionKind, Run, RunStyle, ShapeKind, Size,
+    Worksheet,
 };
 use crate::edit::Edit;
 
 /// The banner's colour and the heading bars'.
 const DARK: Colour = Colour::Rgba([58, 58, 58, 255]);
+/// How tall the banner rectangle is, in document units.
+const BANNER_HEIGHT: f32 = 84.0;
 const RED: Colour = Colour::Rgba([237, 28, 36, 255]);
 /// Text colours: grey and white.
 const GREY: Colour = Colour::rgb(0x75, 0x75, 0x75);
@@ -55,6 +58,17 @@ impl Worksheet {
         region
     }
 
+    /// A filled rectangle with no outline.
+    fn banner_rectangle(&mut self, at: Point, width: f32, height: f32) -> Region {
+        let mut region = self.new_region(RegionKind::shape(ShapeKind::Rectangle), at);
+        region.size = Size::new(width, height);
+        if let RegionKind::Shape(spec) = &mut region.kind {
+            spec.fill = Some(DARK);
+            spec.stroke = None;
+        }
+        region
+    }
+
     fn heading_bar(&mut self, title: &str, at: Point, width: f32) -> Region {
         let part: Part = (title, style(Some(11), Some(WHITE), true));
         self.styled(&[part], at, width, Some(RED))
@@ -83,16 +97,19 @@ impl Worksheet {
         let (edit, id) = self.add_master_edit("Calculation note").ok()?;
         self.apply(edit).ok()?;
         let white = |size, bold| style(Some(size), Some(WHITE), bold);
-        let banner = self.styled(
-            &[
-                ("{project_name}\n", white(12, true)),
-                ("{doc_title}\n", white(20, true)),
-                ("{doc_no}   Rev {rev}", white(8, false)),
-            ],
-            Point::new(margin, margin * 0.5),
-            width,
-            Some(DARK),
-        );
+        // The banner is built from plain parts, as a person would: a dark rectangle, and a text
+        // block for each line on top of it. Each can be moved, resized or restyled on its own.
+        let top = margin * 0.5;
+        let mut parts = vec![self.banner_rectangle(Point::new(margin, top), width, BANNER_HEIGHT)];
+        let lines = [
+            ("{project_name}", white(12, true), 4.0),
+            ("{doc_title}", white(20, true), 24.0),
+            ("{doc_no}   Rev {rev}", white(8, false), 62.0),
+        ];
+        for (text, run, down) in lines {
+            let at = Point::new(margin + 4.0, top + down);
+            parts.push(self.styled(&[(text, run)], at, width - 8.0, None));
+        }
         let mut footer = self.styled(
             &[(
                 "{doc_no}   Rev {rev}   |   Page {page} of {pages}",
@@ -103,7 +120,8 @@ impl Worksheet {
             None,
         );
         footer.style.align = crate::document::TextAlign::Centre;
-        let edit = self.add_to_master_edit(id, vec![banner, footer]).ok()?;
+        parts.push(footer);
+        let edit = self.add_to_master_edit(id, parts).ok()?;
         self.apply(edit).ok()?;
         Some(id)
     }
@@ -161,7 +179,11 @@ mod tests {
         let mut w = Worksheet::new("Note");
         w.add_calculation_note();
         assert_eq!(w.masters().len(), 1);
-        assert_eq!(w.masters()[0].regions.len(), 2);
+        assert_eq!(
+            w.masters()[0].regions.len(),
+            5,
+            "banner rectangle, three lines, footer"
+        );
         assert_eq!(w.master_of_page(0).unwrap().name, "Calculation note");
         assert_eq!(w.master_of_page(9).unwrap().name, "Calculation note");
         assert_eq!(w.properties().len(), 8);
