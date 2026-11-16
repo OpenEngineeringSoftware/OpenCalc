@@ -22,6 +22,11 @@ impl Typesetter<'_> {
         if !self.marks && name == "pi" {
             return self.text("\u{3c0}", size);
         }
+        // Temperature units are written on paper as degrees (display only; calculation is
+        // unchanged, and while editing every typed character keeps its own place).
+        if !self.marks && crate::format::degree_word(name) != name {
+            return self.text(crate::format::degree_word(name), size);
+        }
         let Some((base, sub)) = split(name) else {
             return self.text(name, size);
         };

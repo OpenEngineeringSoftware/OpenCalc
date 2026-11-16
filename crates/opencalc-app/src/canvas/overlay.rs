@@ -4,7 +4,7 @@
 use eframe::egui::text::CCursor;
 use eframe::egui::text_edit::TextEditState;
 use eframe::egui::{
-    Align2, Event, FontId, Id, Key, Modifiers, Painter, Pos2, Rect, Stroke, TextEdit, Ui,
+    Align2, Event, FontId, Id, Key, Modifiers, Painter, Pos2, Rect, Response, Stroke, TextEdit, Ui,
     UiBuilder, Vec2,
 };
 use opencalc_core::document::{Region, RegionKind};
@@ -30,7 +30,6 @@ pub(super) fn edit_overlay(
     };
     let screen = view.rect_to_screen(rect_of(r, &st.sizes), origin);
     let zoom = view.zoom;
-    let widget_id = Id::new(("region", id.0));
     let (resp, change) = match &r.kind {
         RegionKind::Math(_) => {
             let cx = editor::Ctx {
@@ -42,111 +41,10 @@ pub(super) fn edit_overlay(
             editor::math(ui, &cx, r, st, cmds);
             return;
         }
-        RegionKind::Text { text } => {
-            let mut buf = text.clone();
-            let rect = Rect::from_min_size(
-                screen.min,
-                Vec2::new(r.size.w * zoom, screen.height().max(40.0 * zoom)),
-            );
-            let focused = ui.memory(|m| m.has_focus(widget_id)) && !st.focus_edit;
-            // Ctrl+Enter ends the text and readies the next input, as Enter does in
-            // a math region (a plain Enter is a new line here).
-            if focused && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter)) {
-                next_input_below(st, r);
-                st.editing = None;
-                cmds.push(CanvasCmd::Seal);
-                return;
-            }
-            let before = TextEditState::load(ui.ctx(), widget_id)
-                .and_then(|s| s.cursor.char_range())
-                .filter(|range| range.primary == range.secondary)
-                .map(|range| range.primary.index);
-            let out = ui
-                .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-                    // Typed on the page, in the page's colours: no dark box, a soft
-                    // selection, as in a math region's unit slot.
-                    let v = ui.visuals_mut();
-                    v.override_text_color = Some(env.paper.text);
-                    v.extreme_bg_color = eframe::egui::Color32::TRANSPARENT;
-                    v.selection.bg_fill = env.paper.selection.gamma_multiply(0.3);
-                    v.selection.stroke = Stroke::NONE;
-                    // Laid out in the region's own style, so it does not jump to
-                    // upright regular type while it is being edited.
-                    let style = r.style;
-                    let mut layouter = |ui: &Ui, shown: &str, wrap: f32| {
-                        let colour = ui.visuals().text_color();
-                        // The text may have just changed: the styling follows it.
-                        let runs = opencalc_core::document::adjust_runs(&r.runs, text, shown);
-                        let job = super::text_style::job_runs(
-                            shown,
-                            style,
-                            &runs,
-                            super::paint::TEXT_SIZE * zoom,
-                            zoom,
-                            colour,
-                            wrap,
-                        );
-                        ui.fonts(|f| f.layout_job(job))
-                    };
-                    TextEdit::multiline(&mut buf)
-                        .id(widget_id)
-                        .font(super::text_style::font_id(
-                            super::paint::TEXT_SIZE * zoom,
-                            style,
-                        ))
-                        .horizontal_align(super::text_style::halign(style.align))
-                        .layouter(&mut layouter)
-                        .frame(false)
-                        .margin(eframe::egui::Margin::ZERO)
-                        .desired_rows(1)
-                        .char_limit(opencalc_core::persist::MAX_TEXT_CHARS)
-                        .desired_width(rect.width())
-                        .show(ui)
-                })
-                .inner;
-            // An arrow that runs off the text leaves it for the crosshair, as in a
-            // math region. Only with no selection and no modifier held.
-            if let (true, Some(index)) = (focused, before) {
-                // The key event itself says which modifiers were held with it.
-                let pressed = |key| {
-                    ui.input(|i| {
-                        i.events.iter().any(|e| {
-                            matches!(e, Event::Key { key: k, pressed: true, modifiers, .. }
-                                if *k == key && modifiers.is_none())
-                        })
-                    })
-                };
-                let galley = &out.galley;
-                let row = galley.from_ccursor(CCursor::new(index)).rcursor.row;
-                let last_row = galley.rows.len().saturating_sub(1);
-                let len = buf.chars().count();
-                let leaving = [
-                    (Key::ArrowLeft, (-1, 0), index == 0),
-                    (Key::ArrowUp, (0, -1), row == 0),
-                    (Key::ArrowRight, (1, 0), index >= len),
-                    (Key::ArrowDown, (0, 1), row >= last_row),
-                ]
-                .into_iter()
-                .find(|(key, _, at_edge)| *at_edge && pressed(*key));
-                if let Some((_, dir, _)) = leaving {
-                    leave_toward(st, r, dir);
-                    ui.memory_mut(|m| m.surrender_focus(widget_id));
-                    st.editing = None;
-                    cmds.push(CanvasCmd::Seal);
-                    return;
-                }
-            }
-            // Remember what is selected, so a style button can act on it after the
-            // click moves the keyboard focus away.
-            if let Some(range) = out.cursor_range {
-                let (a, b) = (range.primary.ccursor.index, range.secondary.ccursor.index);
-                st.text_sel = (a != b).then(|| (id, a.min(b), a.max(b)));
-                st.text_caret = Some((id, a));
-            }
-            let resp = out.response;
-            let change = resp.changed().then_some(Edit::SetText { id, text: buf });
-            (resp, change)
-        }
+        RegionKind::Text { text } => match text_editor(ui, env, r, text, screen, zoom, st, cmds) {
+            Some(done) => done,
+            None => return,
+        },
         _ => {
             st.editing = None;
             return;
@@ -160,6 +58,140 @@ pub(super) fn edit_overlay(
         st.editing = None;
         cmds.push(CanvasCmd::Seal);
     }
+}
+
+/// The in-place editor of a text region. Gives the editor's response and the edit its
+/// typing made; `None` when editing ended (an arrow off the edge, Ctrl+Enter).
+#[allow(clippy::too_many_arguments)]
+fn text_editor(
+    ui: &mut Ui,
+    env: &Env,
+    r: &Region,
+    text: &str,
+    screen: Rect,
+    zoom: f32,
+    st: &mut CanvasUi,
+    cmds: &mut Vec<CanvasCmd>,
+) -> Option<(Response, Option<Edit>)> {
+    let id = r.id;
+    let widget_id = Id::new(("region", id.0));
+    // A block that is only a field naming document data edits the data itself, so
+    // a box on the page is where its value is typed and nothing is unlinked.
+    let data = super::fields::sole_data_field(env, text);
+    let mut buf = data.map_or_else(|| text.to_owned(), |n| env.properties[n].value.clone());
+    let rect = Rect::from_min_size(
+        screen.min,
+        Vec2::new(r.size.w * zoom, screen.height().max(40.0 * zoom)),
+    );
+    let focused = ui.memory(|m| m.has_focus(widget_id)) && !st.focus_edit;
+    // Ctrl+Enter ends the text and readies the next input, as Enter does in
+    // a math region (a plain Enter is a new line here).
+    if focused && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter)) {
+        next_input_below(st, r);
+        st.editing = None;
+        cmds.push(CanvasCmd::Seal);
+        return None;
+    }
+    let before = TextEditState::load(ui.ctx(), widget_id)
+        .and_then(|s| s.cursor.char_range())
+        .filter(|range| range.primary == range.secondary)
+        .map(|range| range.primary.index);
+    let out = ui
+        .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+            // Typed on the page, in the page's colours: no dark box, a soft
+            // selection, as in a math region's unit slot.
+            let v = ui.visuals_mut();
+            v.override_text_color = Some(env.paper.text);
+            v.extreme_bg_color = eframe::egui::Color32::TRANSPARENT;
+            v.selection.bg_fill = env.paper.selection.gamma_multiply(0.3);
+            v.selection.stroke = Stroke::NONE;
+            // Laid out in the region's own style, so it does not jump to
+            // upright regular type while it is being edited.
+            let style = r.style;
+            let mut layouter = |ui: &Ui, shown: &str, wrap: f32| {
+                let colour = ui.visuals().text_color();
+                // The text may have just changed: the styling follows it. A data
+                // value takes the style of the field that shows it.
+                let runs = match data {
+                    Some(_) => super::fields::whole_run(&r.runs, shown),
+                    None => opencalc_core::document::adjust_runs(&r.runs, text, shown),
+                };
+                let job = super::text_style::job_runs(
+                    shown,
+                    style,
+                    &runs,
+                    super::paint::TEXT_SIZE * zoom,
+                    zoom,
+                    colour,
+                    wrap,
+                );
+                ui.fonts(|f| f.layout_job(job))
+            };
+            TextEdit::multiline(&mut buf)
+                .id(widget_id)
+                .font(super::text_style::font_id(
+                    super::paint::TEXT_SIZE * zoom,
+                    style,
+                ))
+                .horizontal_align(super::text_style::halign(style.align))
+                .layouter(&mut layouter)
+                .frame(false)
+                .margin(eframe::egui::Margin::ZERO)
+                .desired_rows(1)
+                .char_limit(opencalc_core::persist::MAX_TEXT_CHARS)
+                .desired_width(rect.width())
+                .show(ui)
+        })
+        .inner;
+    // An arrow that runs off the text leaves it for the crosshair, as in a
+    // math region. Only with no selection and no modifier held.
+    if let (true, Some(index)) = (focused, before) {
+        // The key event itself says which modifiers were held with it.
+        let pressed = |key| {
+            ui.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(e, Event::Key { key: k, pressed: true, modifiers, .. }
+                        if *k == key && modifiers.is_none())
+                })
+            })
+        };
+        let galley = &out.galley;
+        let row = galley.from_ccursor(CCursor::new(index)).rcursor.row;
+        let last_row = galley.rows.len().saturating_sub(1);
+        let len = buf.chars().count();
+        let leaving = [
+            (Key::ArrowLeft, (-1, 0), index == 0),
+            (Key::ArrowUp, (0, -1), row == 0),
+            (Key::ArrowRight, (1, 0), index >= len),
+            (Key::ArrowDown, (0, 1), row >= last_row),
+        ]
+        .into_iter()
+        .find(|(key, _, at_edge)| *at_edge && pressed(*key));
+        if let Some((_, dir, _)) = leaving {
+            leave_toward(st, r, dir);
+            ui.memory_mut(|m| m.surrender_focus(widget_id));
+            st.editing = None;
+            cmds.push(CanvasCmd::Seal);
+            return None;
+        }
+    }
+    // Remember what is selected, so a style button can act on it after the
+    // click moves the keyboard focus away.
+    if let Some(range) = out.cursor_range {
+        let (a, b) = (range.primary.ccursor.index, range.secondary.ccursor.index);
+        st.text_sel = (a != b).then(|| (id, a.min(b), a.max(b)));
+        st.text_caret = Some((id, a));
+    }
+    let resp = out.response;
+    let change = resp.changed().then(|| match data {
+        Some(n) => {
+            let mut list = env.properties.to_vec();
+            list[n].value = buf;
+            Edit::SetProperties(list)
+        }
+        None => Edit::SetText { id, text: buf },
+    });
+    Some((resp, change))
 }
 
 /// The worksheet insertion point: a crosshair where the next region goes. Drawn only

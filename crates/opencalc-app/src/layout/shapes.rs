@@ -45,7 +45,12 @@ impl Typesetter<'_> {
         let mut word = String::new();
         let flush = |word: &mut String, parts: &mut Vec<Layout>| {
             if !word.is_empty() {
-                parts.push(self.text(word, size));
+                let shown = if self.marks {
+                    word.as_str()
+                } else {
+                    crate::format::degree_word(word)
+                };
+                parts.push(self.text(shown, size));
                 word.clear();
             }
         };

@@ -717,3 +717,84 @@ mod alignment {
         assert!((right + width - 494.0).abs() < 2.0, "{right} {width}");
     }
 }
+
+mod worksheet_units {
+    use super::fields::per_page;
+    use super::*;
+    use opencalc_core::document::Worksheet;
+    use opencalc_core::unit_define::define_unit;
+
+    #[test]
+    fn a_unit_the_worksheet_defines_can_be_the_unit_a_value_is_shown_in() {
+        let mut doc = Worksheet::new("t");
+        let scmh = define_unit("scmh", "1 m^3 / hr", &[], None).unwrap();
+        doc.apply(Edit::SetCustomUnits(vec![scmh])).unwrap();
+        for (n, (kind, text)) in [
+            (RegionKind::math("V := 5390 scmh"), None),
+            (
+                RegionKind::Text {
+                    text: String::new(),
+                },
+                Some("Flow {V:scmh}, or {V:m^3/hr}, or {V:0,m^3/s}."),
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let kind = match text {
+                Some(t) => RegionKind::Text { text: t.into() },
+                None => kind,
+            };
+            let r = doc.new_region(kind, Point::new(100.0, 100.0 + 60.0 * n as f32));
+            doc.apply(Edit::InsertRegions {
+                regions: vec![(n, r)],
+            })
+            .unwrap();
+        }
+        let page = &per_page(&doc)[0];
+        // (the default box wraps the sentence, so the two halves are checked apart)
+        assert!(page.contains("Flow 5390 scmh, or 5390 m^3/hr,"), "{page}");
+        assert!(page.contains("or 1 m^3/s."), "{page}");
+    }
+}
+
+mod logo {
+    use super::*;
+    use opencalc_core::document::{PictureSpec, Worksheet};
+
+    fn png_file(w: u32, h: u32, rgb: [u8; 3]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut e = png::Encoder::new(&mut out, w, h);
+        e.set_color(png::ColorType::Rgb);
+        e.set_depth(png::BitDepth::Eight);
+        let data: Vec<u8> = (0..w * h).flat_map(|_| rgb).collect();
+        e.write_header().unwrap().write_image_data(&data).unwrap();
+        out
+    }
+
+    #[test]
+    fn a_picture_on_a_master_is_a_logo_on_every_page_at_its_place() {
+        let mut doc = Worksheet::new("t");
+        let (edit, id) = doc.add_master_edit("Logo").unwrap();
+        doc.apply(edit).unwrap();
+        let spec = PictureSpec::from_png("logo.png", png_file(40, 20, [0, 0, 0])).unwrap();
+        let mut logo = doc.new_region(RegionKind::Picture(Box::new(spec)), Point::new(600.0, 30.0));
+        logo.size = opencalc_core::document::Size::new(120.0, 60.0);
+        let edit = doc.add_to_master_edit(id, vec![logo]).unwrap();
+        doc.apply(edit).unwrap();
+        let edit = doc.assign_master_to_all_edit(Some(id)).unwrap();
+        doc.apply(edit).unwrap();
+        doc.apply(Edit::SetPages(2)).unwrap();
+        let images = pages(&doc, 1.0);
+        assert_eq!(images.len(), 2);
+        for image in &images {
+            // the picture is 120 wide and (fitted, not stretched) 60 tall, at x 600, y 30
+            assert!(dark_in(image, 600, 30, 720, 90) > 6000, "the logo is there");
+            assert_eq!(
+                dark_in(image, 100, 400, 300, 600),
+                0,
+                "and nothing elsewhere"
+            );
+        }
+    }
+}

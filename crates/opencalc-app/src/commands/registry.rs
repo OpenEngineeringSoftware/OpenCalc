@@ -245,7 +245,6 @@ fn not_on_a_master(command: CommandId) -> bool {
             | InsertRange
             | InsertSolveBlock
             | InsertProgram
-            | ClipboardPaste
             | DocPageAdd
             | DocPageUp
             | DocPageDown

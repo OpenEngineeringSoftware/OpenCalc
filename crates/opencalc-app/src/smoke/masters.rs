@@ -114,7 +114,6 @@ fn a_master_cannot_be_given_a_calculation_and_the_buttons_say_why() {
         CommandId::InsertMath,
         CommandId::InsertPlot,
         CommandId::InsertTable,
-        CommandId::ClipboardPaste,
         CommandId::DocPageAdd,
     ] {
         assert!(!registry.allows(command), "{command:?}");
@@ -189,4 +188,55 @@ fn a_new_worksheet_starts_with_the_standard_master_on_every_page_and_is_not_modi
     assert!(sheet.doc.regions().is_empty(), "nothing on the page");
     assert!(!sheet.dirty(), "a new worksheet has nothing to save");
     assert!(!sheet.can_undo(), "and nothing to undo");
+}
+
+#[test]
+fn typing_in_a_data_box_changes_the_data_and_the_box_stays_linked() {
+    let mut h = Harness::new();
+    h.settle();
+    h.command(CommandId::FileNewNote);
+    h.settle();
+    let note = h.app.state.active.unwrap();
+    // the Revision box of the Project Details form is a text block that is only {rev}
+    let rev_box = h
+        .sheet()
+        .doc
+        .regions()
+        .iter()
+        .find(|r| matches!(&r.kind, RegionKind::Text { text } if text == "{rev}"))
+        .map(|r| r.id)
+        .expect("the revision box");
+    h.app.state.sheets[note].canvas.selection = vec![rev_box];
+    h.app.state.sheets[note].canvas.editing = Some(rev_box);
+    h.app.state.sheets[note].canvas.focus_edit = true;
+    h.settle();
+    h.type_text("P07");
+    let doc = &h.sheet().doc;
+    assert_eq!(doc.property("rev"), Some("P07"), "the data changed");
+    assert!(
+        matches!(&doc.region(rev_box).unwrap().kind, RegionKind::Text { text } if text == "{rev}"),
+        "the box is still the field"
+    );
+}
+
+#[test]
+fn copy_and_paste_work_on_a_master_and_keep_the_look_and_leave_out_calculations() {
+    let (mut h, id) = editing();
+    h.command(CommandId::InsertText);
+    h.settle();
+    let block = type_into_the_new_block(&mut h, id);
+    h.app.state.sheets[0].edit(Edit::SetFill {
+        id: block,
+        fill: Some(opencalc_core::document::Colour::Rgba([237, 28, 36, 255])),
+    });
+    h.app.state.sheets[0].canvas.selection = vec![block];
+    h.command(CommandId::ClipboardCopy);
+    h.command(CommandId::ClipboardPaste);
+    h.settle();
+    let blocks = &h.sheet().doc.master(id).unwrap().regions;
+    assert_eq!(blocks.len(), 2, "the copy is on the master");
+    assert!(blocks[1].fill.is_some(), "and keeps its fill");
+    // the paste is one undo step
+    h.command(CommandId::EditUndo);
+    assert_eq!(h.sheet().doc.master(id).unwrap().regions.len(), 1);
 }

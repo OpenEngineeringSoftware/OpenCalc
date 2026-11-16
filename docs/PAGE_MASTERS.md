@@ -72,8 +72,8 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
   align and draw order, moving and typing. Typing on the blank page makes text. They are the
   ordinary edits (`Edit::SetMasters` for adding and removing), so undo and redo work in either view.
 - Switched off, with the reason on hover: Math, Area, Plot, Table, Matrix, Range, Solve block and
-  Program, Paste, the page commands, Recalculate, Check, Find and Replace.
-- Not done: copy, cut and paste of master blocks; Find and Replace do not look at masters.
+  Program, the page commands, Recalculate, Check, Find and Replace.
+- Copy, cut and paste work on a master (calculations in what is pasted are left out, with a message if that is everything). Pasted blocks keep their styling, fill and border. Not done: Find and Replace do not look at masters.
 
 ## 4b. Document data and the calculation note (built)
 

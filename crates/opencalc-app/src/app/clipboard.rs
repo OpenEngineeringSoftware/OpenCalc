@@ -97,8 +97,7 @@ impl App {
             return;
         }
         let chosen: Vec<&Region> = sheet
-            .doc
-            .regions()
+            .shown_regions()
             .iter()
             .filter(|r| sheet.canvas.selection.contains(&r.id))
             .collect();
@@ -197,7 +196,20 @@ impl App {
         self.paste_regions(i, regions);
     }
 
-    fn paste_regions(&mut self, sheet_index: usize, regions: Vec<Region>) {
+    fn paste_regions(&mut self, sheet_index: usize, mut regions: Vec<Region>) {
+        let sheet = &mut self.state.sheets[sheet_index];
+        // A master holds only text, shapes and pictures: the rest of what was copied is left out.
+        if sheet.master_view.is_some() {
+            regions.retain(|r| opencalc_core::document::Master::allows(&r.kind));
+            if regions.is_empty() {
+                self.state.message(
+                    "Paste",
+                    "A master holds only text, shapes and pictures, and there are none to paste."
+                        .to_owned(),
+                );
+                return;
+            }
+        }
         let sheet = &mut self.state.sheets[sheet_index];
         if sheet.doc.regions().len() + regions.len() > MAX_REGIONS {
             self.state.message(
@@ -219,6 +231,9 @@ impl App {
             region.size = original.size;
             region.style = original.style;
             region.label = original.label;
+            region.runs = original.runs;
+            region.border = original.border;
+            region.fill = original.fill;
             bottom = bottom.max(region.pos.y + region.size.h);
             inserted.push((base + n, region));
         }

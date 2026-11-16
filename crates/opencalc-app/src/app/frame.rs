@@ -14,6 +14,9 @@ impl App {
     /// window or an `eframe::Frame`.
     pub fn frame(&mut self, ctx: &egui::Context) {
         self.poll_worker();
+        if let Some(sheet) = self.state.active_sheet() {
+            crate::format::use_worksheet_units(sheet.doc.custom_units());
+        }
         self.poll_incoming(ctx);
         self.queue_shortcuts(ctx);
         self.window_events(ctx);

@@ -118,7 +118,7 @@ defines (the last such block wins, as everywhere). `{name:2}` sets the decimals,
 the unit, `{name:2,kW}` both; the value is otherwise shown as a result is, with the
 worksheet's `results` setting. A brace that does not make a field (`{}`, `{1, 2}`, a lone `{`)
 stays as typed, and a field that cannot be shown (no such name, or its block has an error)
-stays as typed too and is reported as a warning by `check`. A value that is text (`rev := "P01"`) shows as the text itself, without its quotes. Styled stretches (`runs`) that
+stays as typed too and is reported as a warning by `check`. A value that is text (`rev := "P01"`) shows as the text itself, without its quotes. In the window, a text block that is nothing but one plain field naming document data (`{rev}`) is a box for that data: typing in it changes the data, not the block's text, so the box stays linked. A unit a worksheet defines (`scmh`) may be named in a field's format as well as a built-in one. Styled stretches (`runs`) that
 cover a field cover its value. While the text is being edited the fields show as typed.
 Document data (`properties`, 6d) is read the same way. Three names need no definition: `{page}` (the page the text is on; for a block on a master, the page being drawn), `{pages}` (how many pages there are) and `{title}`; they win over a variable of the same name. Draft view tints a value (and an undefined name in amber); a print has no tint.
 

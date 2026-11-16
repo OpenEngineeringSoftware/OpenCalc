@@ -113,6 +113,7 @@ pub fn render_pages(
     mut each: impl FnMut(usize, Image, Vec<TextRun>) -> Result<(), String>,
 ) -> Result<usize, String> {
     let doc = source.doc;
+    crate::format::use_worksheet_units(doc.custom_units());
     let setup = doc.page();
     let paper = Theme::paper();
     let found = Found::default();

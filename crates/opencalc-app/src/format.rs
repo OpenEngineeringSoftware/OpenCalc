@@ -6,6 +6,7 @@ use opencalc_core::document::ResultFormat;
 use opencalc_core::numeric::Complex64;
 use opencalc_core::registry::UnitSystem;
 use opencalc_core::unit_define::define_unit;
+use opencalc_core::units::UnitDef;
 use opencalc_core::units::{builtin_unit, Dimension, Quantity};
 use opencalc_core::value::{Scalar, Value};
 
@@ -182,6 +183,22 @@ pub fn unit_label(source: &'static str) -> &'static str {
         .map_or(source, |(_, label)| label)
 }
 
+thread_local! {
+    /// The units the worksheet being drawn defines, so a result can be shown in one of them
+    /// (`scmh`) as well as in the built-in ones. Set by whoever draws, before drawing.
+    static WORKSHEET_UNITS: std::cell::RefCell<Vec<UnitDef>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Say which custom units a typed display unit may name, for what is drawn next on this thread.
+pub fn use_worksheet_units(units: &[UnitDef]) {
+    WORKSHEET_UNITS.with(|u| {
+        let mut held = u.borrow_mut();
+        if held.as_slice() != units {
+            *held = units.to_vec();
+        }
+    });
+}
+
 /// A unit written for reading rather than typing: powers raised, products dotted.
 pub fn pretty_unit(text: &str) -> String {
     text.replace("^-1", "\u{207b}\u{b9}")
@@ -226,9 +243,8 @@ fn unit_in(
     let typed = format
         .custom_unit()
         .and_then(|text| {
-            define_unit("shown", text, &[], None)
-                .ok()
-                .map(|u| (text, u))
+            let defined = WORKSHEET_UNITS.with(|u| define_unit("shown", text, &u.borrow(), None));
+            defined.ok().map(|u| (text, u))
         })
         .filter(|(_, u)| u.dimension == dim && !dim.is_dimensionless());
     if let Some((text, u)) = typed {
@@ -258,11 +274,39 @@ pub fn number_text(x: f64) -> String {
     number_in(x, &ResultFormat::default())
 }
 
+/// A unit as it is written on paper: a temperature (or a temperature difference) in degrees,
+/// as `°C`. Display only; `degC` and `deltaC` are still what is typed and calculated.
+pub fn degree_word(word: &str) -> &str {
+    match word {
+        "degC" | "deltaC" => "°C",
+        "degF" | "deltaF" => "°F",
+        "degR" => "°R",
+        other => other,
+    }
+}
+
+/// [`degree_word`] for every unit name in a label such as `kJ/(kg*deltaC)`.
+fn degree_label(label: &str) -> String {
+    let mut out = String::with_capacity(label.len());
+    let mut word = String::new();
+    for c in label.chars().chain(std::iter::once(' ')) {
+        if c.is_alphanumeric() {
+            word.push(c);
+            continue;
+        }
+        out.push_str(degree_word(&word));
+        word.clear();
+        out.push(c);
+    }
+    out.pop();
+    out
+}
+
 fn with_unit(text: String, label: &str) -> String {
     if label.is_empty() {
         text
     } else {
-        format!("{text} {label}")
+        format!("{text} {}", degree_label(label))
     }
 }
 
@@ -767,5 +811,26 @@ mod tests {
         let speed = one("m").over(one("s")).unwrap();
         assert_eq!(format_quantity(speed, UnitSystem::Uscs), "3.281 ft/s");
         assert_eq!(format_quantity(speed, UnitSystem::Cgs), "100 cm/s");
+    }
+
+    #[test]
+    fn temperatures_are_shown_in_degrees_and_nothing_else_changes() {
+        assert_eq!(degree_word("degC"), "°C");
+        assert_eq!(degree_word("deltaF"), "°F");
+        assert_eq!(degree_word("kg"), "kg");
+        assert_eq!(degree_label("kJ/(kg*deltaC)"), "kJ/(kg*°C)");
+        assert_eq!(degree_label("deltaC"), "°C");
+        assert_eq!(degree_label("N/mm^2"), "N/mm^2");
+        assert_eq!(with_unit("9.33".into(), "deltaC"), "9.33 °C");
+        // a result of a temperature difference typed in deltaC reads in degrees
+        let dt = ResultFormat::default().with_custom_unit(Some("deltaC".into()));
+        let q = Quantity {
+            si: 9.325,
+            dim: Dimension {
+                temperature: 1,
+                ..Dimension::NONE
+            },
+        };
+        assert_eq!(format_quantity_with(q, UnitSystem::Si, &dt), "9.325 °C");
     }
 }
