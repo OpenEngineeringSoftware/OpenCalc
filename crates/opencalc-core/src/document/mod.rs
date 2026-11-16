@@ -4,6 +4,7 @@
 //! autosave and the file format share one choke point (rule R3).
 
 mod colour;
+mod field;
 mod geometry;
 mod header;
 mod order;
@@ -24,6 +25,7 @@ pub use colour::{
     shade_mix, Colour, STANDARD as STANDARD_COLOURS, THEME as THEME_COLOURS, THEME_SHADES,
     THEME_SLOTS,
 };
+pub use field::{fields as text_fields, Field};
 pub use geometry::{Point, Size};
 pub use header::{expand as expand_page_text, HeaderFooter, PageText, MAX_HEADER_CHARS};
 pub use order::Arrange;
@@ -45,7 +47,8 @@ pub use region::{
 pub use result_format::{DisplayUnit, Notation, ResultFormat, MAX_DECIMALS};
 pub use rich::{
     adjust as adjust_runs, all_have as runs_all_have, normalise as normalise_runs,
-    restyle as restyle_runs, Run, RunStyle, MAX_TEXT_PT, MIN_TEXT_PT, TEXT_COLOURS,
+    remap as remap_runs, restyle as restyle_runs, Run, RunStyle, MAX_TEXT_PT, MIN_TEXT_PT,
+    TEXT_COLOURS,
 };
 pub use shape::{
     Arrowhead, Dash, ShapeKind, ShapeSpec, MAX_RADIUS, MAX_SIDES, MAX_STROKE, MIN_SIDES,

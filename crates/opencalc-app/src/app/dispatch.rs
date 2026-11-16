@@ -228,6 +228,11 @@ pub fn apply_canvas(state: &mut AppState, sheet: usize, cmds: Vec<CanvasCmd>) ->
                 state.sheets[sheet].edit(edit);
             }
             CanvasCmd::Seal => state.sheets[sheet].seal(),
+            CanvasCmd::TextCaret(id, at) => {
+                let canvas = &mut state.sheets[sheet].canvas;
+                canvas.text_caret = Some((id, at));
+                canvas.text_sel = None;
+            }
             CanvasCmd::DrawShape {
                 kind,
                 pos,

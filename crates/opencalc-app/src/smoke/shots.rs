@@ -236,3 +236,34 @@ fn note_pictures() {
     h.command(CommandId::ViewRender);
     save(&dir, "31-notes-render", &capture(&mut h));
 }
+
+/// Fields in text: the tint in Draft view and the Insert value control.
+#[test]
+#[ignore]
+fn field_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.app.state.sheets[0].add(
+        RegionKind::math("Q := 23.9576 kW"),
+        Point::new(420.0, 140.0),
+    );
+    let note = h.app.state.sheets[0].add(
+        RegionKind::Text {
+            text: "The heat required is {Q:2} (from {Q}); {nothing} is not defined.".into(),
+        },
+        Point::new(420.0, 200.0),
+    );
+    h.app.recalculate();
+    h.settle();
+    h.app.state.sheets[0].canvas.selection = vec![note];
+    h.app.state.properties_open = true;
+    h.command(CommandId::PropertiesShow(
+        crate::commands::PropertiesTab::Block,
+    ));
+    save(&dir, "40-fields", &capture(&mut h));
+}

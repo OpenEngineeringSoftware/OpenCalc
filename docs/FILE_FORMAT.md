@@ -110,6 +110,19 @@ non-number cell makes the table an error that names the row and column.
 Files from before tables had content hold the bare string `"Table"` as the kind.
 The reader turns that into an empty 3 by 2 table.
 
+### 3d-1. Fields in text
+
+A field is not stored as a separate thing: it is the characters `{name}` in the text of a
+text region, so a file holds exactly what was typed. When the region is drawn or printed,
+`{name}` shows the current value of the variable `name`, the one a `name := ...` block
+defines (the last such block wins, as everywhere). `{name:2}` sets the decimals, `{name:kW}`
+the unit, `{name:2,kW}` both; the value is otherwise shown as a result is, with the
+worksheet's `results` setting. A brace that does not make a field (`{}`, `{1, 2}`, a lone `{`)
+stays as typed, and a field that cannot be shown (no such name, or its block has an error)
+stays as typed too and is reported as a warning by `check`. Styled stretches (`runs`) that
+cover a field cover its value. While the text is being edited the fields show as typed.
+Draft view tints a value (and an undefined name in amber); a print has no tint.
+
 ### 3d. Rich text (version 2)
 
 A text region may have `runs` on the region itself (beside `kind`, like `style`):

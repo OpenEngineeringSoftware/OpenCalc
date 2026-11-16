@@ -35,6 +35,51 @@ pub fn font_id(size: f32, style: FontStyle) -> FontId {
     font_for(size, style.bold, style.italic)
 }
 
+/// Colour behind stretches of a laid-out text: `marks` are `(start, end, colour)` in
+/// characters. Sections are split where a mark starts or ends.
+pub fn shade(job: &mut LayoutJob, marks: &[(usize, usize, Color32)]) {
+    let starts: Vec<usize> = job
+        .text
+        .char_indices()
+        .map(|(i, _)| i)
+        .chain(std::iter::once(job.text.len()))
+        .collect();
+    let byte = |c: usize| starts[c.min(starts.len() - 1)];
+    let mut cuts: Vec<usize> = marks
+        .iter()
+        .flat_map(|(a, b, _)| [byte(*a), byte(*b)])
+        .collect();
+    cuts.sort_unstable();
+    cuts.dedup();
+    let mut sections = Vec::with_capacity(job.sections.len() + cuts.len());
+    for section in job.sections.drain(..) {
+        let mut from = section.byte_range.start;
+        let first = from;
+        let pieces: Vec<usize> = cuts
+            .iter()
+            .copied()
+            .filter(|c| *c > first && *c < section.byte_range.end)
+            .chain(std::iter::once(section.byte_range.end))
+            .collect();
+        for to in pieces {
+            let mut piece = section.clone();
+            piece.byte_range = from..to;
+            if from != first {
+                piece.leading_space = 0.0;
+            }
+            if let Some((_, _, colour)) = marks
+                .iter()
+                .find(|(a, b, _)| byte(*a) <= from && to <= byte(*b))
+            {
+                piece.format.background = *colour;
+            }
+            sections.push(piece);
+            from = to;
+        }
+    }
+    job.sections = sections;
+}
+
 /// A text size in points as the size of the page's own units (1/96 inch).
 pub fn points_to_units(pt: f32) -> f32 {
     pt * 96.0 / 72.0
@@ -225,5 +270,39 @@ mod tests {
             assert_eq!(j.sections[0].format.color, Color32::WHITE);
             assert_eq!(j.sections[1].format.font_id.size, 13.0 * zoom);
         }
+    }
+
+    #[test]
+    fn shading_splits_sections_at_the_marks_and_keeps_their_styles() {
+        let mut job = job_runs(
+            "héllo wörld",
+            FontStyle::default(),
+            &[bold(3)],
+            14.0,
+            1.0,
+            Color32::BLACK,
+            100.0,
+        );
+        shade(&mut job, &[(2, 7, Color32::YELLOW)]);
+        let parts: Vec<(&str, bool, bool)> = job
+            .sections
+            .iter()
+            .map(|s| {
+                (
+                    &job.text[s.byte_range.clone()],
+                    s.format.background == Color32::YELLOW,
+                    s.format.font_id.family != FontFamily::Proportional,
+                )
+            })
+            .collect();
+        assert_eq!(
+            parts,
+            [
+                ("hé", false, true),
+                ("l", true, true),
+                ("lo w", true, false),
+                ("örld", false, false)
+            ]
+        );
     }
 }

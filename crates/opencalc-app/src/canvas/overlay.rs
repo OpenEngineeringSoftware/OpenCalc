@@ -140,6 +140,7 @@ pub(super) fn edit_overlay(
             if let Some(range) = out.cursor_range {
                 let (a, b) = (range.primary.ccursor.index, range.secondary.ccursor.index);
                 st.text_sel = (a != b).then(|| (id, a.min(b), a.max(b)));
+                st.text_caret = Some((id, a));
             }
             let resp = out.response;
             let change = resp.changed().then_some(Edit::SetText { id, text: buf });

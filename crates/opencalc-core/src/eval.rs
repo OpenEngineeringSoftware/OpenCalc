@@ -177,6 +177,10 @@ pub struct Output {
     pub error_paths: HashMap<RegionId, Vec<u16>>,
     /// What each plot region draws, or why it cannot.
     pub plots: HashMap<RegionId, Result<PlotData, EvalError>>,
+    /// For each variable a definition (`x := ...`) gives a value, the region that defines it
+    /// (the last one in layout order). A name set by `[a; b] := ...` is not listed. This is how
+    /// a field in text finds a value: `values[defined[name]]`.
+    pub defined: HashMap<String, RegionId>,
 }
 
 /// An output where every region failed with an internal error. Used by the
@@ -270,6 +274,17 @@ pub fn evaluate_cancellable(
             out.values.insert(*id, result);
         }
     }
+    out.defined = regions
+        .iter()
+        .filter_map(|(id, e)| match e {
+            Expr::Assign {
+                kind: AssignKind::Define,
+                target,
+                ..
+            } if var_winner.get(target.as_str()) == Some(id) => Some((target.clone(), *id)),
+            _ => None,
+        })
+        .collect();
     // Plots define nothing, so they are evaluated last, against the final names.
     for (id, input) in plots {
         let meter = Meter::new(cancel);

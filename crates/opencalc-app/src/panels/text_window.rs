@@ -100,6 +100,8 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
     });
     ui.add_space(4.0);
     fill_control(ui, state, target.id, out);
+    ui.add_space(4.0);
+    value_control(ui, state, target.id, out);
 }
 
 fn small_label(ui: &mut Ui, state: &AppState, text: &str) {
@@ -176,5 +178,149 @@ fn fill_control(ui: &mut Ui, state: &AppState, id: RegionId, out: &mut Vec<Canva
         if p.done {
             out.push(CanvasCmd::Seal);
         }
+    }
+}
+
+/// Insert a calculated value into the text: `{name}`, replaced by the variable's current
+/// value wherever the text is shown or printed. It goes where the caret was in this text
+/// (in place of what was selected), or at the end when the text was not being edited.
+fn value_control(ui: &mut Ui, state: &AppState, id: RegionId, out: &mut Vec<CanvasCmd>) {
+    small_label(ui, state, "Insert value");
+    let Some(sheet) = state.active_sheet() else {
+        return;
+    };
+    let mut names: Vec<&String> = state.output.defined.keys().collect();
+    names.sort();
+    let units = sheet.doc.unit_system();
+    let defaults = crate::app::formatting::defaults(state);
+    let mut chosen = None;
+    widgets::dropdown(
+        ui,
+        &state.theme,
+        "text-value",
+        "Choose a value...",
+        ui.available_width(),
+        |ui| {
+            if names.is_empty() {
+                ui.label("Nothing is defined yet. Define a value with :=");
+            }
+            for name in names {
+                let shown = match state.output.values.get(&state.output.defined[name]) {
+                    Some(Ok(v)) => crate::format::format_value_with(v, units, &defaults),
+                    _ => "error".to_owned(),
+                };
+                if ui
+                    .selectable_label(false, format!("{name}   {shown}"))
+                    .clicked()
+                {
+                    chosen = Some(name.clone());
+                }
+            }
+        },
+    );
+    small_label(
+        ui,
+        state,
+        "Written {name}. {name:2} sets the decimals and {name:kW} the unit.",
+    );
+    if let Some(name) = chosen {
+        insert_value(sheet, id, &name, out);
+    }
+}
+
+fn insert_value(
+    sheet: &crate::sheet::OpenSheet,
+    id: RegionId,
+    name: &str,
+    out: &mut Vec<CanvasCmd>,
+) {
+    let Some(opencalc_core::document::RegionKind::Text { text }) =
+        sheet.doc.region(id).map(|r| r.kind.clone())
+    else {
+        return;
+    };
+    let chars: Vec<char> = text.chars().collect();
+    let caret = sheet
+        .canvas
+        .text_caret
+        .filter(|(who, _)| *who == id)
+        .map_or(chars.len(), |(_, at)| at.min(chars.len()));
+    // What was marked is replaced, as typing over it would.
+    let (from, to) = sheet
+        .canvas
+        .text_sel
+        .filter(|(who, a, b)| *who == id && *b <= chars.len() && (*a..=*b).contains(&caret))
+        .map_or((caret, caret), |(_, a, b)| (a, b));
+    let field = format!("{{{name}}}");
+    let mut next: String = chars[..from].iter().collect();
+    next.push_str(&field);
+    next.extend(&chars[to..]);
+    if next.chars().count() > opencalc_core::persist::MAX_TEXT_CHARS {
+        return;
+    }
+    out.push(CanvasCmd::Edit(Edit::SetText { id, text: next }));
+    out.push(CanvasCmd::Seal);
+    // The next insertion goes after this one.
+    out.push(CanvasCmd::TextCaret(id, from + field.chars().count()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sheet::OpenSheet;
+    use opencalc_core::document::{Point, RegionKind, Worksheet};
+
+    fn sheet(text: &str) -> (OpenSheet, RegionId) {
+        let mut doc = Worksheet::new("t");
+        let r = doc.new_region(RegionKind::Text { text: text.into() }, Point::default());
+        let id = r.id;
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, r)],
+        })
+        .unwrap();
+        (OpenSheet::loaded(doc, None), id)
+    }
+
+    /// The text the insertion would leave, and where it puts the caret.
+    fn inserted(sheet: &OpenSheet, id: RegionId) -> (String, Option<usize>) {
+        let mut out = Vec::new();
+        insert_value(sheet, id, "Q", &mut out);
+        let text = out.iter().find_map(|c| match c {
+            CanvasCmd::Edit(Edit::SetText { text, .. }) => Some(text.clone()),
+            _ => None,
+        });
+        let caret = out.iter().find_map(|c| match c {
+            CanvasCmd::TextCaret(_, at) => Some(*at),
+            _ => None,
+        });
+        (text.unwrap_or_default(), caret)
+    }
+
+    #[test]
+    fn a_value_goes_at_the_end_when_the_text_was_not_being_edited() {
+        let (s, id) = sheet("Heat: ");
+        assert_eq!(inserted(&s, id), ("Heat: {Q}".into(), Some(9)));
+    }
+
+    #[test]
+    fn a_value_goes_where_the_caret_was() {
+        let (mut s, id) = sheet("Heat kW.");
+        s.canvas.text_caret = Some((id, 5));
+        assert_eq!(inserted(&s, id), ("Heat {Q}kW.".into(), Some(8)));
+    }
+
+    #[test]
+    fn a_value_replaces_what_was_marked() {
+        let (mut s, id) = sheet("Heat XXX kW.");
+        s.canvas.text_caret = Some((id, 5));
+        s.canvas.text_sel = Some((id, 5, 8));
+        assert_eq!(inserted(&s, id).0, "Heat {Q} kW.");
+    }
+
+    #[test]
+    fn a_caret_left_in_another_block_is_ignored() {
+        let (mut s, id) = sheet("ab");
+        s.canvas.text_caret = Some((RegionId(99), 1));
+        assert_eq!(inserted(&s, id).0, "ab{Q}");
     }
 }

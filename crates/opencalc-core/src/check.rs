@@ -115,6 +115,31 @@ pub fn check(ws: &Worksheet) -> Vec<Finding> {
                     range,
                 });
             }
+            RegionKind::Text { text } => {
+                for field in crate::document::text_fields(text) {
+                    let message = match out.defined.get(&field.name).and_then(|d| out.values.get(d))
+                    {
+                        None => format!(
+                            "This text shows {{{}}}, but no block defines '{}' with :=.",
+                            field.name, field.name
+                        ),
+                        Some(Err(_)) => format!(
+                            "This text shows {{{}}}, but the block defining '{}' has an error.",
+                            field.name, field.name
+                        ),
+                        Some(Ok(_)) => continue,
+                    };
+                    findings.push(Finding {
+                        severity: Severity::Warning,
+                        region: id,
+                        at: place(id),
+                        label: label(id),
+                        message,
+                        source: Some(text.clone()),
+                        range: Some((field.start, field.end)),
+                    });
+                }
+            }
             RegionKind::Plot(_) => {
                 if let Some(Err(error)) = out.plots.get(&id) {
                     findings.push(Finding {

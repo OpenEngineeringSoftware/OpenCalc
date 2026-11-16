@@ -13,6 +13,7 @@ mod chrome;
 mod editor;
 mod errors;
 mod feedback;
+pub mod fields;
 mod grid;
 pub mod grip;
 pub mod hit;
@@ -89,6 +90,9 @@ pub enum CanvasCmd {
     /// A gesture ended (mouse released, in-place editing finished): the next
     /// edit starts a new undo step.
     Seal,
+    /// Put the remembered caret of a text region at this character, forgetting what was
+    /// marked: after something was inserted from outside the page.
+    TextCaret(RegionId, usize),
     /// Typing on the blank page: make a math region at the insertion point holding
     /// this text, and open it for editing.
     TypeAhead(String),
@@ -111,6 +115,9 @@ pub struct CanvasUi {
     /// The characters selected in a text region being edited, remembered after
     /// the editor closes so a style button applies to them: region and char range.
     pub text_sel: Option<(RegionId, usize, usize)>,
+    /// Where the caret was in the text region last edited (a character index), so a
+    /// control outside the page can insert text there: region and place.
+    pub text_caret: Option<(RegionId, usize)>,
     /// What was being edited at the end of the last frame.
     last_editing: Option<RegionId>,
     /// Ask the in-place editor to take keyboard focus on its next frame.
@@ -154,6 +161,7 @@ impl Default for CanvasUi {
             editing: None,
             preselect: None,
             text_sel: None,
+            text_caret: None,
             last_editing: None,
             focus_edit: false,
             enter_at_start: false,
@@ -196,6 +204,7 @@ impl CanvasUi {
         self.field = None;
         self.unit_edit = None;
         self.text_sel = None;
+        self.text_caret = None;
         self.pen = None;
         self.armed = false;
         self.cancel_gesture();

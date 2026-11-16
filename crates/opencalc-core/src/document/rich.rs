@@ -142,6 +142,27 @@ pub fn restyle(
     compress(&styles)
 }
 
+/// Runs for a text in which some stretches were replaced by others of a different
+/// length. Each span is `(start, end, new_len)` in characters of the old text, in order
+/// and not overlapping; the new stretch takes the style of the old one's first character.
+pub fn remap(runs: &[Run], chars: usize, spans: &[(usize, usize, usize)]) -> Vec<Run> {
+    let styles = expand(runs, chars);
+    let mut next = Vec::with_capacity(chars);
+    let mut at = 0;
+    for &(start, end, new_len) in spans {
+        let (start, end) = (start.min(chars), end.min(chars));
+        if start < at {
+            continue;
+        }
+        next.extend_from_slice(&styles[at..start]);
+        let style = styles.get(start).copied().unwrap_or_default();
+        next.resize(next.len() + new_len, style);
+        at = end.max(start);
+    }
+    next.extend_from_slice(&styles[at..]);
+    compress(&next)
+}
+
 /// Whether every character in `start..end` satisfies `has`. False for an empty range.
 pub fn all_have(
     runs: &[Run],
@@ -271,6 +292,19 @@ mod tests {
         assert!(all_have(&runs, 8, 0, 4, |s| s.bold));
         assert!(!all_have(&runs, 8, 2, 6, |s| s.bold));
         assert!(!all_have(&runs, 8, 3, 3, |s| s.bold));
+    }
+
+    #[test]
+    fn replacing_stretches_keeps_the_style_of_what_was_replaced() {
+        // "ab{x}cd": the field (chars 2..5) is bold; it becomes 6 characters.
+        let runs = [run(2, RunStyle::default()), run(3, bold())];
+        let after = remap(&runs, 7, &[(2, 5, 6)]);
+        assert_eq!(after, [run(2, RunStyle::default()), run(6, bold())]);
+        // plain text after a replaced stretch stays plain, and nothing to replace changes nothing
+        assert_eq!(remap(&runs, 7, &[]), runs);
+        assert_eq!(remap(&[], 7, &[(2, 5, 1)]), []);
+        // a replacement that is shorter
+        assert_eq!(remap(&runs, 7, &[(2, 5, 0)]), []);
     }
 
     #[test]

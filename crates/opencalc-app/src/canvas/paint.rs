@@ -124,7 +124,7 @@ fn content(
     };
     match &r.kind {
         RegionKind::Math(m) => math(ui, painter, env, r, m, place),
-        RegionKind::Text { text } => self::text(painter, env.paper, r, text, place),
+        RegionKind::Text { text } => self::text(painter, env, r, text, place),
         RegionKind::Area { title } => {
             if !skip_content {
                 area(painter, env.paper, r, title, top_left, zoom);
@@ -308,7 +308,8 @@ fn answer_beside(
     }
 }
 
-fn text(painter: &Painter, theme: &Theme, r: &Region, text: &str, place: Place) -> Vec2 {
+fn text(painter: &Painter, env: &Env, r: &Region, text: &str, place: Place) -> Vec2 {
+    let theme = env.paper;
     let Place {
         top_left,
         zoom,
@@ -321,15 +322,25 @@ fn text(painter: &Painter, theme: &Theme, r: &Region, text: &str, place: Place) 
         (text, theme.text)
     };
     let wrap = (r.size.w * zoom - 2.0 * pad).max(10.0);
-    let job = super::text_style::job_runs(
-        shown,
-        r.style,
-        &r.runs,
-        TEXT_SIZE * zoom,
-        zoom,
-        colour,
-        wrap,
-    );
+    // Fields show their values, except while the text is being typed.
+    let fields = if skip_content {
+        None
+    } else {
+        super::fields::resolve(env, r, shown)
+    };
+    let (shown, runs) = fields.as_ref().map_or((shown, r.runs.as_slice()), |f| {
+        (f.text.as_str(), f.runs.as_slice())
+    });
+    let mut job =
+        super::text_style::job_runs(shown, r.style, runs, TEXT_SIZE * zoom, zoom, colour, wrap);
+    if let Some(f) = &fields {
+        let tinted: Vec<_> = f
+            .marks
+            .iter()
+            .filter_map(|(a, b, m)| super::fields::tint(env, *m).map(|c| (*a, *b, c)))
+            .collect();
+        super::text_style::shade(&mut job, &tinted);
+    }
     let galley = painter.layout_job(job);
     if !skip_content {
         painter.galley(top_left + Vec2::splat(pad), galley.clone(), colour);

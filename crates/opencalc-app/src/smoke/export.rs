@@ -443,3 +443,92 @@ fn up_to_date_results_export_without_asking() {
     t.run(CommandId::FileExportPdf);
     assert!(notice(&t).contains("Exported"), "{}", notice(&t));
 }
+
+/// Fields in text: what the export prints for `{name}`.
+mod fields {
+    use super::*;
+    use opencalc_core::document::Worksheet;
+
+    fn printed(doc: &Worksheet) -> String {
+        let output = evaluate_all(
+            &doc.math_regions(),
+            &doc.plot_inputs(),
+            &doc.units().unwrap(),
+        );
+        let theme = Theme::palette(PaletteKey::Neutral);
+        let source = Source {
+            doc,
+            output: &output,
+            theme: &theme,
+        };
+        let mut text = String::new();
+        render_pages(&source, 1.0, |_, _, runs| {
+            text = runs
+                .iter()
+                .map(|r| r.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            Ok(())
+        })
+        .unwrap();
+        text
+    }
+
+    fn sheet(blocks: &[(&str, bool)]) -> Worksheet {
+        let mut doc = Worksheet::new("t");
+        for (n, (src, is_text)) in blocks.iter().enumerate() {
+            let kind = if *is_text {
+                RegionKind::Text {
+                    text: (*src).into(),
+                }
+            } else {
+                RegionKind::math(src)
+            };
+            let r = doc.new_region(kind, Point::new(100.0, 100.0 + 60.0 * n as f32));
+            doc.apply(Edit::InsertRegions {
+                regions: vec![(n, r)],
+            })
+            .unwrap();
+        }
+        doc
+    }
+
+    #[test]
+    fn a_field_prints_the_value_with_its_unit_and_follows_the_input() {
+        let mut doc = sheet(&[("F := 12.5 kN", false), ("Load {F} (about {F:0,N}).", true)]);
+        let text = printed(&doc);
+        assert!(text.contains("Load 12.5 kN (about 12500 N)."), "{text}");
+        let id = doc.regions()[0].id;
+        doc.apply(Edit::SetMathSource {
+            id,
+            source: "F := 20 kN".into(),
+        })
+        .unwrap();
+        assert!(printed(&doc).contains("Load 20 kN (about 20000 N)."));
+    }
+
+    #[test]
+    fn a_field_with_no_value_prints_as_typed_and_other_braces_are_left_alone() {
+        let doc = sheet(&[("See {missing} and {1, 2}.", true)]);
+        assert!(printed(&doc).contains("See {missing} and {1, 2}."));
+    }
+
+    #[test]
+    fn the_fields_keep_the_styling_of_the_text_around_them() {
+        let mut doc = sheet(&[("a := 1", false), ("x {a} y", true)]);
+        let id = doc.regions()[1].id;
+        let bold = opencalc_core::document::Run {
+            len: 5,
+            style: opencalc_core::document::RunStyle {
+                bold: true,
+                ..Default::default()
+            },
+        };
+        doc.apply(Edit::SetRuns {
+            id,
+            runs: vec![bold],
+        })
+        .unwrap();
+        assert!(printed(&doc).contains("x 1 y"));
+    }
+}
