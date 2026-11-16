@@ -41,7 +41,12 @@ pub fn resolve(env: &Env, r: &Region, text: &str) -> Option<Shown> {
         let before: String = chars[at..f.start].iter().collect();
         len += before.chars().count();
         shown.push_str(&before);
+        // Document data comes before a variable of the same name; a built-in before both.
+        let own = env.properties.iter().find(|p| p.name == f.name);
         let value = builtin(env, r, &f.name).or_else(|| {
+            if let Some(p) = own {
+                return (!p.value.is_empty()).then(|| p.value.clone());
+            }
             let v = env.output.values.get(env.output.defined.get(&f.name)?)?;
             // A piece of text (a revision, a project number) is shown as it is, without quotes.
             if let Ok(opencalc_core::value::Value::Text(text)) = v {
@@ -55,6 +60,8 @@ pub fn resolve(env: &Env, r: &Region, text: &str) -> Option<Shown> {
         });
         let (piece, mark) = match value {
             Some(v) => (v, Mark::Value),
+            // Data not filled in yet is blank in a print and shown as typed, flagged, in Draft.
+            None if own.is_some() && env.render => (String::new(), Mark::Value),
             None => (chars[f.start..f.end].iter().collect(), Mark::Missing),
         };
         let n = piece.chars().count();

@@ -253,6 +253,12 @@ pub fn check(ws: &mut Worksheet) -> Result<Vec<Repair>, LoadError> {
             limit: MAX_MASTERS,
         });
     }
+    if let Some(why) = crate::document::property_problem(&ws.properties) {
+        return Err(LoadError::BadWorksheet(format!("document data: {why}")));
+    }
+    for p in &ws.properties {
+        too_long("a piece of document data", &p.value)?;
+    }
     let mut master_ids = HashSet::new();
     for m in &ws.masters {
         too_long("a master name", &m.name)?;

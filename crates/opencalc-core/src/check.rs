@@ -117,7 +117,9 @@ pub fn check(ws: &Worksheet) -> Vec<Finding> {
             }
             RegionKind::Text { text } => {
                 for field in crate::document::text_fields(text) {
-                    if crate::document::BUILTIN_FIELDS.contains(&field.name.as_str()) {
+                    if crate::document::BUILTIN_FIELDS.contains(&field.name.as_str())
+                        || ws.property(&field.name).is_some()
+                    {
                         continue;
                     }
                     let message = match out.defined.get(&field.name).and_then(|d| out.values.get(d))

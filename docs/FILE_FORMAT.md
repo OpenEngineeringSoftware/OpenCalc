@@ -120,7 +120,7 @@ worksheet's `results` setting. A brace that does not make a field (`{}`, `{1, 2}
 stays as typed, and a field that cannot be shown (no such name, or its block has an error)
 stays as typed too and is reported as a warning by `check`. A value that is text (`rev := "P01"`) shows as the text itself, without its quotes. Styled stretches (`runs`) that
 cover a field cover its value. While the text is being edited the fields show as typed.
-Three names need no definition: `{page}` (the page the text is on; for a block on a master, the page being drawn), `{pages}` (how many pages there are) and `{title}`; they win over a variable of the same name. Draft view tints a value (and an undefined name in amber); a print has no tint.
+Document data (`properties`, 6d) is read the same way. Three names need no definition: `{page}` (the page the text is on; for a block on a master, the page being drawn), `{pages}` (how many pages there are) and `{title}`; they win over a variable of the same name. Draft view tints a value (and an undefined name in amber); a print has no tint.
 
 ### 3d. Rich text (version 2)
 
@@ -292,6 +292,15 @@ top is on. `pages` is the least number of pages: blank pages added by hand stay,
 blocks further down make more. Adding, moving and removing a page changes the blocks'
 `pos.y` by whole pages and sets `pages`; there is no other record of it. A file with no
 `pages`, or with 0, has one. At most 1000.
+
+### 6d. Document data
+
+`properties` is a list of `{ "name": "rev", "value": "P01" }` (omitted when empty): named text that
+describes the document, edited as a form in the Worksheet tab. A name is letters, digits and
+underscores, starting with a letter or an underscore, is used once, and is not `page`, `pages` or
+`title`; a value is one line of at most 256 characters; at most 64. A field `{rev}` shows the value,
+and wins over a variable of the same name (after the three built-in names). An empty value is blank in
+a print and shown as typed, flagged, in Draft view. A repeated or unusable name refuses the file.
 
 ### 6c. Page masters
 

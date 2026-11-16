@@ -30,6 +30,7 @@ enum RunKey {
     ResultDefaults,
     Format(RegionId),
     Label(RegionId),
+    Properties,
 }
 
 impl RunKey {
@@ -54,6 +55,7 @@ impl RunKey {
             Edit::SetResultDefaults(_) => Some(RunKey::ResultDefaults),
             Edit::SetResultFormat { id, .. } => Some(RunKey::Format(*id)),
             Edit::SetLabel { id, .. } => Some(RunKey::Label(*id)),
+            Edit::SetProperties(_) => Some(RunKey::Properties),
             Edit::InsertRegions { .. }
             | Edit::ShiftRegions { .. }
             | Edit::DeleteRegions { .. }

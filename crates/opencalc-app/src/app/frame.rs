@@ -155,6 +155,7 @@ impl App {
         let paper = crate::theme::Theme::paper();
         let defaults = state.sheets[sheet].doc.result_defaults().clone();
         let masters = state.sheets[sheet].doc.masters().to_vec();
+        let properties = state.sheets[sheet].doc.properties().to_vec();
         let page_masters = state.sheets[sheet].doc.page_masters().to_vec();
         let title = state.sheets[sheet].doc.title().to_owned();
         // Who reads what is worked out only while something is selected in Draft view.
@@ -183,6 +184,7 @@ impl App {
             masters: &masters,
             page_masters: &page_masters,
             master_view: state.sheets[sheet].master_view.is_some(),
+            properties: &properties,
             page_count: std::cell::Cell::new(1),
             on_page: std::cell::Cell::new(None),
         };

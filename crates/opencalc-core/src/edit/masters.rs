@@ -2,8 +2,8 @@
 
 use super::{Edit, EditError};
 use crate::document::{
-    clean_master_name, normalise_choices, Master, MasterId, Point, Region, RegionId, RegionKind,
-    Run, RunStyle, Worksheet, MAX_MASTERS,
+    clean_master_name, normalise_choices, Master, MasterId, Point, Property, Region, RegionId,
+    RegionKind, Run, RunStyle, Worksheet, MAX_MASTERS,
 };
 
 impl Worksheet {
@@ -64,6 +64,22 @@ impl Worksheet {
         }
         let old = std::mem::replace(&mut self.page_masters, normalise_choices(assigned.to_vec()));
         Ok(Edit::SetPageMasters(old))
+    }
+
+    /// Replace the document data. Names must be usable in a field, unique, and not the page
+    /// number or the title; values are cut to one line.
+    pub(super) fn set_properties(&mut self, list: &[Property]) -> Result<Edit, EditError> {
+        if let Some(why) = crate::document::property_problem(list) {
+            return Err(EditError::BadProperties(why));
+        }
+        let next: Vec<Property> = list
+            .iter()
+            .map(|p| Property::new(&p.name, &p.value))
+            .collect();
+        Ok(Edit::SetProperties(std::mem::replace(
+            &mut self.properties,
+            next,
+        )))
     }
 
     /// The edit that adds an empty master called `name`, and the new master's number. It

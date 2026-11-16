@@ -10,6 +10,7 @@ pub mod controls;
 pub mod dialogs;
 pub mod doc_tabs;
 pub mod dock;
+pub mod document_data;
 pub mod document_panel;
 pub mod find;
 pub mod functions;

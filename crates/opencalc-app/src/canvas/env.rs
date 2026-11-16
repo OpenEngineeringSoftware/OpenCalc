@@ -44,6 +44,8 @@ pub struct Env<'a> {
     /// A page master is being edited: the canvas shows it alone, as one page, and none of
     /// the document's own blocks or the other masters.
     pub master_view: bool,
+    /// The worksheet's document data, which a `{name}` field shows.
+    pub properties: &'a [opencalc_core::document::Property],
     /// How many pages there are, for `{pages}` and for the page a block is on. Set by
     /// whoever paints, once the count is known.
     pub page_count: std::cell::Cell<usize>,

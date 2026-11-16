@@ -13,6 +13,7 @@ mod pages;
 mod picture;
 mod plot;
 mod plot_style;
+mod property;
 mod region;
 mod result_format;
 mod rich;
@@ -25,7 +26,7 @@ pub use colour::{
     shade_mix, Colour, STANDARD as STANDARD_COLOURS, THEME as THEME_COLOURS, THEME_SHADES,
     THEME_SLOTS,
 };
-pub use field::{fields as text_fields, Field, BUILTIN_FIELDS};
+pub use field::{fields as text_fields, is_field_name, Field, BUILTIN_FIELDS};
 pub use geometry::{Point, Size};
 pub use master::{
     choice_for_page as master_choice_for_page, clean_name as clean_master_name, normalise_choices,
@@ -43,6 +44,10 @@ pub use picture::{
 pub use plot::{PlotInput, PlotSeriesInput, PlotSpec, MAX_SERIES};
 pub use plot_style::{
     LegendMode, Marker, PlotKind, PlotOptions, SeriesKind, SeriesStyle, YAxis, PALETTE_SIZE,
+};
+pub use property::{
+    clean_value as clean_property_value, problem as property_problem, title_block, Property,
+    MAX_PROPERTIES, MAX_PROPERTY_CHARS,
 };
 pub use region::{
     clean_label, FontStyle, MathRegion, Region, RegionId, RegionKind, MAX_LABEL_CHARS,
@@ -90,6 +95,9 @@ pub struct Worksheet {
     /// The master each page uses, by page number from 0; pages past the end use the last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) page_masters: Vec<Option<MasterId>>,
+    /// Document data: named text (project number, revision, ...) that fields read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) properties: Vec<Property>,
     /// The least number of pages: blank pages stay. Content that reaches further down
     /// makes more. 0 means 1 (a file that never set it).
     #[serde(default, skip_serializing_if = "is_one_page")]
@@ -116,6 +124,7 @@ impl PartialEq for Worksheet {
             && self.unit_system == other.unit_system
             && self.page == other.page
             && self.masters == other.masters
+            && self.properties == other.properties
             && self.page_masters == other.page_masters
             && self.results == other.results
             && self.pages() == other.pages()
@@ -133,6 +142,7 @@ impl Worksheet {
             custom_units: Vec::new(),
             page: PageSetup::default(),
             masters: Vec::new(),
+            properties: Vec::new(),
             page_masters: Vec::new(),
             pages: 1,
             results: ResultFormat::default(),
@@ -183,6 +193,19 @@ impl Worksheet {
             .iter()
             .chain(self.masters.iter().flat_map(|m| &m.regions))
             .find(|r| r.id == id)
+    }
+
+    /// The document data, in the order the person keeps it.
+    pub fn properties(&self) -> &[Property] {
+        &self.properties
+    }
+
+    /// The value of document data `name`, if there is some.
+    pub fn property(&self, name: &str) -> Option<&str> {
+        self.properties
+            .iter()
+            .find(|p| p.name == name)
+            .map(|p| p.value.as_str())
     }
 
     pub fn masters(&self) -> &[Master] {

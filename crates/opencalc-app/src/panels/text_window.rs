@@ -201,8 +201,27 @@ fn value_control(ui: &mut Ui, state: &AppState, id: RegionId, out: &mut Vec<Canv
         "Choose a value...",
         ui.available_width(),
         |ui| {
+            // Document data first, then the page, then what the calculation defines.
+            for p in sheet.doc.properties() {
+                let shown = if p.value.is_empty() {
+                    "(empty)"
+                } else {
+                    &p.value
+                };
+                if ui
+                    .selectable_label(false, format!("{}   {shown}", p.name))
+                    .clicked()
+                {
+                    chosen = Some(p.name.clone());
+                }
+            }
+            for builtin in opencalc_core::document::BUILTIN_FIELDS {
+                if ui.selectable_label(false, builtin).clicked() {
+                    chosen = Some(builtin.to_owned());
+                }
+            }
             if names.is_empty() {
-                ui.label("Nothing is defined yet. Define a value with :=");
+                ui.label("Values you define with := are listed here.");
             }
             for name in names {
                 let shown = match state.output.values.get(&state.output.defined[name]) {

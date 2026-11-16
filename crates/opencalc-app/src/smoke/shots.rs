@@ -329,3 +329,23 @@ fn new_sheet_pictures() {
     h.command(CommandId::ViewZoomFit);
     save(&dir, "60-new-sheet", &capture(&mut h));
 }
+
+/// The Document data form in the Worksheet tab.
+#[test]
+#[ignore]
+fn document_data_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.command(CommandId::FileNew);
+    let mut data = opencalc_core::document::title_block();
+    data[0].value = "UK0029939.1410".into();
+    data[4].value = "P01".into();
+    h.app.state.sheets[1].edit(opencalc_core::edit::Edit::SetProperties(data));
+    h.command(CommandId::DocPageSetup);
+    save(&dir, "70-document-data", &capture(&mut h));
+}

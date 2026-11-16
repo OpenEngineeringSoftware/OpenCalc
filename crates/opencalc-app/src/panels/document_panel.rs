@@ -1,5 +1,5 @@
 //! The worksheet view of the Properties panel: paper, margins, background, units and
-//! the header and footer. It is what the panel shows when nothing is selected, and
+//! and the document data. It is what the panel shows when nothing is selected, and
 //! what the ribbon's Page setup button brings up. Every control pushes a command or
 //! an edit; the document changes through `SetPageSetup` and the unit
 //! commands.
@@ -33,6 +33,8 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, edits: &mu
     };
     let page = sheet.doc.page();
     let theme = &state.theme;
+    super::document_data::section(ui, state, edits);
+    ui.add_space(10.0);
     heading(ui, state, "PAGE");
     widgets::form(ui, "worksheet-grid", |ui| {
         ui.label("Paper size");

@@ -533,7 +533,7 @@ mod fields {
     }
 
     /// The text each page printed, one string per page.
-    fn per_page(doc: &Worksheet) -> Vec<String> {
+    pub(super) fn per_page(doc: &Worksheet) -> Vec<String> {
         let output = evaluate_all(
             &doc.math_regions(),
             &doc.plot_inputs(),
@@ -608,5 +608,56 @@ mod fields {
         let doc = sheet(&[("rev := \"P01\"", false), ("Revision {rev}.", true)]);
         let text = printed(&doc);
         assert!(text.contains("Revision P01."), "{text}");
+    }
+}
+
+mod document_data {
+    use super::fields::per_page;
+    use super::*;
+    use opencalc_core::document::{Property, Worksheet};
+
+    #[test]
+    fn document_data_shows_on_the_master_and_the_page_and_an_empty_one_is_blank_in_print() {
+        let mut doc = Worksheet::new("Heat");
+        doc.add_standard_master();
+        let (edit, id) = doc.add_master_edit("Title").unwrap();
+        doc.apply(edit).unwrap();
+        let footer = doc.new_region(
+            RegionKind::Text {
+                text: "Rev {rev} / {checked_by}.".into(),
+            },
+            Point::new(100.0, 1000.0),
+        );
+        let edit = doc.add_to_master_edit(id, vec![footer]).unwrap();
+        doc.apply(edit).unwrap();
+        let edit = doc.assign_master_to_all_edit(Some(id)).unwrap();
+        doc.apply(edit).unwrap();
+        let body = doc.new_region(
+            RegionKind::Text {
+                text: "Prepared by {rev}".into(),
+            },
+            Point::new(100.0, 100.0),
+        );
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, body)],
+        })
+        .unwrap();
+        doc.apply(Edit::SetProperties(vec![
+            Property::new("rev", "P01"),
+            Property::new("checked_by", ""),
+        ]))
+        .unwrap();
+        let pages = per_page(&doc);
+        assert!(pages[0].contains("Rev P01 / ."), "{}", pages[0]);
+        assert!(pages[0].contains("Prepared by P01"), "{}", pages[0]);
+        // changing the data changes both places
+        doc.apply(Edit::SetProperties(vec![
+            Property::new("rev", "P02"),
+            Property::new("checked_by", "JH"),
+        ]))
+        .unwrap();
+        let pages = per_page(&doc);
+        assert!(pages[0].contains("Rev P02 / JH."), "{}", pages[0]);
+        assert!(pages[0].contains("Prepared by P02"));
     }
 }

@@ -27,6 +27,12 @@ pub struct Field {
     pub unit: Option<String>,
 }
 
+/// Whether `name` can be the name in a field: letters, digits and underscores, starting with
+/// a letter or an underscore.
+pub fn is_field_name(name: &str) -> bool {
+    name.chars().next().is_some_and(starts_name) && name.chars().all(in_name)
+}
+
 fn starts_name(c: char) -> bool {
     c.is_alphabetic() || c == '_'
 }

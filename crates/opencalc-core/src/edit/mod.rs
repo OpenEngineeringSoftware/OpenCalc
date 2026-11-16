@@ -16,8 +16,8 @@ mod pages;
 mod regions;
 
 use crate::document::{
-    Colour, FontStyle, Master, MasterId, PageSetup, PictureSpec, PlotSpec, Point, Region, RegionId,
-    RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet, MAX_MASTERS,
+    Colour, FontStyle, Master, MasterId, PageSetup, PictureSpec, PlotSpec, Point, Property, Region,
+    RegionId, RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet, MAX_MASTERS,
 };
 use crate::registry::{RegistryError, UnitRegistry, UnitSystem};
 use crate::units::UnitDef;
@@ -153,6 +153,8 @@ pub enum Edit {
     SetMasters(Vec<Master>),
     /// The master of each page, by page number (pages past the end have none).
     SetPageMasters(Vec<Option<MasterId>>),
+    /// Replace the document data. Display only; no result changes.
+    SetProperties(Vec<Property>),
     /// Several edits as one: they apply in order, all or nothing, and undo as one.
     Batch(Vec<Edit>),
 }
@@ -183,6 +185,8 @@ pub enum EditError {
     NotForAMaster(RegionId),
     #[error("a worksheet may have at most {MAX_MASTERS} masters")]
     TooManyMasters,
+    #[error("document data: {0}")]
+    BadProperties(String),
     #[error("master {0:?} is mentioned twice")]
     DuplicateMaster(MasterId),
     #[error("invalid unit definitions: {0}")]
@@ -269,6 +273,7 @@ impl Worksheet {
             Edit::SetRegionBox { id, pos, size } => self.set_region_box(*id, *pos, *size),
             Edit::SetMasters(masters) => self.set_masters(masters),
             Edit::SetPageMasters(assigned) => self.set_page_masters(assigned),
+            Edit::SetProperties(list) => self.set_properties(list),
             Edit::SetPages(n) => Ok(Edit::SetPages(std::mem::replace(
                 &mut self.pages,
                 (*n).clamp(1, crate::document::MAX_PAGES),
