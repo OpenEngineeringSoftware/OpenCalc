@@ -39,6 +39,8 @@ pub enum FindCmd {
     Replacement(String),
     MatchCase(bool),
     WholeWord(bool),
+    /// Also search the page masters.
+    IncludeMasters(bool),
     /// The query box has taken the focus that was asked for.
     FocusTaken,
 }
@@ -111,6 +113,12 @@ impl AppState {
                 find.options.whole_word = on;
                 find.current = 0;
             }
+            FindCmd::IncludeMasters(on) => {
+                find.options.include_masters = on;
+                find.current = 0;
+                self.refresh_find();
+                self.go_to_match();
+            }
             FindCmd::FocusTaken => find.focus = false,
         }
     }
@@ -122,6 +130,13 @@ impl AppState {
         };
         let viewport = self.viewport.size();
         let sheet = &mut self.sheets[i];
+        // A match on a master is shown by opening that master; one on a page, by going back
+        // to the document.
+        match sheet.doc.master_of_region(m.region) {
+            Some(master) if sheet.master_view != Some(master) => sheet.enter_master(master),
+            None if sheet.master_view.is_some() => sheet.leave_master(),
+            _ => {}
+        }
         sheet.canvas.selection = vec![m.region];
         sheet.canvas.editing = None;
         sheet.canvas.field = None;

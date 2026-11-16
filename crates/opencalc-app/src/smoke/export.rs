@@ -798,3 +798,93 @@ mod logo {
         }
     }
 }
+
+mod overflow {
+    use super::*;
+    use opencalc_core::document::{FontStyle, TextOverflow, Worksheet};
+
+    /// The text printed for a 120 wide block holding a long sentence.
+    fn printed(style: FontStyle) -> Vec<String> {
+        let mut doc = Worksheet::new("t");
+        let mut block = doc.new_region(
+            RegionKind::Text {
+                text: "A sentence that is much too long for its small block.".into(),
+            },
+            Point::new(100.0, 100.0),
+        );
+        block.size.w = 120.0;
+        block.style = style;
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, block)],
+        })
+        .unwrap();
+        let output = evaluate_all(
+            &doc.math_regions(),
+            &doc.plot_inputs(),
+            &doc.units().unwrap(),
+        );
+        let theme = Theme::palette(PaletteKey::Neutral);
+        let source = Source {
+            doc: &doc,
+            output: &output,
+            theme: &theme,
+        };
+        let mut lines = Vec::new();
+        render_pages(&source, 1.0, |_, _, runs| {
+            lines = runs.iter().map(|r| r.text.clone()).collect();
+            Ok(())
+        })
+        .unwrap();
+        lines
+    }
+
+    #[test]
+    fn a_block_that_does_not_wrap_is_one_line_cut_or_ended_with_an_ellipsis() {
+        let wrapped = printed(FontStyle::default());
+        assert!(wrapped.len() > 2, "{wrapped:?}");
+        let cut = printed(FontStyle {
+            wrap: false,
+            ..FontStyle::default()
+        });
+        assert_eq!(cut.len(), 1, "{cut:?}");
+        assert!(
+            cut[0].starts_with("A sentence") && !cut[0].ends_with('…'),
+            "{cut:?}"
+        );
+        assert!(cut[0].len() < 30, "it stops at the edge: {cut:?}");
+        let dots = printed(FontStyle {
+            wrap: false,
+            overflow: TextOverflow::Ellipsis,
+            ..FontStyle::default()
+        });
+        assert_eq!(dots.len(), 1);
+        assert!(dots[0].ends_with('…'), "{dots:?}");
+    }
+
+    #[test]
+    fn text_that_fits_is_the_same_whatever_the_options() {
+        let mut doc = Worksheet::new("t");
+        let short = doc.new_region(
+            RegionKind::Text {
+                text: "Fits".into(),
+            },
+            Point::new(100.0, 100.0),
+        );
+        let mut short = short;
+        short.size.w = 200.0;
+        short.style = FontStyle {
+            wrap: false,
+            overflow: TextOverflow::Ellipsis,
+            ..FontStyle::default()
+        };
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, short)],
+        })
+        .unwrap();
+        assert!(per_page_text(&doc).contains("Fits") && !per_page_text(&doc).contains('…'));
+    }
+
+    fn per_page_text(doc: &Worksheet) -> String {
+        super::fields::per_page(doc).join("\n")
+    }
+}

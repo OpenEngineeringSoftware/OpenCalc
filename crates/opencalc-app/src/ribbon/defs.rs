@@ -111,6 +111,7 @@ fn insert() -> Tab {
                     Column::Large(it(CommandId::InsertPlot)),
                     Column::Large(it(CommandId::InsertPicture)),
                     Column::Large(it(CommandId::InsertArea)),
+                    Column::Large(it(CommandId::InsertDataBox)),
                 ],
             ),
             panel(

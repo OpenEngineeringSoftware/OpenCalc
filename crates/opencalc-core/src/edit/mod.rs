@@ -17,8 +17,9 @@ mod regions;
 mod starter;
 
 use crate::document::{
-    Colour, FontStyle, Master, MasterId, PageSetup, PictureSpec, PlotSpec, Point, Property, Region,
-    RegionId, RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet, MAX_MASTERS,
+    Colour, DataBoxSpec, FontStyle, Master, MasterId, PageSetup, PictureSpec, PlotSpec, Point,
+    Property, Region, RegionId, RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec,
+    Worksheet, MAX_MASTERS,
 };
 use crate::registry::{RegistryError, UnitRegistry, UnitSystem};
 use crate::units::UnitDef;
@@ -118,6 +119,12 @@ pub enum Edit {
         spec: Box<PictureSpec>,
     },
     /// Replace a shape region's kind, colours and outline.
+    /// What a data box shows and how it is labelled. Display only; the document data is
+    /// changed by `SetProperties`.
+    SetDataBox {
+        id: RegionId,
+        spec: Box<DataBoxSpec>,
+    },
     SetShape {
         id: RegionId,
         spec: Box<ShapeSpec>,
@@ -269,6 +276,7 @@ impl Worksheet {
             Edit::SetTable { id, spec } => self.set_table(*id, spec),
             Edit::SetPicture { id, spec } => self.set_picture(*id, spec),
             Edit::SetShape { id, spec } => self.set_shape(*id, spec),
+            Edit::SetDataBox { id, spec } => self.set_data_box(*id, spec),
             Edit::SetLineEnds { id, from, to } => self.set_line_ends(*id, *from, *to),
             Edit::SetRegionSize { id, size } => self.set_region_size(*id, *size),
             Edit::SetRegionBox { id, pos, size } => self.set_region_box(*id, *pos, *size),

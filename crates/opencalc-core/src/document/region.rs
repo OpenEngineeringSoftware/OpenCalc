@@ -103,6 +103,8 @@ pub enum RegionKind {
     Picture(Box<PictureSpec>),
     /// A drawn shape. Boxed like the others.
     Shape(Box<ShapeSpec>),
+    /// A box that shows and edits one piece of the document data.
+    DataBox(Box<super::DataBoxSpec>),
 }
 
 impl RegionKind {
@@ -125,6 +127,11 @@ impl RegionKind {
         RegionKind::Shape(Box::new(ShapeSpec::of(kind)))
     }
 
+    /// A data box for the document data called `name`.
+    pub fn data_box(name: &str) -> RegionKind {
+        RegionKind::DataBox(Box::new(super::DataBoxSpec::for_name(name)))
+    }
+
     /// A blank table.
     pub fn table() -> RegionKind {
         RegionKind::Table(Box::default())
@@ -140,6 +147,7 @@ impl RegionKind {
             RegionKind::Table(_) => "Table",
             RegionKind::Picture(_) => "Picture",
             RegionKind::Shape(s) => s.kind.label(),
+            RegionKind::DataBox(_) => "Data box",
         }
     }
 
@@ -153,6 +161,7 @@ impl RegionKind {
                 Size::new(260.0, 170.0)
             }
             RegionKind::Shape(_) => Size::new(160.0, 100.0),
+            RegionKind::DataBox(_) => Size::new(300.0, 30.0),
         }
     }
 
@@ -162,13 +171,19 @@ impl RegionKind {
     pub fn is_auto_sized(&self) -> bool {
         matches!(
             self,
-            RegionKind::Math(_) | RegionKind::Text { .. } | RegionKind::Table(_)
+            RegionKind::Math(_)
+                | RegionKind::Text { .. }
+                | RegionKind::Table(_)
+                | RegionKind::DataBox(_)
         )
     }
 
     /// Whether the content can be edited in place.
     pub fn is_editable(&self) -> bool {
-        matches!(self, RegionKind::Math(_) | RegionKind::Text { .. })
+        matches!(
+            self,
+            RegionKind::Math(_) | RegionKind::Text { .. } | RegionKind::DataBox(_)
+        )
     }
 }
 
@@ -193,9 +208,31 @@ impl TextAlign {
     }
 }
 
-/// Bold and italic for a text region (the whole region, not parts of it), and where its
-/// lines sit.
+/// What happens to text that is too long for a block that does not wrap it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextOverflow {
+    /// The text stops at the edge of the block.
+    #[default]
+    Cut,
+    /// The text stops short of the edge and ends in an ellipsis (the three dots).
+    Ellipsis,
+}
+
+impl TextOverflow {
+    pub const ALL: [TextOverflow; 2] = [TextOverflow::Cut, TextOverflow::Ellipsis];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TextOverflow::Cut => "Cut off",
+            TextOverflow::Ellipsis => "Ellipsis",
+        }
+    }
+}
+
+/// How the text of a text block (or a data box) looks as a whole: bold and italic, where its
+/// lines sit, and whether it wraps. Text that does not wrap is one line, cut at the block's
+/// edge or ended with an ellipsis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FontStyle {
     #[serde(default)]
     pub bold: bool,
@@ -203,10 +240,38 @@ pub struct FontStyle {
     pub italic: bool,
     #[serde(default, skip_serializing_if = "is_left")]
     pub align: TextAlign,
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub wrap: bool,
+    #[serde(default, skip_serializing_if = "is_cut")]
+    pub overflow: TextOverflow,
+}
+
+impl Default for FontStyle {
+    fn default() -> FontStyle {
+        FontStyle {
+            bold: false,
+            italic: false,
+            align: TextAlign::Left,
+            wrap: true,
+            overflow: TextOverflow::Cut,
+        }
+    }
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 fn is_left(align: &TextAlign) -> bool {
     *align == TextAlign::Left
+}
+
+fn is_cut(overflow: &TextOverflow) -> bool {
+    *overflow == TextOverflow::Cut
 }
 
 impl FontStyle {

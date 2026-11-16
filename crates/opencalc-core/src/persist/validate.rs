@@ -45,6 +45,8 @@ pub enum Repair {
     TableFixed(RegionId),
     /// A shape had a number out of range or a colour that is not in the palette.
     ShapeFixed(RegionId),
+    /// A data box had a name it cannot have or a label that was too long or too wide.
+    DataBoxFixed(RegionId),
     /// A page named a master the file does not have; it uses none.
     PageMasterDropped(usize),
 }
@@ -63,6 +65,7 @@ impl fmt::Display for Repair {
             Repair::RunsFixed(id) => write!(f, "text region {} had styling that did not fit", id.0),
             Repair::TableFixed(id) => write!(f, "table {} had an unusable shape", id.0),
             Repair::ShapeFixed(id) => write!(f, "shape {} had a setting out of range", id.0),
+            Repair::DataBoxFixed(id) => write!(f, "data box {} had a setting out of range", id.0),
             Repair::PageMasterDropped(page) => {
                 write!(f, "page {} named a master that does not exist", page + 1)
             }
@@ -105,6 +108,7 @@ fn check_text(r: &Region) -> Result<(), LoadError> {
             .chain(t.columns.iter().flat_map(|c| [&c.header, &c.unit]))
             .try_for_each(|s| too_long("a table cell", s)),
         RegionKind::Shape(_) => Ok(()),
+        RegionKind::DataBox(d) => too_long("a data box label", &d.label),
         RegionKind::Picture(p) => {
             too_long("a picture name", &p.name)?;
             too_long("a picture description", &p.alt)?;
@@ -191,6 +195,12 @@ fn repair_region(r: &mut Region, repairs: &mut Vec<Repair>) -> Result<(), LoadEr
         if fitted != r.runs {
             r.runs = fitted;
             repairs.push(Repair::RunsFixed(id));
+        }
+    }
+    if let RegionKind::DataBox(d) = &mut r.kind {
+        if !d.is_valid() {
+            **d = std::mem::take(&mut **d).repaired();
+            repairs.push(Repair::DataBoxFixed(r.id));
         }
     }
     if let RegionKind::Shape(s) = &mut r.kind {

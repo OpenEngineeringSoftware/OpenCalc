@@ -73,7 +73,8 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
   ordinary edits (`Edit::SetMasters` for adding and removing), so undo and redo work in either view.
 - Switched off, with the reason on hover: Math, Area, Plot, Table, Matrix, Range, Solve block and
   Program, the page commands, Recalculate, Check, Find and Replace.
-- Copy, cut and paste work on a master (calculations in what is pasted are left out, with a message if that is everything). Pasted blocks keep their styling, fill and border. Not done: Find and Replace do not look at masters.
+- Copy, cut and paste work on a master (calculations in what is pasted are left out, with a message if that is everything). Pasted blocks keep their styling, fill and border.
+- Find and Replace search the page masters when **Search page masters** is ticked (off by default). A match on a master opens that master; one on a page goes back to the document. Replace all is one undo step either way.
 
 ## 4b. Document data and the calculation note (built)
 
@@ -85,6 +86,11 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
   for anything that is calculated.)
 - **New calculation note** (File > New and the Home page) makes a worksheet with the data, the
   master and a first page laid out from the page setup.
+- **Data box** (Insert > Data box) is the block that writes to the document data, kept apart from text so it is
+  plain which is which: a label, and a bordered, tinted (in Draft) box that edits one named piece of
+  data in place, with its own Element tab. A text block with a field in it only shows the data. The
+  calculation note's Project Details are data boxes.
+- **Wrap** and **If too long** (cut off or ellipsis) are text options for text blocks and data boxes.
 - **Text alignment** (left, centre, right, in the Text panel) was added so the footer can be
   centred across the page; it is part of a text block's style.
 

@@ -37,13 +37,15 @@ pub(super) const HANDLE_SIZE: f32 = 8.0;
 /// regions are sized by their content, except that a text block's width is its own: the
 /// text wraps to it and the height follows.
 pub(super) fn resizable(r: &Region) -> bool {
-    !r.locked && (!r.kind.is_auto_sized() || matches!(r.kind, RegionKind::Text { .. }))
+    !r.locked
+        && (!r.kind.is_auto_sized()
+            || matches!(r.kind, RegionKind::Text { .. } | RegionKind::DataBox(_)))
 }
 
 /// The handles a region shows: a text block only its two sides, the rest all eight.
 pub(super) fn handles_of(r: &Region) -> &'static [resize::Handle] {
     match r.kind {
-        RegionKind::Text { .. } => &[resize::Handle::W, resize::Handle::E],
+        RegionKind::Text { .. } | RegionKind::DataBox(_) => &[resize::Handle::W, resize::Handle::E],
         _ => &resize::Handle::ALL,
     }
 }

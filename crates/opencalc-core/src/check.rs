@@ -145,6 +145,16 @@ pub fn check(ws: &Worksheet) -> Vec<Finding> {
                     });
                 }
             }
+            RegionKind::DataBox(spec) if spec.name.is_empty() => findings.push(Finding {
+                severity: Severity::Warning,
+                region: id,
+                at: place(id),
+                label: label(id),
+                message: "This data box is not connected to any document data: give it a name."
+                    .to_owned(),
+                source: None,
+                range: None,
+            }),
             RegionKind::Plot(_) => {
                 if let Some(Err(error)) = out.plots.get(&id) {
                     findings.push(Finding {

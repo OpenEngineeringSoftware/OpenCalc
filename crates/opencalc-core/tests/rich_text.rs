@@ -247,3 +247,25 @@ fn alignment_is_undoable_saved_and_left_alone_when_left() {
     let json = String::from_utf8_lossy(&save_bytes(&w).unwrap()).into_owned();
     assert!(!json.contains("align"));
 }
+
+#[test]
+fn wrap_and_overflow_are_saved_only_when_they_differ_and_undo() {
+    use opencalc_core::document::{FontStyle, TextOverflow};
+    let (mut w, id) = sheet("Long text");
+    let json = String::from_utf8_lossy(&save_bytes(&w).unwrap()).into_owned();
+    assert!(
+        !json.contains("wrap") && !json.contains("overflow"),
+        "plain adds nothing"
+    );
+    let mut h = History::default();
+    let style = FontStyle {
+        wrap: false,
+        overflow: TextOverflow::Ellipsis,
+        ..FontStyle::default()
+    };
+    h.apply(&mut w, Edit::SetFontStyle { id, style }).unwrap();
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    assert_eq!(back.region(id).unwrap().style, style);
+    assert!(h.undo(&mut w).unwrap());
+    assert_eq!(w.region(id).unwrap().style, FontStyle::default());
+}

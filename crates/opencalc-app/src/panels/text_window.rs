@@ -67,6 +67,8 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
     ui.add_space(4.0);
     align_control(ui, state, target.id, out);
     ui.add_space(4.0);
+    wrap_controls(ui, state, target.id, out);
+    ui.add_space(4.0);
     size_control(ui, state, &target, out);
     ui.add_space(4.0);
     ui.label(
@@ -285,8 +287,43 @@ fn insert_value(
     out.push(CanvasCmd::TextCaret(id, from + field.chars().count()));
 }
 
+/// Wrap on or off, and what a line that is too long does when it is off.
+pub(super) fn wrap_controls(ui: &mut Ui, state: &AppState, id: RegionId, out: &mut Vec<CanvasCmd>) {
+    let Some(region) = state.active_sheet().and_then(|s| s.doc.region(id)) else {
+        return;
+    };
+    let style = region.style;
+    let mut send = |next: opencalc_core::document::FontStyle| {
+        out.push(CanvasCmd::Edit(Edit::SetFontStyle { id, style: next }));
+        out.push(CanvasCmd::Seal);
+    };
+    let mut wrap = style.wrap;
+    if ui
+        .checkbox(&mut wrap, "Wrap text")
+        .on_hover_text("Off: one line, cut at the edge of the block")
+        .changed()
+    {
+        send(opencalc_core::document::FontStyle { wrap, ..style });
+    }
+    small_label(ui, state, "If too long");
+    ui.add_enabled_ui(!style.wrap, |ui| {
+        ui.horizontal(|ui| {
+            for overflow in opencalc_core::document::TextOverflow::ALL {
+                let on = style.overflow == overflow;
+                if ui
+                    .add(egui::Button::new(overflow.label()).selected(on))
+                    .clicked()
+                    && !on
+                {
+                    send(opencalc_core::document::FontStyle { overflow, ..style });
+                }
+            }
+        });
+    });
+}
+
 /// Left, centre or right: where the lines of the whole block sit.
-fn align_control(ui: &mut Ui, state: &AppState, id: RegionId, out: &mut Vec<CanvasCmd>) {
+pub(super) fn align_control(ui: &mut Ui, state: &AppState, id: RegionId, out: &mut Vec<CanvasCmd>) {
     let Some(region) = state.active_sheet().and_then(|s| s.doc.region(id)) else {
         return;
     };

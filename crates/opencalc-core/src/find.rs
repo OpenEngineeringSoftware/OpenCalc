@@ -20,6 +20,8 @@ pub struct Options {
     pub match_case: bool,
     /// The characters on either side of a match must not be letters, digits or `_`.
     pub whole_word: bool,
+    /// Also search the text on the page masters (after what is on the pages).
+    pub include_masters: bool,
 }
 
 /// Which text of a region a match is in.
@@ -102,7 +104,8 @@ fn kind_fields(kind: &RegionKind) -> Vec<(Field, &str)> {
         RegionKind::Area { .. }
         | RegionKind::Table(_)
         | RegionKind::Picture(_)
-        | RegionKind::Shape(_) => Vec::new(),
+        | RegionKind::Shape(_)
+        | RegionKind::DataBox(_) => Vec::new(),
     }
 }
 
@@ -146,12 +149,23 @@ pub fn find_all(ws: &Worksheet, query: &str, options: Options) -> Vec<Match> {
     if query.is_empty() {
         return Vec::new();
     }
-    let mut regions: Vec<_> = ws.regions().iter().collect();
-    regions.sort_by(|a, b| {
-        (a.pos.y, a.pos.x, a.id)
-            .partial_cmp(&(b.pos.y, b.pos.x, b.id))
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    // The pages first, top to bottom; then, if asked, each master's blocks in the same order.
+    let reading_order = |regions: &mut Vec<&Region>| {
+        regions.sort_by(|a, b| {
+            (a.pos.y, a.pos.x, a.id)
+                .partial_cmp(&(b.pos.y, b.pos.x, b.id))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+    };
+    let mut regions: Vec<&Region> = ws.regions().iter().collect();
+    reading_order(&mut regions);
+    if options.include_masters {
+        for master in ws.masters() {
+            let mut blocks: Vec<&Region> = master.regions.iter().collect();
+            reading_order(&mut blocks);
+            regions.extend(blocks);
+        }
+    }
     let mut out = Vec::new();
     for region in regions {
         for (field, text) in fields(region) {
@@ -240,7 +254,8 @@ pub fn replace_edit(ws: &Worksheet, matches: &[Match], replacement: &str) -> Opt
             RegionKind::Area { .. }
             | RegionKind::Table(_)
             | RegionKind::Picture(_)
-            | RegionKind::Shape(_) => {}
+            | RegionKind::Shape(_)
+            | RegionKind::DataBox(_) => {}
         }
         if let Some(label) = new_text(Field::Label, &region.label) {
             edits.push(Edit::SetLabel { id, label });

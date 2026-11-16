@@ -79,32 +79,6 @@ pub fn resolve(env: &Env, r: &Region, text: &str) -> Option<Shown> {
     })
 }
 
-/// If `text` is nothing but one field with no format, naming a piece of document data, the
-/// place of that piece in `env.properties`. Such a block is a box for the data.
-pub fn sole_data_field(env: &Env, text: &str) -> Option<usize> {
-    let fields = text_fields(text);
-    let [f] = fields.as_slice() else {
-        return None;
-    };
-    let whole = f.start == 0 && f.end == text.chars().count();
-    let plain = f.decimals.is_none() && f.unit.is_none();
-    (whole && plain)
-        .then(|| env.properties.iter().position(|p| p.name == f.name))
-        .flatten()
-}
-
-/// Runs that give all of `shown` the style of the first stretch of `runs`.
-pub fn whole_run(runs: &[Run], shown: &str) -> Vec<Run> {
-    let len = shown.chars().count() as u32;
-    match runs.first() {
-        Some(first) if len > 0 => vec![Run {
-            len,
-            style: first.style,
-        }],
-        _ => Vec::new(),
-    }
-}
-
 /// The value of a built-in field (`page`, `pages`, `title`), if `name` is one. A block on a
 /// master is on the page the master is being painted on; any other block is on the page
 /// its top is on.

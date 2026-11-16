@@ -239,3 +239,39 @@ fn a_new_worksheet_can_start_with_a_standard_master_on_every_page_and_it_is_save
     let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
     assert_eq!(back, w);
 }
+
+#[test]
+fn find_looks_in_the_masters_only_when_asked_and_replace_edits_their_blocks() {
+    use opencalc_core::find::{find_all, replace_edit, Options};
+    let (mut w, _, _, b) = sheet(); // master B holds "Footer {page}"
+    let page_text = text(&mut w, "Footer on the page");
+    w.apply(Edit::InsertRegions {
+        regions: vec![(0, page_text)],
+    })
+    .unwrap();
+    let off = find_all(&w, "Footer", Options::default());
+    assert_eq!(off.len(), 1, "the page only");
+    let on = find_all(
+        &w,
+        "Footer",
+        Options {
+            include_masters: true,
+            ..Options::default()
+        },
+    );
+    assert_eq!(on.len(), 2, "the page, then the master");
+    assert_eq!(w.master_of_region(on[0].region), None);
+    assert_eq!(w.master_of_region(on[1].region), Some(b));
+    // replacing everything changes the master's block too, as one step
+    let edit = replace_edit(&w, &on, "Header").unwrap();
+    let mut h = History::default();
+    h.apply(&mut w, edit).unwrap();
+    let id = on[1].region;
+    assert!(
+        matches!(&w.region(id).unwrap().kind, RegionKind::Text { text } if text == "Header {page}")
+    );
+    assert!(h.undo(&mut w).unwrap());
+    assert!(
+        matches!(&w.region(id).unwrap().kind, RegionKind::Text { text } if text == "Footer {page}")
+    );
+}

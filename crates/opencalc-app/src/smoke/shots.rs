@@ -380,6 +380,21 @@ fn calculation_note_pictures() {
         p.value = v.into();
     }
     h.app.state.sheets[1].edit(opencalc_core::edit::Edit::SetProperties(data));
+    // A data box selected: its settings are in the Element tab.
+    let rev_box = h.app.state.sheets[1]
+        .doc
+        .regions()
+        .iter()
+        .find(|r| matches!(&r.kind, RegionKind::DataBox(d) if d.name == "rev"))
+        .map(|r| r.id)
+        .unwrap();
+    h.app.state.sheets[1].canvas.selection = vec![rev_box];
+    h.app.state.properties_open = true;
+    h.command(CommandId::PropertiesShow(
+        crate::commands::PropertiesTab::Block,
+    ));
+    save(&dir, "82-databox-selected", &capture(&mut h));
+    h.app.state.sheets[1].canvas.selection.clear();
     h.command(CommandId::ViewRender);
     save(&dir, "81-note-filled-render", &capture(&mut h));
 }

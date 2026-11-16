@@ -4,6 +4,7 @@
 //! autosave and the file format share one choke point (rule R3).
 
 mod colour;
+mod data_box;
 mod field;
 mod geometry;
 mod master;
@@ -26,6 +27,7 @@ pub use colour::{
     shade_mix, Colour, STANDARD as STANDARD_COLOURS, THEME as THEME_COLOURS, THEME_SHADES,
     THEME_SLOTS,
 };
+pub use data_box::{DataBoxSpec, LABEL_WIDTH_RANGE, MAX_DATA_LABEL_CHARS};
 pub use field::{fields as text_fields, is_field_name, Field, BUILTIN_FIELDS};
 pub use geometry::{Point, Size};
 pub use master::{
@@ -50,7 +52,8 @@ pub use property::{
     MAX_PROPERTIES, MAX_PROPERTY_CHARS,
 };
 pub use region::{
-    clean_label, FontStyle, MathRegion, Region, RegionId, RegionKind, TextAlign, MAX_LABEL_CHARS,
+    clean_label, FontStyle, MathRegion, Region, RegionId, RegionKind, TextAlign, TextOverflow,
+    MAX_LABEL_CHARS,
 };
 pub use result_format::{DisplayUnit, Notation, ResultFormat, MAX_DECIMALS};
 pub use rich::{

@@ -168,6 +168,14 @@ pub fn job_runs(
     }
     job.wrap.max_width = wrap;
     job.halign = halign(style.align);
+    if !style.wrap {
+        // One line: the rest is cut at the edge, or ends in an ellipsis.
+        job.wrap.max_rows = 1;
+        job.wrap.overflow_character = match style.overflow {
+            opencalc_core::document::TextOverflow::Ellipsis => Some('\u{2026}'),
+            opencalc_core::document::TextOverflow::Cut => None,
+        };
+    }
     job
 }
 

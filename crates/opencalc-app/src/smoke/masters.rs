@@ -191,19 +191,19 @@ fn a_new_worksheet_starts_with_the_standard_master_on_every_page_and_is_not_modi
 }
 
 #[test]
-fn typing_in_a_data_box_changes_the_data_and_the_box_stays_linked() {
+fn typing_in_a_data_box_changes_the_data_and_text_is_never_unlinked() {
     let mut h = Harness::new();
     h.settle();
     h.command(CommandId::FileNewNote);
     h.settle();
     let note = h.app.state.active.unwrap();
-    // the Revision box of the Project Details form is a text block that is only {rev}
+    // the Revision box of the Project Details form is a data box connected to rev
     let rev_box = h
         .sheet()
         .doc
         .regions()
         .iter()
-        .find(|r| matches!(&r.kind, RegionKind::Text { text } if text == "{rev}"))
+        .find(|r| matches!(&r.kind, RegionKind::DataBox(d) if d.name == "rev"))
         .map(|r| r.id)
         .expect("the revision box");
     h.app.state.sheets[note].canvas.selection = vec![rev_box];
@@ -211,11 +211,39 @@ fn typing_in_a_data_box_changes_the_data_and_the_box_stays_linked() {
     h.app.state.sheets[note].canvas.focus_edit = true;
     h.settle();
     h.type_text("P07");
-    let doc = &h.sheet().doc;
-    assert_eq!(doc.property("rev"), Some("P07"), "the data changed");
+    assert_eq!(
+        h.sheet().doc.property("rev"),
+        Some("P07"),
+        "the data changed"
+    );
     assert!(
-        matches!(&doc.region(rev_box).unwrap().kind, RegionKind::Text { text } if text == "{rev}"),
-        "the box is still the field"
+        h.sheet().doc.region(rev_box).is_some(),
+        "the box is still there"
+    );
+}
+
+#[test]
+fn a_text_block_with_a_field_in_it_edits_its_own_text_not_the_data() {
+    let mut h = Harness::new();
+    h.settle();
+    h.command(CommandId::FileNewNote);
+    h.settle();
+    let note = h.app.state.active.unwrap();
+    let mut data = h.sheet().doc.properties().to_vec();
+    data.iter_mut().find(|p| p.name == "rev").unwrap().value = "P01".into();
+    h.app.state.sheets[note].edit(Edit::SetProperties(data));
+    h.command(CommandId::InsertText);
+    h.settle();
+    let id = *h.sheet().canvas.selection.first().unwrap();
+    h.type_text("{rev}");
+    assert!(
+        matches!(&h.sheet().doc.region(id).unwrap().kind, RegionKind::Text { text } if text == "{rev}")
+    );
+    h.type_text("x");
+    assert_eq!(
+        h.sheet().doc.property("rev"),
+        Some("P01"),
+        "text does not write to the data"
     );
 }
 
@@ -239,4 +267,40 @@ fn copy_and_paste_work_on_a_master_and_keep_the_look_and_leave_out_calculations(
     // the paste is one undo step
     h.command(CommandId::EditUndo);
     assert_eq!(h.sheet().doc.master(id).unwrap().regions.len(), 1);
+}
+
+#[test]
+fn a_find_match_on_a_master_opens_that_master_and_one_on_a_page_goes_back() {
+    use crate::app::finding::FindCmd;
+    let (mut h, id) = editing();
+    h.command(CommandId::InsertText);
+    h.settle();
+    let block = type_into_the_new_block(&mut h, id);
+    // back to the document, which has its own text with the same word
+    h.command(CommandId::MasterDone);
+    h.settle();
+    let page_block = h.app.state.sheets[0].add(
+        RegionKind::Text {
+            text: "Rev P01 on the page".into(),
+        },
+        opencalc_core::document::Point::new(100.0, 300.0),
+    );
+    h.app.state.apply_find(FindCmd::Query("Rev".into()));
+    assert_eq!(
+        h.app.state.find.matches.len(),
+        1,
+        "a page match only, to begin with"
+    );
+    h.app.state.apply_find(FindCmd::IncludeMasters(true));
+    assert_eq!(h.app.state.find.matches.len(), 2);
+    // the first match is on the page, the second on the master
+    assert_eq!(h.app.state.find.matches[0].region, page_block);
+    h.app.state.find.current = 1;
+    h.app.state.go_to_match();
+    assert_eq!(h.sheet().master_view, Some(id), "the master is open");
+    assert_eq!(h.sheet().canvas.selection, vec![block]);
+    h.app.state.find.current = 0;
+    h.app.state.go_to_match();
+    assert_eq!(h.sheet().master_view, None, "back on the document");
+    assert_eq!(h.sheet().canvas.selection, vec![page_block]);
 }

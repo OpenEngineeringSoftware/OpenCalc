@@ -139,6 +139,10 @@ pub fn dispatch(state: &mut AppState, command: CommandId) -> Option<Vec<Effect>>
                 text: String::new(),
             },
         ),
+        InsertDataBox => {
+            let name = next_data_name(state);
+            insert(state, &mut fx, RegionKind::data_box(&name));
+        }
         InsertArea => insert(
             state,
             &mut fx,
@@ -343,6 +347,25 @@ fn insert_symbol(state: &mut AppState, sheet: usize, symbol: char) -> Vec<Effect
         source: after.text(),
     };
     apply_canvas(state, sheet, vec![CanvasCmd::Edit(edit)])
+}
+
+/// The name a new data box starts with: the first of the usual title-block names that no
+/// data box uses yet, so adding boxes one after another fills in a title block.
+fn next_data_name(state: &AppState) -> String {
+    let Some(doc) = state.active_sheet().map(|s| &s.doc) else {
+        return String::new();
+    };
+    let used = |name: &str| {
+        doc.regions()
+            .iter()
+            .chain(doc.masters().iter().flat_map(|m| &m.regions))
+            .any(|r| matches!(&r.kind, RegionKind::DataBox(d) if d.name == name))
+    };
+    opencalc_core::document::title_block()
+        .into_iter()
+        .map(|p| p.name)
+        .find(|name| !used(name))
+        .unwrap_or_else(|| format!("data_{}", doc.properties().len() + 1))
 }
 
 fn insert(state: &mut AppState, fx: &mut Vec<Effect>, kind: RegionKind) {
@@ -599,6 +622,7 @@ mod tests {
         }
         for c in [
             CommandId::InsertText,
+            CommandId::InsertDataBox,
             CommandId::InsertArea,
             CommandId::InsertTable,
             CommandId::InsertPicture,

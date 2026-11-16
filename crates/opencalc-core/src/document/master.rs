@@ -46,7 +46,10 @@ impl Master {
     pub fn allows(kind: &RegionKind) -> bool {
         matches!(
             kind,
-            RegionKind::Text { .. } | RegionKind::Shape(_) | RegionKind::Picture(_)
+            RegionKind::Text { .. }
+                | RegionKind::Shape(_)
+                | RegionKind::Picture(_)
+                | RegionKind::DataBox(_)
         )
     }
 }

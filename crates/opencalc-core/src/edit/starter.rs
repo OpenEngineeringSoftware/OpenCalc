@@ -43,15 +43,15 @@ impl Worksheet {
         region
     }
 
-    fn plain(&mut self, text: &str, at: Point, width: f32, boxed: bool) -> Region {
-        let mut region = self.new_region(
-            RegionKind::Text {
-                text: text.to_owned(),
-            },
-            at,
-        );
+    /// A data box for `name` with its label: one line, ending in an ellipsis when too long.
+    fn data_box(&mut self, name: &str, label: &str, at: Point, width: f32) -> Region {
+        let mut region = self.new_region(RegionKind::data_box(name), at);
+        if let RegionKind::DataBox(spec) = &mut region.kind {
+            spec.label = label.to_owned();
+        }
         region.size.w = width;
-        region.border = boxed;
+        region.style.wrap = false;
+        region.style.overflow = crate::document::TextOverflow::Ellipsis;
         region
     }
 
@@ -113,29 +113,22 @@ impl Worksheet {
     fn note_page(&mut self, margin: f32, width: f32) -> Vec<Region> {
         let top = margin * 0.5 + 100.0;
         let half = width / 2.0;
-        let (label_w, box_w) = (100.0, half - 100.0 - 20.0);
+        let box_w = half - 20.0;
         let mut out = vec![self.heading_bar("1. Project Details", Point::new(margin, top), width)];
         let rows: [[(&str, &str); 2]; 4] = [
+            [("Project No.", "project_no"), ("Document No.", "doc_no")],
             [
-                ("Project No.", "{project_no}"),
-                ("Document No.", "{doc_no}"),
+                ("Project Name", "project_name"),
+                ("Document Title", "doc_title"),
             ],
-            [
-                ("Project Name", "{project_name}"),
-                ("Document Title", "{doc_title}"),
-            ],
-            [
-                ("Prepared by", "{prepared_by}"),
-                ("Checked", "{checked_by}"),
-            ],
-            [("Revision", "{rev}"), ("Date", "{date_issued}")],
+            [("Prepared by", "prepared_by"), ("Checked", "checked_by")],
+            [("Revision", "rev"), ("Date", "date_issued")],
         ];
         for (n, row) in rows.iter().enumerate() {
             let y = top + 36.0 + n as f32 * 34.0;
-            for (side, (label, field)) in row.iter().enumerate() {
+            for (side, (label, name)) in row.iter().enumerate() {
                 let x = margin + 12.0 + side as f32 * half;
-                out.push(self.plain(label, Point::new(x, y), label_w, false));
-                out.push(self.plain(field, Point::new(x + label_w + 4.0, y), box_w, true));
+                out.push(self.data_box(name, label, Point::new(x, y), box_w));
             }
         }
         let calc = top + 36.0 + 4.0 * 34.0 + 24.0;
@@ -172,7 +165,13 @@ mod tests {
         assert_eq!(w.master_of_page(0).unwrap().name, "Calculation note");
         assert_eq!(w.master_of_page(9).unwrap().name, "Calculation note");
         assert_eq!(w.properties().len(), 8);
-        assert!(w.regions().len() >= 20, "bars, labels and boxes");
+        assert!(w.regions().len() >= 11, "bars, boxes and the hint");
+        let boxes = w
+            .regions()
+            .iter()
+            .filter(|r| matches!(r.kind, RegionKind::DataBox(_)))
+            .count();
+        assert_eq!(boxes, 8, "a data box for each piece of the title block");
         let (page_w, _) = w.page().size();
         for r in w.regions() {
             assert!(r.pos.x >= w.page().margin() - 0.1);

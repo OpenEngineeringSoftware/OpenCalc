@@ -221,6 +221,7 @@ commands! {
     InsertMath: "insert.math", "Math region", icons::MATH;
     InsertText: "insert.text", "Text region", icons::TEXT;
     InsertArea: "insert.area", "Area", icons::AREA;
+    InsertDataBox: "insert.data_box", "Data box", icons::NAMES;
     InsertPlot: "insert.plot", "Plot", icons::PLOT;
     InsertTable: "insert.table", "Table", icons::TABLE;
     PictureChoose: "picture.choose", "Choose image", icons::PICTURE;
@@ -326,19 +327,18 @@ impl CommandId {
             | InsertSolveBlock | InsertProgram | CalcCheck | WarnNext | WarnPrev | FileClose
             | FileExample | AppQuit | AppMenu | AppMenuClose | TabHome | EditUndo | EditRedo
             | EditSelectAll | EditDuplicate | RegionDelete | InsertMath | InsertText
-            | InsertArea | InsertPlot | InsertTable | PictureChoose | TableImportCsv
-            | TableExportCsv | InsertPicture | CalcAll | ViewZoomIn | ViewZoomOut | ViewZoomFit
-            | ViewZoom100 | ViewGrid | ViewSnap | CalcAuto | ViewFunctions | ViewResetLayout
-            | AppOptions | AppOptionsClose | AppOptionsDefaults | FileClearRecent
-            | ThemeNeutral | ThemeSlate | UnitsSi | UnitsUscs | UnitsCgs | HelpAbout
-            | HelpAboutClose | SelectSheet(_) | CloseSheet(_) | ZoomTo(_) | PagePaper(_)
-            | PageLandscape(_) | PageMarginMm(_) | DocPageSetup | ViewProperties
-            | ViewNavigation | DocPageAdd | DocPageUp | DocPageDown | DocPageRemove
-            | ViewRender | ViewWarnings | ViewReferences | InsertGreek | InsertSymbol(_)
-            | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle | InsertDiamond
-            | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward | ArrangeToBack => {
-                true
-            }
+            | InsertArea | InsertDataBox | InsertPlot | InsertTable | PictureChoose
+            | TableImportCsv | TableExportCsv | InsertPicture | CalcAll | ViewZoomIn
+            | ViewZoomOut | ViewZoomFit | ViewZoom100 | ViewGrid | ViewSnap | CalcAuto
+            | ViewFunctions | ViewResetLayout | AppOptions | AppOptionsClose
+            | AppOptionsDefaults | FileClearRecent | ThemeNeutral | ThemeSlate | UnitsSi
+            | UnitsUscs | UnitsCgs | HelpAbout | HelpAboutClose | SelectSheet(_)
+            | CloseSheet(_) | ZoomTo(_) | PagePaper(_) | PageLandscape(_) | PageMarginMm(_)
+            | DocPageSetup | ViewProperties | ViewNavigation | DocPageAdd | DocPageUp
+            | DocPageDown | DocPageRemove | ViewRender | ViewWarnings | ViewReferences
+            | InsertGreek | InsertSymbol(_) | InsertRectangle | InsertEllipse | InsertLine
+            | InsertTriangle | InsertDiamond | InsertPolygon | ArrangeToFront | ArrangeForward
+            | ArrangeBackward | ArrangeToBack => true,
             HelpGuide => false,
         }
     }

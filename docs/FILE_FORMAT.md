@@ -73,7 +73,9 @@ suit version control. A reader must not rely on that.
 A region has an `id` (unique whole number), a `pos` (top-left corner) and a `size`,
 both in **document units of 1/96 inch**, and a `kind`. A text region may also have
 a `style`, `{ "bold": true, "italic": false, "align": "Centre" }` (bold and italic default to false
-and `align` to `"Left"`, the others being `"Centre"` and `"Right"`; omitted when plain). Any region may be `"locked": true` (default false, omitted when
+and `align` to `"Left"`, the others being `"Centre"` and `"Right"`; omitted when plain). `"wrap": false`
+makes the text one line that stops at the block's edge, and `"overflow": "Ellipsis"` ends such a line with an
+ellipsis instead of cutting it (the default is `"Cut"`); both are left out when they are the defaults. Any region may be `"locked": true` (default false, omitted when
 unlocked): it cannot be moved, edited or deleted until unlocked. Any region may
 have `"border": true` (default false, omitted when off): a thin line is drawn round
 it on the page and in exports. A text region may have a `"fill"` (a colour as in
@@ -89,6 +91,7 @@ characters; omitted when empty):
 | Area | `{ "Area": { "title": "…" } }` | A titled box. |
 | Plot | `{ "Plot": { "title": "", "x_label": "", "y_label": "", "x": { "source": "…" }, "series": [ { "source": "…" } ], "options": { … }, "styles": [ { … } ] } }` | At most 8 series, at least 1. Titles, labels, `options` and `styles` may be omitted; see section 3a. |
 | Table | `{ "Table": { "name": "loads", "columns": [ { "header": "x", "unit": "m" }, { "unit": "kN" } ], "rows": [ [ "1", "10" ], [ "2", "20" ] ] } }` | A grid of numbers that defines `name` as a matrix. Cells are the text typed; a column has one unit (blank for none). At least one row and column, at most 64 columns and 4096 cells; a file outside that is trimmed on opening. See section 3b. |
+| DataBox | `{ "DataBox": { "name": "rev", "label": "Revision", "label_width": 110.0 } }` | A box that shows and edits one piece of document data (6d), with a label beside it; see section 3f. |
 | Picture | `{ "Picture": { "name": "beam.png", "alt": "…", "data": "<base64>" } }` | A PNG image kept inside the worksheet. `data` is the PNG file as base64 text (empty: no image yet); `name` is a label only. At most 2 MB per image, 8192 pixels on a side and 16 million pixels, and 16 pictures per worksheet. See section 3c. |
 
 **Math is saved as the text typed, not as a parsed tree.** The program parses it
@@ -109,6 +112,18 @@ non-number cell makes the table an error that names the row and column.
 Files from before tables had content hold the bare string `"Table"` as the kind.
 The reader turns that into an empty 3 by 2 table.
 
+### 3f. Data boxes
+
+A data box is a block of its own kind (not a text block) that shows the document data (6d) called
+`name` in a bordered box, with `label` in a column `label_width` document units wide beside it
+(blank label: none; `label_width` 0 to 600, default 110). Typing in the box changes that piece of data, and
+makes it if there is none of that name, so everything that shows `{name}` follows. A blank `name`
+means the box is not connected to anything (`check` warns). A name that cannot be document data
+(`page`, `pages`, `title`, or not letters, digits and underscores) is blanked when a file is opened.
+It takes the block's `style` (bold, italic, `align`, `wrap`, `overflow`) for its value, may be on a page or
+on a master, and is as wide as its region and as tall as its text. In Draft view the box is tinted so
+it is plain which boxes write to the data; a print draws the box without the tint.
+
 ### 3d-1. Fields in text
 
 A field is not stored as a separate thing: it is the characters `{name}` in the text of a
@@ -118,7 +133,7 @@ defines (the last such block wins, as everywhere). `{name:2}` sets the decimals,
 the unit, `{name:2,kW}` both; the value is otherwise shown as a result is, with the
 worksheet's `results` setting. A brace that does not make a field (`{}`, `{1, 2}`, a lone `{`)
 stays as typed, and a field that cannot be shown (no such name, or its block has an error)
-stays as typed too and is reported as a warning by `check`. A value that is text (`rev := "P01"`) shows as the text itself, without its quotes. In the window, a text block that is nothing but one plain field naming document data (`{rev}`) is a box for that data: typing in it changes the data, not the block's text, so the box stays linked. A unit a worksheet defines (`scmh`) may be named in a field's format as well as a built-in one. Styled stretches (`runs`) that
+stays as typed too and is reported as a warning by `check`. A value that is text (`rev := "P01"`) shows as the text itself, without its quotes. A text block with a field in it is only text: typing in it changes the block's text, never the data (a data box, 3f, is the block that edits the data). A unit a worksheet defines (`scmh`) may be named in a field's format as well as a built-in one. Styled stretches (`runs`) that
 cover a field cover its value. While the text is being edited the fields show as typed.
 Document data (`properties`, 6d) is read the same way. Three names need no definition: `{page}` (the page the text is on; for a block on a master, the page being drawn), `{pages}` (how many pages there are) and `{title}`; they win over a variable of the same name. Draft view tints a value (and an undefined name in amber); a print has no tint.
 

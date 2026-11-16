@@ -3,8 +3,9 @@
 
 use super::{Edit, EditError};
 use crate::document::{
-    adjust_runs, clean_label, normalise_runs, Colour, FontStyle, PictureSpec, PlotSpec, Point,
-    RegionId, RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
+    adjust_runs, clean_label, normalise_runs, Colour, DataBoxSpec, FontStyle, PictureSpec,
+    PlotSpec, Point, RegionId, RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec,
+    Worksheet,
 };
 
 impl Worksheet {
@@ -149,6 +150,20 @@ impl Worksheet {
         };
         let old = std::mem::replace(current, Box::new(spec.clone()));
         Ok(Edit::SetPicture { id, spec: old })
+    }
+
+    pub(super) fn set_data_box(
+        &mut self,
+        id: RegionId,
+        spec: &DataBoxSpec,
+    ) -> Result<Edit, EditError> {
+        self.unlocked(id)?;
+        let region = self.region_mut(id)?;
+        let RegionKind::DataBox(current) = &mut region.kind else {
+            return Err(EditError::WrongKind(id));
+        };
+        let old = std::mem::replace(current, Box::new(spec.clone().repaired()));
+        Ok(Edit::SetDataBox { id, spec: old })
     }
 
     pub(super) fn set_shape(&mut self, id: RegionId, spec: &ShapeSpec) -> Result<Edit, EditError> {

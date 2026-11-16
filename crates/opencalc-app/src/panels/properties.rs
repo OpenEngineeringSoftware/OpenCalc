@@ -8,8 +8,8 @@
 use eframe::egui::{self, Context, Frame, RichText};
 
 use super::{
-    check, document_panel, math_panel, picture_window, plot_window, shape_controls, table_window,
-    text_window, Commands,
+    check, data_box_window, document_panel, math_panel, picture_window, plot_window,
+    shape_controls, table_window, text_window, Commands,
 };
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
@@ -33,6 +33,7 @@ pub enum Kind {
     Table,
     Picture,
     Text,
+    DataBox,
 }
 
 impl Kind {
@@ -47,6 +48,7 @@ impl Kind {
             Kind::Table => "Table",
             Kind::Picture => "Picture",
             Kind::Text => "Text",
+            Kind::DataBox => "Data box",
         }
     }
 }
@@ -61,6 +63,8 @@ pub fn wanted(state: &AppState) -> Option<Kind> {
         Some(Kind::Table)
     } else if picture_window::selected_picture(state).is_some() {
         Some(Kind::Picture)
+    } else if data_box_window::selected(state).is_some() {
+        Some(Kind::DataBox)
     } else if text_window::wanted(state) {
         Some(Kind::Text)
     } else if math_panel::selected(state) {
@@ -123,6 +127,7 @@ pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<
                         Kind::Table => table_window::body(ui, state, cmds, out),
                         Kind::Picture => picture_window::body(ui, state, cmds, out),
                         Kind::Text => text_window::body(ui, state, cmds, out),
+                        Kind::DataBox => data_box_window::body(ui, state, out),
                     }
                 });
         });

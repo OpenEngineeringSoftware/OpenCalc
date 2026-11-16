@@ -41,6 +41,13 @@ pub(super) fn edit_overlay(
             editor::math(ui, &cx, r, st, cmds);
             return;
         }
+        RegionKind::DataBox(spec) => match super::data_box::edit(ui, env, r, spec, screen, zoom) {
+            Some(done) => done,
+            None => {
+                st.editing = None;
+                return;
+            }
+        },
         RegionKind::Text { text } => match text_editor(ui, env, r, text, screen, zoom, st, cmds) {
             Some(done) => done,
             None => return,
@@ -75,10 +82,7 @@ fn text_editor(
 ) -> Option<(Response, Option<Edit>)> {
     let id = r.id;
     let widget_id = Id::new(("region", id.0));
-    // A block that is only a field naming document data edits the data itself, so
-    // a box on the page is where its value is typed and nothing is unlinked.
-    let data = super::fields::sole_data_field(env, text);
-    let mut buf = data.map_or_else(|| text.to_owned(), |n| env.properties[n].value.clone());
+    let mut buf = text.to_owned();
     let rect = Rect::from_min_size(
         screen.min,
         Vec2::new(r.size.w * zoom, screen.height().max(40.0 * zoom)),
@@ -107,15 +111,15 @@ fn text_editor(
             v.selection.stroke = Stroke::NONE;
             // Laid out in the region's own style, so it does not jump to
             // upright regular type while it is being edited.
-            let style = r.style;
+            // Typed text is all shown and wrapped, whatever the block does at rest.
+            let style = opencalc_core::document::FontStyle {
+                wrap: true,
+                ..r.style
+            };
             let mut layouter = |ui: &Ui, shown: &str, wrap: f32| {
                 let colour = ui.visuals().text_color();
-                // The text may have just changed: the styling follows it. A data
-                // value takes the style of the field that shows it.
-                let runs = match data {
-                    Some(_) => super::fields::whole_run(&r.runs, shown),
-                    None => opencalc_core::document::adjust_runs(&r.runs, text, shown),
-                };
+                // The text may have just changed: the styling follows it.
+                let runs = opencalc_core::document::adjust_runs(&r.runs, text, shown);
                 let job = super::text_style::job_runs(
                     shown,
                     style,
@@ -183,14 +187,7 @@ fn text_editor(
         st.text_caret = Some((id, a));
     }
     let resp = out.response;
-    let change = resp.changed().then(|| match data {
-        Some(n) => {
-            let mut list = env.properties.to_vec();
-            list[n].value = buf;
-            Edit::SetProperties(list)
-        }
-        None => Edit::SetText { id, text: buf },
-    });
+    let change = resp.changed().then_some(Edit::SetText { id, text: buf });
     Some((resp, change))
 }
 

@@ -147,6 +147,7 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
             | CalcAll
             | InsertMath
             | InsertText
+            | InsertDataBox
             | InsertArea
             | InsertPlot
             | InsertTable
@@ -251,8 +252,6 @@ fn not_on_a_master(command: CommandId) -> bool {
             | DocPageRemove
             | CalcAll
             | CalcCheck
-            | EditFind
-            | EditReplace
     )
 }
 

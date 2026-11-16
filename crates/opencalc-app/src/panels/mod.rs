@@ -7,6 +7,7 @@ pub mod check;
 pub mod colour_picker;
 pub mod context_menu;
 pub mod controls;
+pub mod data_box_window;
 pub mod dialogs;
 pub mod doc_tabs;
 pub mod dock;

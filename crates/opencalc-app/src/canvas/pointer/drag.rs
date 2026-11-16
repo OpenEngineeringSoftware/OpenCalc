@@ -188,10 +188,10 @@ pub(super) fn continue_drag(
                     mods.shift,
                     mods.ctrl || mods.command,
                 );
-                let is_text = scene
-                    .regions
-                    .iter()
-                    .any(|r| r.id == *id && matches!(r.kind, RegionKind::Text { .. }));
+                let is_text = scene.regions.iter().any(|r| {
+                    r.id == *id
+                        && matches!(r.kind, RegionKind::Text { .. } | RegionKind::DataBox(_))
+                });
                 let b = if is_text {
                     resize::at_least_wide(b, *handle, resize::MIN_TEXT_WIDTH)
                 } else {

@@ -88,6 +88,10 @@ pub fn body(ui: &mut Ui, state: &AppState, out: &mut Commands, typed: &mut Vec<F
             typed.push(FindCmd::WholeWord(word));
         }
     });
+    let mut masters = find.options.include_masters;
+    if widgets::checkbox(ui, theme, &mut masters, "Search page masters").changed() {
+        typed.push(FindCmd::IncludeMasters(masters));
+    }
     let any = !find.matches.is_empty();
     ui.horizontal(|ui| {
         for command in [CommandId::FindPrev, CommandId::FindNext] {

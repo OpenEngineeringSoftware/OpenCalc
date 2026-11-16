@@ -46,6 +46,7 @@ pub fn kind_icon(kind: &RegionKind) -> char {
         RegionKind::Table(_) => icons::TABLE,
         RegionKind::Picture(_) => icons::PICTURE,
         RegionKind::Shape(_) => icons::SHAPES,
+        RegionKind::DataBox(_) => icons::NAMES,
     }
 }
 

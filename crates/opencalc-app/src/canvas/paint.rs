@@ -140,6 +140,7 @@ fn content(
         RegionKind::Table(spec) => super::table::paint(ui, painter, env, r, spec, place),
         RegionKind::Picture(spec) => super::picture::paint(ui, painter, env, r, spec, place),
         RegionKind::Shape(spec) => super::shape::paint(painter, env, r, spec, place),
+        RegionKind::DataBox(spec) => super::data_box::paint(painter, env, r, spec, place),
     }
 }
 
