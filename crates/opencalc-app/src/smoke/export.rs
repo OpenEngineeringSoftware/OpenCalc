@@ -956,6 +956,116 @@ mod overflow {
         assert!((fits[0].1 - normal).abs() < 0.01 && fits[0].0.ends_with("block."));
     }
 
+    /// A shrinking line that can fit by shrinking to at least half size never ends in an
+    /// ellipsis, whatever the width or the pixel scale.
+    #[test]
+    fn shrink_to_fit_fits_at_any_width_and_pixel_scale_it_can() {
+        let shrink = FontStyle {
+            wrap: false,
+            overflow: TextOverflow::Shrink,
+            ..FontStyle::default()
+        };
+        // the sentence is about 330 wide at full size, so 190 or more can be reached by shrinking
+        for scale in [1.0_f32, 0.62] {
+            for width in (190..330).step_by(35) {
+                let lines = shrunk_lines(shrink, width as f32, scale);
+                assert_eq!(lines.len(), 1, "{width} at {scale}: {lines:?}");
+                assert!(!lines[0].ends_with('…'), "{width} at {scale}: {lines:?}");
+                assert!(lines[0].ends_with("small block."), "{width} at {scale}");
+            }
+        }
+    }
+
+    /// The data box of the heat calculation's Document No., set to shrink to fit.
+    #[test]
+    fn a_data_box_set_to_shrink_shows_its_whole_value_smaller_not_an_ellipsis() {
+        use opencalc_core::document::Property;
+        let mut doc = Worksheet::new("t");
+        doc.apply(Edit::SetProperties(vec![Property::new(
+            "doc_no",
+            "UK0029939.1410-WSP-KL-02-CA-ME-0002",
+        )]))
+        .unwrap();
+        let mut block = doc.new_region(RegionKind::data_box("doc_no"), Point::new(100.0, 100.0));
+        block.size.w = 345.0;
+        block.style = FontStyle {
+            wrap: false,
+            overflow: TextOverflow::Shrink,
+            ..FontStyle::default()
+        };
+        if let RegionKind::DataBox(spec) = &mut block.kind {
+            spec.label = "Document No.".into();
+            spec.label_width = 110.0;
+        }
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, block)],
+        })
+        .unwrap();
+        for scale in [1.0_f32, 0.62, 1.5] {
+            let output = evaluate_all(
+                &doc.math_regions(),
+                &doc.plot_inputs(),
+                &doc.units().unwrap(),
+            );
+            let theme = Theme::palette(PaletteKey::Neutral);
+            let source = Source {
+                doc: &doc,
+                output: &output,
+                theme: &theme,
+            };
+            let mut shown = Vec::new();
+            render_pages(&source, scale, |_, _, runs| {
+                shown = runs.iter().map(|r| (r.text.clone(), r.size)).collect();
+                Ok(())
+            })
+            .unwrap();
+            let value = shown
+                .iter()
+                .find(|(t, _)| t.contains("UK0029939"))
+                .expect("the value");
+            assert!(value.0.ends_with("0002"), "{scale}: {shown:?}");
+            assert!(
+                value.1 < 13.0,
+                "it is smaller than the normal 13: {scale}: {}",
+                value.1
+            );
+        }
+    }
+
+    fn shrunk_lines(style: FontStyle, width: f32, scale: f32) -> Vec<String> {
+        let mut doc = Worksheet::new("t");
+        let mut block = doc.new_region(
+            RegionKind::Text {
+                text: "A sentence that is much too long for its small block.".into(),
+            },
+            Point::new(100.0, 100.0),
+        );
+        block.size.w = width;
+        block.style = style;
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, block)],
+        })
+        .unwrap();
+        let output = evaluate_all(
+            &doc.math_regions(),
+            &doc.plot_inputs(),
+            &doc.units().unwrap(),
+        );
+        let theme = Theme::palette(PaletteKey::Neutral);
+        let source = Source {
+            doc: &doc,
+            output: &output,
+            theme: &theme,
+        };
+        let mut lines = Vec::new();
+        render_pages(&source, scale, |_, _, runs| {
+            lines = runs.iter().map(|r| r.text.clone()).collect();
+            Ok(())
+        })
+        .unwrap();
+        lines
+    }
+
     fn per_page_text(doc: &Worksheet) -> String {
         super::fields::per_page(doc).join("\n")
     }

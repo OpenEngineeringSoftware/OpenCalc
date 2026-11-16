@@ -398,3 +398,40 @@ fn calculation_note_pictures() {
     h.command(CommandId::ViewRender);
     save(&dir, "81-note-filled-render", &capture(&mut h));
 }
+
+/// A data box set to shrink to fit, selected, in the window.
+#[test]
+#[ignore]
+fn shrink_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.command(CommandId::FileNew);
+    let sheet = &mut h.app.state.sheets[1];
+    let _ = sheet.edit(opencalc_core::edit::Edit::SetProperties(vec![
+        opencalc_core::document::Property::new("doc_no", "UK0029939.1410-WSP-KL-02-CA-ME-0002"),
+    ]));
+    let id = sheet.add(RegionKind::data_box("doc_no"), Point::new(100.0, 100.0));
+    sheet.edit(opencalc_core::edit::Edit::SetRegionSize {
+        id,
+        size: opencalc_core::document::Size::new(345.0, 30.0),
+    });
+    sheet.edit(opencalc_core::edit::Edit::SetFontStyle {
+        id,
+        style: opencalc_core::document::FontStyle {
+            wrap: false,
+            overflow: opencalc_core::document::TextOverflow::Shrink,
+            ..Default::default()
+        },
+    });
+    sheet.canvas.selection = vec![id];
+    h.app.state.properties_open = true;
+    h.command(CommandId::PropertiesShow(
+        crate::commands::PropertiesTab::Block,
+    ));
+    save(&dir, "90-shrink", &capture(&mut h));
+}

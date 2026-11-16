@@ -35,15 +35,23 @@ pub fn lay_out(
     if style.wrap || style.overflow != TextOverflow::Shrink {
         return painter.layout_job(build(1.0, wrap));
     }
-    let whole = painter.layout_job(build(1.0, f32::INFINITY));
-    let width = whole.size().x;
-    if width <= wrap {
-        return whole;
+    // Glyph widths do not scale exactly with the size (they are rounded to whole pixels), so
+    // one proportional step can leave the line a little too wide: step again until it fits.
+    let mut scale = 1.0_f32;
+    let mut galley = painter.layout_job(build(scale, f32::INFINITY));
+    for _ in 0..6 {
+        let width = galley.size().x;
+        if width <= wrap {
+            return galley;
+        }
+        if scale <= MIN_SHRINK {
+            break;
+        }
+        scale = (scale * wrap / width * 0.97).max(MIN_SHRINK);
+        galley = painter.layout_job(build(scale, f32::INFINITY));
     }
-    let scale = (wrap / width * 0.98).max(MIN_SHRINK);
-    let shrunk = painter.layout_job(build(scale, f32::INFINITY));
-    if shrunk.size().x <= wrap {
-        return shrunk;
+    if galley.size().x <= wrap {
+        return galley;
     }
     let mut job = build(scale, wrap);
     job.wrap.overflow_character = Some('…');
