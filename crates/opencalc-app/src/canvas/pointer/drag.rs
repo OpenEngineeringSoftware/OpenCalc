@@ -2,7 +2,7 @@
 //! grip pull or marquee, follow it, and end it.
 
 use eframe::egui::{self, Pos2, Rect, Ui, Vec2};
-use opencalc_core::document::{RegionId, RegionKind, Size};
+use opencalc_core::document::{Region, RegionId, RegionKind, Size};
 use opencalc_core::edit::Edit;
 
 use super::{grip_under, handle_under};
@@ -193,7 +193,8 @@ pub(super) fn continue_drag(
                         && matches!(r.kind, RegionKind::Text { .. } | RegionKind::DataBox(_))
                 });
                 let b = if is_text {
-                    resize::at_least_wide(b, *handle, resize::MIN_TEXT_WIDTH)
+                    let b = resize::at_least_wide(b, *handle, resize::MIN_TEXT_WIDTH);
+                    keep_text_height(scene.regions, *id, *handle, b)
                 } else {
                     b
                 };
@@ -266,4 +267,18 @@ pub(super) fn end_drag(scene: &Scene, st: &mut CanvasUi) {
         st.selection = sel;
     }
     st.drag = None;
+}
+
+/// A text block's box after a resize drag. Pulling the top or bottom sets its height; pulling a
+/// side leaves the height as it was (a set height stays, and a block that follows its text
+/// keeps following it, rather than freezing at the height it happened to measure).
+fn keep_text_height(regions: &[Region], id: RegionId, handle: resize::Handle, b: Rect) -> Rect {
+    if handle.pulls().1 {
+        return b;
+    }
+    let stored = regions
+        .iter()
+        .find(|r| r.id == id)
+        .map_or(1.0, |r| r.size.h);
+    Rect::from_min_size(b.min, Vec2::new(b.width(), stored))
 }

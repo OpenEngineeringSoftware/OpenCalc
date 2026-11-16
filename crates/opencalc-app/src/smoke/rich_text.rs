@@ -27,7 +27,7 @@ fn runs(h: &Harness, id: RegionId) -> Vec<Run> {
     h.sheet().doc.region(id).unwrap().runs.clone()
 }
 
-fn style(bold: bool, underline: bool, colour: Option<u8>) -> RunStyle {
+fn style(bold: bool, underline: bool, colour: Option<opencalc_core::document::Colour>) -> RunStyle {
     RunStyle {
         bold,
         underline,
@@ -159,7 +159,11 @@ fn colour_underline_and_weight_show_on_the_page() {
     let coloured = page_with(
         vec![Run {
             len: 6,
-            style: style(false, false, Some(0)),
+            style: style(
+                false,
+                false,
+                Some(opencalc_core::document::Colour::rgb(0xC6, 0x28, 0x28)),
+            ),
         }],
         text,
     );

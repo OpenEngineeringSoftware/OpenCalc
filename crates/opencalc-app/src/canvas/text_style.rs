@@ -3,21 +3,7 @@
 
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{Color32, FontFamily, FontId, Stroke};
-use opencalc_core::document::{FontStyle, Run, RunStyle, TEXT_COLOURS};
-
-/// The colours a stretch of text can have, by palette index (see `TEXT_COLOURS`).
-/// Chosen to read on white paper.
-pub const COLOURS: [(&str, Color32); TEXT_COLOURS as usize] = [
-    ("Red", Color32::from_rgb(0xC6, 0x28, 0x28)),
-    ("Blue", Color32::from_rgb(0x15, 0x65, 0xC0)),
-    ("Green", Color32::from_rgb(0x2E, 0x7D, 0x32)),
-    ("Orange", Color32::from_rgb(0xE6, 0x51, 0x00)),
-    ("Purple", Color32::from_rgb(0x6A, 0x1B, 0x9A)),
-    ("Teal", Color32::from_rgb(0x00, 0x69, 0x5C)),
-    ("Grey", Color32::from_rgb(0x75, 0x75, 0x75)),
-    ("Brown", Color32::from_rgb(0x6D, 0x4C, 0x41)),
-    ("White", Color32::WHITE),
-];
+use opencalc_core::document::{FontStyle, Run, RunStyle};
 
 /// The smallest a shrinking line becomes, as a fraction of its size.
 pub const MIN_SHRINK: f32 = 0.5;
@@ -151,10 +137,10 @@ fn format(size: f32, zoom: f32, base: FontStyle, run: RunStyle, colour: Color32)
     let size = run
         .size
         .map_or(size, |pt| points_to_units(f32::from(pt)) * zoom);
-    let colour = run
-        .colour
-        .and_then(|c| COLOURS.get(usize::from(c)))
-        .map_or(colour, |(_, c)| *c);
+    let colour = run.colour.map_or(colour, |c| {
+        let [r, g, b, a] = c.resolve(colour.to_array());
+        Color32::from_rgba_unmultiplied(r, g, b, a)
+    });
     TextFormat {
         font_id: font_for(size, base.bold || run.bold, base.italic || run.italic),
         color: colour,
@@ -223,6 +209,7 @@ pub fn job_runs(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use opencalc_core::document::Colour;
 
     fn bold(len: u32) -> Run {
         Run {
@@ -300,7 +287,7 @@ mod tests {
             len: 2,
             style: RunStyle {
                 underline: true,
-                colour: Some(1),
+                colour: Some(Colour::rgb(0x15, 0x65, 0xC0)),
                 ..RunStyle::default()
             },
         };
@@ -313,7 +300,10 @@ mod tests {
             Color32::BLACK,
             50.0,
         );
-        assert_eq!(j.sections[0].format.color, COLOURS[1].1);
+        assert_eq!(
+            j.sections[0].format.color,
+            Color32::from_rgb(0x15, 0x65, 0xC0)
+        );
         assert_ne!(j.sections[0].format.underline, Stroke::NONE);
     }
 
@@ -323,7 +313,7 @@ mod tests {
             len: 2,
             style: RunStyle {
                 size: Some(18),
-                colour: Some(8),
+                colour: Some(Colour::rgb(255, 255, 255)),
                 ..RunStyle::default()
             },
         };

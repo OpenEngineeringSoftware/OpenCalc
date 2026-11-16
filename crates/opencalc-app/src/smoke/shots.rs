@@ -285,7 +285,7 @@ fn master_pictures() {
     banner.runs = vec![opencalc_core::document::Run {
         len: 7,
         style: opencalc_core::document::RunStyle {
-            colour: Some(8),
+            colour: Some(opencalc_core::document::Colour::rgb(255, 255, 255)),
             bold: true,
             size: Some(18),
             ..Default::default()
@@ -434,4 +434,59 @@ fn shrink_pictures() {
         crate::commands::PropertiesTab::Block,
     ));
     save(&dir, "90-shrink", &capture(&mut h));
+}
+
+/// A heading band of a set height with centred text in a custom colour, selected, in the window.
+#[test]
+#[ignore]
+fn height_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.command(CommandId::FileNew);
+    let sheet = &mut h.app.state.sheets[1];
+    let id = sheet.add(
+        RegionKind::Text {
+            text: "HEAT REQUIREMENT".into(),
+        },
+        Point::new(100.0, 100.0),
+    );
+    sheet.edit(opencalc_core::edit::Edit::SetRegionSize {
+        id,
+        size: opencalc_core::document::Size::new(420.0, 70.0),
+    });
+    sheet.edit(opencalc_core::edit::Edit::SetFontStyle {
+        id,
+        style: opencalc_core::document::FontStyle {
+            align: opencalc_core::document::TextAlign::Centre,
+            valign: opencalc_core::document::VerticalAlign::Middle,
+            ..Default::default()
+        },
+    });
+    sheet.edit(opencalc_core::edit::Edit::SetRuns {
+        id,
+        runs: vec![opencalc_core::document::Run {
+            len: 16,
+            style: opencalc_core::document::RunStyle {
+                size: Some(20),
+                bold: true,
+                colour: Some(opencalc_core::document::Colour::rgb(255, 255, 255)),
+                ..Default::default()
+            },
+        }],
+    });
+    sheet.edit(opencalc_core::edit::Edit::SetFill {
+        id,
+        fill: Some(opencalc_core::document::Colour::rgb(0x7B, 0x2D, 0x8E)),
+    });
+    sheet.canvas.selection = vec![id];
+    h.app.state.properties_open = true;
+    h.command(CommandId::PropertiesShow(
+        crate::commands::PropertiesTab::Block,
+    ));
+    save(&dir, "91-height", &capture(&mut h));
 }

@@ -96,6 +96,17 @@ impl TextTarget {
         opencalc_core::document::runs_all_have(&self.runs, self.chars, self.start, self.end, flag)
     }
 
+    /// The colour all the target's characters share (none if they are the normal colour or
+    /// differ, which the button shows as the normal colour).
+    pub fn runs_colour(&self) -> Option<opencalc_core::document::Colour> {
+        let shared = |c: Option<opencalc_core::document::Colour>| self.all_have(|s| s.colour == c);
+        self.runs
+            .iter()
+            .map(|r| r.style.colour)
+            .find(|c| shared(*c))
+            .flatten()
+    }
+
     /// The runs after `change` is applied to the target.
     pub fn restyled(&self, change: impl Fn(&mut RunStyle)) -> Vec<Run> {
         opencalc_core::document::restyle_runs(&self.runs, self.chars, self.start, self.end, change)

@@ -718,6 +718,70 @@ mod alignment {
     }
 }
 
+mod text_height {
+    use super::*;
+    use opencalc_core::document::{FontStyle, Size, VerticalAlign, Worksheet};
+
+    /// The baseline of "Hi" in a text block at y = 100, of `height` (1: as tall as its text).
+    fn baseline(height: f32, valign: VerticalAlign) -> f32 {
+        let mut doc = Worksheet::new("t");
+        let mut block = doc.new_region(
+            RegionKind::Text { text: "Hi".into() },
+            Point::new(100.0, 100.0),
+        );
+        block.size = Size::new(400.0, height);
+        block.style = FontStyle {
+            valign,
+            ..FontStyle::default()
+        };
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, block)],
+        })
+        .unwrap();
+        let output = evaluate_all(
+            &doc.math_regions(),
+            &doc.plot_inputs(),
+            &doc.units().unwrap(),
+        );
+        let theme = Theme::palette(PaletteKey::Neutral);
+        let source = Source {
+            doc: &doc,
+            output: &output,
+            theme: &theme,
+        };
+        let mut found = 0.0;
+        render_pages(&source, 1.0, |_, _, runs| {
+            found = runs
+                .iter()
+                .find(|r| r.text == "Hi")
+                .expect("the text")
+                .baseline;
+            Ok(())
+        })
+        .unwrap();
+        found
+    }
+
+    #[test]
+    fn text_sits_at_the_top_middle_or_bottom_of_a_block_of_a_set_height() {
+        let auto = baseline(1.0, VerticalAlign::Top);
+        // a block no taller than its text keeps the text where it was, whatever the setting
+        assert!((baseline(1.0, VerticalAlign::Bottom) - auto).abs() < 0.5);
+        assert!((baseline(10.0, VerticalAlign::Bottom) - auto).abs() < 0.5);
+        // in a 200 tall block the text drops by the spare room, a half or all of it
+        let top = baseline(200.0, VerticalAlign::Top);
+        let middle = baseline(200.0, VerticalAlign::Middle);
+        let bottom = baseline(200.0, VerticalAlign::Bottom);
+        assert!((top - auto).abs() < 0.5, "{top} {auto}");
+        assert!(middle > top + 60.0, "{middle} {top}");
+        assert!(
+            (bottom - top) > 1.8 * (middle - top) - 1.0,
+            "{bottom} {middle} {top}"
+        );
+        assert!(bottom < 100.0 + 200.0, "inside the block: {bottom}");
+    }
+}
+
 mod worksheet_units {
     use super::fields::per_page;
     use super::*;

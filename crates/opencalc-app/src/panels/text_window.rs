@@ -3,14 +3,13 @@
 //! colours. They act on the characters marked in the editor (remembered after a
 //! click moves the focus here) or, with none marked, on the whole text.
 
-use eframe::egui::{self, Color32, RichText, Sense, Stroke, Ui, Vec2};
+use eframe::egui::{self, RichText, Ui, Vec2};
 use opencalc_core::document::RegionId;
-use opencalc_core::document::{RunStyle, TEXT_COLOURS};
+use opencalc_core::document::{Colour, RunStyle};
 use opencalc_core::edit::Edit;
 
 use crate::app::formatting::text_target;
 use crate::app::AppState;
-use crate::canvas::text_style::COLOURS;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
 use crate::theme::type_size;
@@ -69,6 +68,8 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
     ui.add_space(4.0);
     wrap_controls(ui, state, target.id, out);
     ui.add_space(4.0);
+    super::text_height::controls(ui, state, target.id, out);
+    ui.add_space(4.0);
     size_control(ui, state, &target, out);
     ui.add_space(4.0);
     ui.label(
@@ -76,36 +77,41 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
             .size(type_size::SMALL)
             .color(state.theme.text_weak),
     );
-    ui.horizontal_wrapped(|ui| {
-        let mut choose = |colour: Option<u8>| {
-            out.push(CanvasCmd::Edit(Edit::SetRuns {
-                id: target.id,
-                runs: target.restyled(|s: &mut RunStyle| s.colour = colour),
-            }));
-            out.push(CanvasCmd::Seal);
-        };
-        if widgets::secondary_button(ui, &state.theme, "Default").clicked() {
-            choose(None);
-        }
-        for k in 0..TEXT_COLOURS {
-            let (name, colour) = COLOURS[usize::from(k)];
-            let (rect, response) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
-            ui.painter().rect_filled(rect, 3.0, colour);
-            ui.painter().rect_stroke(
-                rect,
-                3.0,
-                Stroke::new(1.0_f32, Color32::from_black_alpha(80)),
-                egui::StrokeKind::Inside,
-            );
-            if response.on_hover_text(name).clicked() {
-                choose(Some(k));
-            }
-        }
-    });
+    colour_control(ui, state, &target, out);
     ui.add_space(4.0);
     fill_control(ui, state, target.id, out);
     ui.add_space(4.0);
     value_control(ui, state, target.id, out);
+}
+
+/// The colour of the marked characters (or all the text): the colour picker, the same one a
+/// fill uses. "Default" is the normal text colour.
+fn colour_control(
+    ui: &mut Ui,
+    state: &AppState,
+    target: &crate::app::formatting::TextTarget,
+    out: &mut Vec<CanvasCmd>,
+) {
+    let normal = state.theme.text.to_array();
+    let shown = target.runs_colour();
+    let picked = colour_picker::button(
+        ui,
+        egui::Id::new(("text-colour", target.id.0)),
+        shown,
+        normal,
+        "Default",
+        &state.theme,
+    );
+    if let Some(p) = picked {
+        let colour = p.colour.filter(|c| *c != Colour::Auto);
+        out.push(CanvasCmd::Edit(Edit::SetRuns {
+            id: target.id,
+            runs: target.restyled(|s: &mut RunStyle| s.colour = colour),
+        }));
+        if p.done {
+            out.push(CanvasCmd::Seal);
+        }
+    }
 }
 
 fn small_label(ui: &mut Ui, state: &AppState, text: &str) {

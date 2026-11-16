@@ -81,7 +81,10 @@ unlocked): it cannot be moved, edited or deleted until unlocked. Any region may
 have `"border": true` (default false, omitted when off): a thin line is drawn round
 it on the page and in exports. A text region may have a `"fill"` (a colour as in
 section 3e; omitted when none): a block of colour behind the text, as wide as the region and as
-tall as its text, for a banner or a heading bar. Any region may
+tall as its text (or as tall as the block's set height, below), for a banner or a heading bar.
+A text region's `size.h` of 1 or less means it is as tall as its text; more than that is a set height, and the block
+is at least that tall (taller if its text needs it). `"valign"` in the `style` (`"Top"` default, `"Middle"`,
+`"Bottom"`; omitted at the default) says where the text sits in a block taller than it needs. Any region may
 also have a `"label"`, a short name to find it by (the program sets at most 60
 characters; omitted when empty):
 
@@ -141,11 +144,11 @@ Document data (`properties`, 6d) is read the same way. Three names need no defin
 ### 3d. Rich text (version 2)
 
 A text region may have `runs` on the region itself (beside `kind`, like `style`):
-a list of `{ "len": 5, "bold": true, "italic": false, "underline": false, "colour": 2 }`
+a list of `{ "len": 5, "bold": true, "italic": false, "underline": false, "colour": {"Theme": {"slot": 4, "shade": 0}} }`
 (every field but `len` optional and omitted when off). Runs follow one another from
 the first character; `len` counts characters; characters after the last run are
-plain. `colour` is 0 to 8, an index into the text palette (red, blue, green, orange,
-purple, teal, grey, brown, white) and `size` is a size in points, 6 to 96 (outside is
+plain. `colour` is a colour as in section 3e (a palette place with a shade, or an exact colour; `"Auto"` and a
+place that is not there are dropped, which is the normal text colour) and `size` is a size in points, 6 to 96 (outside is
 brought into range; none is the normal size). A run adds to the region's own `style` (bold or italic
 for all of it). A reader trims runs to the length of the text and drops colours it
 does not know. A text region with no `runs` is exactly a pre-rich-text region.

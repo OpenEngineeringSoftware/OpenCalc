@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::font_style::{FontStyle, AUTO_HEIGHT};
 use super::geometry::{Point, Size};
 use super::picture::PictureSpec;
 use super::plot::PlotSpec;
@@ -155,7 +156,7 @@ impl RegionKind {
     pub fn default_size(&self) -> Size {
         match self {
             RegionKind::Math(_) => Size::new(160.0, 32.0),
-            RegionKind::Text { .. } => Size::new(240.0, 40.0),
+            RegionKind::Text { .. } => Size::new(240.0, AUTO_HEIGHT),
             RegionKind::Area { .. } => Size::new(320.0, 200.0),
             RegionKind::Plot(_) | RegionKind::Table(_) | RegionKind::Picture(_) => {
                 Size::new(260.0, 170.0)
@@ -184,107 +185,6 @@ impl RegionKind {
             self,
             RegionKind::Math(_) | RegionKind::Text { .. } | RegionKind::DataBox(_)
         )
-    }
-}
-
-/// Where the lines of a text region sit between its left and right edges.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TextAlign {
-    #[default]
-    Left,
-    Centre,
-    Right,
-}
-
-impl TextAlign {
-    pub const ALL: [TextAlign; 3] = [TextAlign::Left, TextAlign::Centre, TextAlign::Right];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            TextAlign::Left => "Left",
-            TextAlign::Centre => "Centre",
-            TextAlign::Right => "Right",
-        }
-    }
-}
-
-/// What happens to text that is too long for a block that does not wrap it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TextOverflow {
-    /// The text stops at the edge of the block.
-    #[default]
-    Cut,
-    /// The text stops short of the edge and ends in an ellipsis (the three dots).
-    Ellipsis,
-    /// The text is made smaller until the line fits, down to half its size; a line that is
-    /// still too long then ends in an ellipsis.
-    Shrink,
-}
-
-impl TextOverflow {
-    pub const ALL: [TextOverflow; 3] = [
-        TextOverflow::Cut,
-        TextOverflow::Ellipsis,
-        TextOverflow::Shrink,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            TextOverflow::Cut => "Cut off",
-            TextOverflow::Ellipsis => "Ellipsis",
-            TextOverflow::Shrink => "Shrink to fit",
-        }
-    }
-}
-
-/// How the text of a text block (or a data box) looks as a whole: bold and italic, where its
-/// lines sit, and whether it wraps. Text that does not wrap is one line, cut at the block's
-/// edge or ended with an ellipsis.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FontStyle {
-    #[serde(default)]
-    pub bold: bool,
-    #[serde(default)]
-    pub italic: bool,
-    #[serde(default, skip_serializing_if = "is_left")]
-    pub align: TextAlign,
-    #[serde(default = "yes", skip_serializing_if = "is_true")]
-    pub wrap: bool,
-    #[serde(default, skip_serializing_if = "is_cut")]
-    pub overflow: TextOverflow,
-}
-
-impl Default for FontStyle {
-    fn default() -> FontStyle {
-        FontStyle {
-            bold: false,
-            italic: false,
-            align: TextAlign::Left,
-            wrap: true,
-            overflow: TextOverflow::Cut,
-        }
-    }
-}
-
-fn yes() -> bool {
-    true
-}
-
-fn is_true(b: &bool) -> bool {
-    *b
-}
-
-fn is_left(align: &TextAlign) -> bool {
-    *align == TextAlign::Left
-}
-
-fn is_cut(overflow: &TextOverflow) -> bool {
-    *overflow == TextOverflow::Cut
-}
-
-impl FontStyle {
-    pub fn is_default(&self) -> bool {
-        *self == FontStyle::default()
     }
 }
 
@@ -326,6 +226,13 @@ pub struct Region {
 const SUMMARY_CHARS: usize = 24;
 
 impl Region {
+    /// For a text block of a set height, that height: the block is at least this tall (and
+    /// taller if its text needs it). None: the block is as tall as its text.
+    pub fn set_height(&self) -> Option<f32> {
+        (matches!(self.kind, RegionKind::Text { .. }) && self.size.h > AUTO_HEIGHT)
+            .then_some(self.size.h)
+    }
+
     /// A few words that name the block: its label, else the start of what it holds.
     pub fn summary(&self) -> String {
         let said = if self.label.trim().is_empty() {

@@ -10,8 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// How many text colours there are to choose from.
-pub const TEXT_COLOURS: u8 = 9;
+use super::Colour;
 
 /// The smallest and largest text size, in points, a run may have.
 pub const MIN_TEXT_PT: u8 = 6;
@@ -26,9 +25,10 @@ pub struct RunStyle {
     pub italic: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub underline: bool,
-    /// An index into the palette of `TEXT_COLOURS`; none is the normal text colour.
+    /// A palette colour with a shade, or an exact colour; none is the normal text colour.
+    /// (`Auto` means the same as none and is not kept.)
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub colour: Option<u8>,
+    pub colour: Option<Colour>,
     /// Size in points (1/72 inch); none is the normal text size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u8>,
@@ -80,7 +80,7 @@ fn compress(styles: &[RunStyle]) -> Vec<Run> {
 
 fn clean(style: RunStyle) -> RunStyle {
     RunStyle {
-        colour: style.colour.filter(|c| *c < TEXT_COLOURS),
+        colour: style.colour.filter(|c| c.is_valid() && *c != Colour::Auto),
         size: style.size.map(|s| s.clamp(MIN_TEXT_PT, MAX_TEXT_PT)),
         ..style
     }
@@ -214,7 +214,7 @@ mod tests {
             run(
                 3,
                 RunStyle {
-                    colour: Some(200),
+                    colour: Some(Colour::theme(200, 0)),
                     ..RunStyle::default()
                 },
             ),
@@ -313,12 +313,15 @@ mod tests {
             3,
             RunStyle {
                 bold: true,
-                colour: Some(2),
+                colour: Some(Colour::theme(2, 1)),
                 ..RunStyle::default()
             },
         )];
         let json = serde_json::to_string(&runs).unwrap();
-        assert_eq!(json, r#"[{"len":3,"bold":true,"colour":2}]"#);
+        assert_eq!(
+            json,
+            r#"[{"len":3,"bold":true,"colour":{"Theme":{"slot":2,"shade":1}}}]"#
+        );
         assert_eq!(serde_json::from_str::<Vec<Run>>(&json).unwrap(), runs);
     }
 }

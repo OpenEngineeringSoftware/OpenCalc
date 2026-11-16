@@ -207,7 +207,7 @@ impl Worksheet {
         footer.runs = vec![Run {
             len: text.chars().count() as u32,
             style: RunStyle {
-                colour: Some(6),
+                colour: Some(crate::document::Colour::rgb(0x75, 0x75, 0x75)),
                 size: Some(9),
                 ..RunStyle::default()
             },

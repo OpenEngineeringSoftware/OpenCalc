@@ -36,6 +36,7 @@ mod result;
 pub(crate) mod separate;
 mod shape;
 mod table;
+mod text_block;
 pub mod text_style;
 pub(crate) mod unit_slot;
 pub mod view;

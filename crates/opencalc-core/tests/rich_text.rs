@@ -167,7 +167,7 @@ fn a_size_is_kept_within_range_saved_and_undone() {
         len: 5,
         style: RunStyle {
             size: Some(pt),
-            colour: Some(8),
+            colour: Some(opencalc_core::document::Colour::rgb(255, 255, 255)),
             ..RunStyle::default()
         },
     };
@@ -284,4 +284,93 @@ fn shrink_to_fit_is_saved_and_read_back() {
     let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
     assert_eq!(back.region(id).unwrap().style, style);
     let _ = json;
+}
+
+#[test]
+fn a_text_colour_may_be_any_colour_and_a_bad_one_is_dropped() {
+    use opencalc_core::document::Colour;
+    let (mut w, id) = sheet("Title");
+    let mut h = History::default();
+    let run = |colour| Run {
+        len: 5,
+        style: RunStyle {
+            colour: Some(colour),
+            ..RunStyle::default()
+        },
+    };
+    let exact = Colour::Rgba([12, 200, 99, 255]);
+    h.apply(
+        &mut w,
+        Edit::SetRuns {
+            id,
+            runs: vec![run(exact)],
+        },
+    )
+    .unwrap();
+    assert_eq!(w.region(id).unwrap().runs, vec![run(exact)]);
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    assert_eq!(back.region(id).unwrap().runs, vec![run(exact)]);
+    // a palette colour with a shade is kept; one that is not there, and "automatic", are not
+    let themed = Colour::theme(4, 2);
+    h.apply(
+        &mut w,
+        Edit::SetRuns {
+            id,
+            runs: vec![run(themed)],
+        },
+    )
+    .unwrap();
+    assert_eq!(w.region(id).unwrap().runs, vec![run(themed)]);
+    for bad in [Colour::theme(99, 0), Colour::Auto] {
+        h.apply(
+            &mut w,
+            Edit::SetRuns {
+                id,
+                runs: vec![run(bad)],
+            },
+        )
+        .unwrap();
+        assert!(w.region(id).unwrap().runs.is_empty(), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_set_height_and_where_the_text_sits_are_saved_and_undone() {
+    use opencalc_core::document::{FontStyle, Size, VerticalAlign, AUTO_HEIGHT};
+    let (mut w, id) = sheet("Heading");
+    assert_eq!(
+        w.region(id).unwrap().set_height(),
+        None,
+        "a new block follows its text"
+    );
+    let mut h = History::default();
+    let width = w.region(id).unwrap().size.w;
+    h.apply(
+        &mut w,
+        Edit::SetRegionSize {
+            id,
+            size: Size::new(width, 60.0),
+        },
+    )
+    .unwrap();
+    let style = FontStyle {
+        valign: VerticalAlign::Middle,
+        ..FontStyle::default()
+    };
+    h.apply(&mut w, Edit::SetFontStyle { id, style }).unwrap();
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    let r = back.region(id).unwrap();
+    assert_eq!(
+        (r.set_height(), r.style.valign),
+        (Some(60.0), VerticalAlign::Middle)
+    );
+    assert!(h.undo(&mut w).unwrap() && h.undo(&mut w).unwrap());
+    let r = w.region(id).unwrap();
+    assert_eq!(
+        (r.size.h, r.style.valign),
+        (AUTO_HEIGHT, VerticalAlign::Top)
+    );
+    // only text has one
+    let m = w.new_region(RegionKind::math("a := 1"), Point::default());
+    assert_eq!(m.set_height(), None);
 }

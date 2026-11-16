@@ -286,7 +286,13 @@ impl OpenSheet {
         let at = self.canvas.insert_at;
         let editable = kind.is_editable();
         let id = self.add(kind, point(at));
-        let height = self.doc.region(id).map_or(40.0, |r| r.size.h);
+        let height = self.doc.region(id).map_or(40.0, |r| {
+            if matches!(r.kind, RegionKind::Text { .. }) {
+                r.set_height().unwrap_or(40.0)
+            } else {
+                r.size.h
+            }
+        });
         self.canvas.insert_at = self.snapper().snap(Pos2::new(at.x, at.y + height + 12.0));
         self.canvas.selection = vec![id];
         if editable {

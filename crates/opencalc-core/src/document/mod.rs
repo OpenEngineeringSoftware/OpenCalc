@@ -6,6 +6,7 @@
 mod colour;
 mod data_box;
 mod field;
+mod font_style;
 mod geometry;
 mod master;
 mod order;
@@ -29,6 +30,7 @@ pub use colour::{
 };
 pub use data_box::{DataBoxSpec, LABEL_WIDTH_RANGE, MAX_DATA_LABEL_CHARS};
 pub use field::{fields as text_fields, is_field_name, Field, BUILTIN_FIELDS};
+pub use font_style::{FontStyle, TextAlign, TextOverflow, VerticalAlign, AUTO_HEIGHT};
 pub use geometry::{Point, Size};
 pub use master::{
     choice_for_page as master_choice_for_page, clean_name as clean_master_name, normalise_choices,
@@ -51,15 +53,11 @@ pub use property::{
     clean_value as clean_property_value, problem as property_problem, title_block, Property,
     MAX_PROPERTIES, MAX_PROPERTY_CHARS,
 };
-pub use region::{
-    clean_label, FontStyle, MathRegion, Region, RegionId, RegionKind, TextAlign, TextOverflow,
-    MAX_LABEL_CHARS,
-};
+pub use region::{clean_label, MathRegion, Region, RegionId, RegionKind, MAX_LABEL_CHARS};
 pub use result_format::{DisplayUnit, Notation, ResultFormat, MAX_DECIMALS};
 pub use rich::{
     adjust as adjust_runs, all_have as runs_all_have, normalise as normalise_runs,
     remap as remap_runs, restyle as restyle_runs, Run, RunStyle, MAX_TEXT_PT, MIN_TEXT_PT,
-    TEXT_COLOURS,
 };
 pub use shape::{
     Arrowhead, Dash, ShapeKind, ShapeSpec, MAX_RADIUS, MAX_SIDES, MAX_STROKE, MIN_SIDES,

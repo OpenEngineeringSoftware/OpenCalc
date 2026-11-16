@@ -19,7 +19,11 @@ use opencalc_core::units::{Dimension, UnitDef};
 use zip::write::SimpleFileOptions;
 
 fn add(ws: &mut Worksheet, kind: RegionKind, x: f32, y: f32) {
-    let r = ws.new_region(kind, Point::new(x, y));
+    let mut r = ws.new_region(kind, Point::new(x, y));
+    if matches!(r.kind, RegionKind::Text { .. }) {
+        // the height the saved fixtures were written with (a text block's height is its own now)
+        r.size.h = 40.0;
+    }
     let at = ws.regions().len();
     ws.apply(Edit::InsertRegions {
         regions: vec![(at, r)],

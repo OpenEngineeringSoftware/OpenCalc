@@ -11,14 +11,14 @@ use crate::edit::Edit;
 /// The banner's colour and the heading bars'.
 const DARK: Colour = Colour::Rgba([58, 58, 58, 255]);
 const RED: Colour = Colour::Rgba([237, 28, 36, 255]);
-/// Text colours from the text palette: grey and white.
-const GREY: u8 = 6;
-const WHITE: u8 = 8;
+/// Text colours: grey and white.
+const GREY: Colour = Colour::rgb(0x75, 0x75, 0x75);
+const WHITE: Colour = Colour::rgb(255, 255, 255);
 
 /// One stretch of styled text, as `(text, style)`.
 type Part<'a> = (&'a str, RunStyle);
 
-fn style(size: Option<u8>, colour: Option<u8>, bold: bool) -> RunStyle {
+fn style(size: Option<u8>, colour: Option<Colour>, bold: bool) -> RunStyle {
     RunStyle {
         size,
         colour,

@@ -32,6 +32,7 @@ pub mod shortcuts;
 pub mod stale;
 pub mod status;
 pub mod table_window;
+pub mod text_height;
 pub mod text_window;
 pub mod title;
 pub mod units;
