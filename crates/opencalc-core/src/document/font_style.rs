@@ -17,6 +17,15 @@ pub enum VerticalAlign {
 }
 
 impl VerticalAlign {
+    /// How much of the spare room in a block goes above the text: none, half or all of it.
+    pub fn share(self) -> f32 {
+        match self {
+            VerticalAlign::Top => 0.0,
+            VerticalAlign::Middle => 0.5,
+            VerticalAlign::Bottom => 1.0,
+        }
+    }
+
     pub const ALL: [VerticalAlign; 3] = [
         VerticalAlign::Top,
         VerticalAlign::Middle,

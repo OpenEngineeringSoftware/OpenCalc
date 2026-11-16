@@ -107,6 +107,8 @@ pub fn body(ui: &mut Ui, state: &AppState, out: &mut Vec<CanvasCmd>) {
     align_control(ui, state, id, out);
     ui.add_space(4.0);
     wrap_controls(ui, state, id, out);
+    ui.add_space(4.0);
+    super::text_height::controls(ui, state, id, out);
 }
 
 /// Which data the box is connected to: one that exists, or a new name.

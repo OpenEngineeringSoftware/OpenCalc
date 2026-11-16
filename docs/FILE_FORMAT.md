@@ -82,7 +82,7 @@ have `"border": true` (default false, omitted when off): a thin line is drawn ro
 it on the page and in exports. A text region may have a `"fill"` (a colour as in
 section 3e; omitted when none): a block of colour behind the text, as wide as the region and as
 tall as its text (or as tall as the block's set height, below), for a banner or a heading bar.
-A text region's `size.h` of 1 or less means it is as tall as its text; more than that is a set height, and the block
+A text region's (or data box's) `size.h` of 1 or less means it is as tall as its text; more than that is a set height, and the block
 is at least that tall (taller if its text needs it). `"valign"` in the `style` (`"Top"` default, `"Middle"`,
 `"Bottom"`; omitted at the default) says where the text sits in a block taller than it needs. Any region may
 also have a `"label"`, a short name to find it by (the program sets at most 60

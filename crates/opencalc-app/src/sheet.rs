@@ -287,7 +287,7 @@ impl OpenSheet {
         let editable = kind.is_editable();
         let id = self.add(kind, point(at));
         let height = self.doc.region(id).map_or(40.0, |r| {
-            if matches!(r.kind, RegionKind::Text { .. }) {
+            if matches!(r.kind, RegionKind::Text { .. } | RegionKind::DataBox(_)) {
                 r.set_height().unwrap_or(40.0)
             } else {
                 r.size.h

@@ -42,17 +42,16 @@ pub(super) fn resizable(r: &Region) -> bool {
             || matches!(r.kind, RegionKind::Text { .. } | RegionKind::DataBox(_)))
 }
 
-/// The handles a region shows: a text block its four sides (top and bottom set its height), a
-/// data box its two, the rest all eight.
+/// The handles a region shows: a text block or data box its four sides (top and bottom set its
+/// height), the rest all eight.
 pub(super) fn handles_of(r: &Region) -> &'static [resize::Handle] {
     match r.kind {
-        RegionKind::Text { .. } => &[
+        RegionKind::Text { .. } | RegionKind::DataBox(_) => &[
             resize::Handle::W,
             resize::Handle::E,
             resize::Handle::N,
             resize::Handle::S,
         ],
-        RegionKind::DataBox(_) => &[resize::Handle::W, resize::Handle::E],
         _ => &resize::Handle::ALL,
     }
 }

@@ -162,7 +162,7 @@ impl RegionKind {
                 Size::new(260.0, 170.0)
             }
             RegionKind::Shape(_) => Size::new(160.0, 100.0),
-            RegionKind::DataBox(_) => Size::new(300.0, 30.0),
+            RegionKind::DataBox(_) => Size::new(300.0, AUTO_HEIGHT),
         }
     }
 
@@ -226,10 +226,11 @@ pub struct Region {
 const SUMMARY_CHARS: usize = 24;
 
 impl Region {
-    /// For a text block of a set height, that height: the block is at least this tall (and
-    /// taller if its text needs it). None: the block is as tall as its text.
+    /// For a text block or data box of a set height, that height: the block is at least this
+    /// tall (and taller if its text needs it). None: the block is as tall as its text.
     pub fn set_height(&self) -> Option<f32> {
-        (matches!(self.kind, RegionKind::Text { .. }) && self.size.h > AUTO_HEIGHT)
+        (matches!(self.kind, RegionKind::Text { .. } | RegionKind::DataBox(_))
+            && self.size.h > AUTO_HEIGHT)
             .then_some(self.size.h)
     }
 

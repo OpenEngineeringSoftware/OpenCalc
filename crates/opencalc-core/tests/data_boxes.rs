@@ -85,3 +85,24 @@ fn a_data_box_may_be_on_a_master_and_an_unnamed_one_is_a_warning() {
     let edit = w.add_to_master_edit(m, vec![b]).unwrap();
     assert!(w.apply(edit).is_ok());
 }
+
+#[test]
+fn a_data_box_may_have_a_set_height_that_is_saved_and_undone() {
+    use opencalc_core::document::Size;
+    let (mut w, id) = with_box("rev");
+    assert_eq!(w.region(id).unwrap().set_height(), None);
+    let width = w.region(id).unwrap().size.w;
+    let mut h = History::default();
+    h.apply(
+        &mut w,
+        Edit::SetRegionSize {
+            id,
+            size: Size::new(width, 48.0),
+        },
+    )
+    .unwrap();
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    assert_eq!(back.region(id).unwrap().set_height(), Some(48.0));
+    assert!(h.undo(&mut w).unwrap());
+    assert_eq!(w.region(id).unwrap().set_height(), None);
+}

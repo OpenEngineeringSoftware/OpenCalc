@@ -102,14 +102,16 @@ pub(super) fn paint(
             (label_w - pad).max(10.0),
         ))
     });
-    let height = value
+    let own = value
         .size()
         .y
         .max(label.as_ref().map_or(0.0, |l| l.size().y))
         + 2.0 * pad;
+    let height = r.set_height().map_or(own, |set| (set * zoom).max(own));
+    let down = (height - own) * r.style.valign.share();
     let frame = value_rect(top_left, width, label_w, height);
     if let Some(label) = label {
-        painter.galley(top_left + Vec2::splat(pad), label, theme.text);
+        painter.galley(top_left + Vec2::new(pad, pad + down), label, theme.text);
     }
     if !env.render {
         painter.rect_filled(frame, 0.0, theme.accent.gamma_multiply(0.10));
@@ -121,7 +123,7 @@ pub(super) fn paint(
         StrokeKind::Middle,
     );
     if !skip_content {
-        let at = frame.min + Vec2::new(pad + across(r.style.align, wrap), pad);
+        let at = frame.min + Vec2::new(pad + across(r.style.align, wrap), pad + down);
         painter.galley(at, value, colour);
     }
     Vec2::new(r.size.w, height / zoom)
@@ -155,8 +157,13 @@ pub(super) fn edit(
         wrap: true,
         ..r.style
     };
+    // The text sits where it does at rest: lower in a taller box set to the middle or bottom.
+    let line = ui.fonts(|f| f.row_height(&super::text_style::font_id(TEXT_SIZE * zoom, style)));
+    let down = (frame.height() - line - 2.0 * pad).max(0.0) * r.style.valign.share();
+    let mut room = frame.shrink(pad);
+    room.min.y += down;
     let out = ui
-        .scope_builder(UiBuilder::new().max_rect(frame.shrink(pad)), |ui| {
+        .scope_builder(UiBuilder::new().max_rect(room), |ui| {
             let v = ui.visuals_mut();
             v.override_text_color = Some(env.paper.text);
             v.extreme_bg_color = Color32::TRANSPARENT;

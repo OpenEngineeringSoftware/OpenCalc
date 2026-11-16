@@ -2,7 +2,7 @@
 //! set height, with the text at the top, middle or bottom.
 
 use eframe::egui::{Painter, Vec2};
-use opencalc_core::document::{Region, VerticalAlign};
+use opencalc_core::document::Region;
 
 use super::paint::{Place, PAD, TEXT_SIZE};
 use super::Env;
@@ -47,11 +47,7 @@ pub(super) fn paint(painter: &Painter, env: &Env, r: &Region, text: &str, place:
     let height = r.set_height().map_or(own, |set| set.max(own));
     if !skip_content {
         let spare = (height - own) * zoom;
-        let down = match r.style.valign {
-            VerticalAlign::Top => 0.0,
-            VerticalAlign::Middle => spare / 2.0,
-            VerticalAlign::Bottom => spare,
-        };
+        let down = spare * r.style.valign.share();
         let at = top_left
             + Vec2::new(
                 pad + super::text_style::across(r.style.align, wrap),
