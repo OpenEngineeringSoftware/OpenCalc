@@ -18,6 +18,7 @@ mod grid;
 pub mod grip;
 pub mod hit;
 pub mod magnet;
+pub mod masters;
 mod nudge;
 mod overlay;
 pub(crate) mod page;
@@ -80,6 +81,15 @@ pub struct Env<'a> {
     pub highlight: Option<RegionId>,
     /// Regions that hold matches for the open Find window.
     pub found: &'a crate::app::finding::Found,
+    /// The page masters, and the one each page uses (see `PAGE_MASTERS.md`).
+    pub masters: &'a [opencalc_core::document::Master],
+    pub page_masters: &'a [Option<opencalc_core::document::MasterId>],
+    /// How many pages there are, for `{pages}` and for the page a block is on. Set by
+    /// whoever paints, once the count is known.
+    pub page_count: std::cell::Cell<usize>,
+    /// While a master is painted onto a page: that page's number from 1. A block of a page
+    /// is on the page its top is on instead.
+    pub on_page: std::cell::Cell<Option<usize>>,
 }
 
 /// What the canvas asks the app to do after the frame.
@@ -263,6 +273,7 @@ pub fn show(
         page::content_bottom(regions, &st.sizes),
         env.min_pages,
     );
+    env.page_count.set(pages);
     pointer::navigate(ui, &resp, origin, view);
     st.snapper = view::Snapper::new(st.grid.step(), &env.page);
 
@@ -271,6 +282,13 @@ pub fn show(
         if env.show_grid && !env.render {
             let on_page = painter.with_clip_rect(page.area.intersect(rect));
             grid::grid(&on_page, page.area, view, page.anchor, env.paper, st.grid);
+        }
+    }
+
+    for k in 0..pages {
+        let page = view.rect_to_screen(page::page_rect(&env.page, k), origin);
+        if page.intersects(rect) {
+            masters::paint_page(ui, &painter, env, k, (page, view.zoom));
         }
     }
 

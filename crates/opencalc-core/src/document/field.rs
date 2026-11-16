@@ -10,6 +10,11 @@ const MAX_DECIMALS: u8 = 15;
 /// The longest unit a field may name.
 const MAX_UNIT_CHARS: usize = 64;
 
+/// The names a field has a value for without any block defining them: the page the text is
+/// on, how many pages there are, and the worksheet's title. They win over a variable of the
+/// same name.
+pub const BUILTIN_FIELDS: [&str; 3] = ["page", "pages", "title"];
+
 /// One field found in a text, by character position (`start` is the `{`, `end` is just
 /// after the `}`).
 #[derive(Clone, Debug, PartialEq, Eq)]

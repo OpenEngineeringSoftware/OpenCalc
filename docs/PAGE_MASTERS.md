@@ -53,7 +53,7 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
 | # | Stage | Status |
 |---|---|---|
 | 1 | Core model, edits, page operations, file format, tests | **Done** (2026-11-16) |
-| 2 | Draw masters: behind each page in Draft and Render view and in PNG and PDF export; `{page}`, `{pages}`, `{title}` in text; the page's number reaches the painter | Not done |
+| 2 | Draw masters: behind each page in Draft and Render view and in PNG and PDF export; `{page}`, `{pages}`, `{title}` in text; the page's number reaches the painter | **Done** (2026-11-16). The old header and footer still draw too, until stage 4. A master cannot be edited from the app yet (stage 3). |
 | 3 | Pages panel: a Master drop-down per page; a Masters list with add, rename, delete; Edit master switches the canvas to the master with a clear banner | Not done |
 | 4 | Retire headers and footers: remove `HeaderFooter`, `SetHeaders`, the header editor and the Page setup controls; a worksheet starts with a "Standard" master holding a page-number footer | Not done |
 | 5 | `.ocalct` carries its masters; File > New from template | Not done |

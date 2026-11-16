@@ -135,6 +135,10 @@ pub fn render_pages(
         show_warnings: false,
         highlight: None,
         found: &found,
+        masters: doc.masters(),
+        page_masters: doc.page_masters(),
+        page_count: std::cell::Cell::new(1),
+        on_page: std::cell::Cell::new(None),
     };
     let mut session = Session::new(scale);
 
@@ -161,6 +165,7 @@ pub fn render_pages(
         ));
     }
 
+    env.page_count.set(count);
     let (w, h) = setup.size();
     for k in 0..count {
         let page_rect = page::page_rect(&setup, k);
@@ -168,6 +173,7 @@ pub fn render_pages(
             let painter = ui.painter().clone();
             let whole = Rect::from_min_size(pos2(0.0, 0.0), vec2(w, h));
             page::paint_paper(&painter, whole, 1.0, &setup, true);
+            crate::canvas::masters::paint_page(ui, &painter, &env, k, (whole, 1.0));
             page::header_footer(&painter, whole, 1.0, &setup, &env, k, count);
             for r in crate::canvas::hit::back_to_front(doc.regions()) {
                 if !rect_of(r, &sizes).intersects(page_rect) {

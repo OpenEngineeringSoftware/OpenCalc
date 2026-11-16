@@ -26,7 +26,7 @@ pub use colour::{
     shade_mix, Colour, STANDARD as STANDARD_COLOURS, THEME as THEME_COLOURS, THEME_SHADES,
     THEME_SLOTS,
 };
-pub use field::{fields as text_fields, Field};
+pub use field::{fields as text_fields, Field, BUILTIN_FIELDS};
 pub use geometry::{Point, Size};
 pub use header::{expand as expand_page_text, HeaderFooter, PageText, MAX_HEADER_CHARS};
 pub use master::{clean_name as clean_master_name, Master, MasterId, MAX_MASTERS, MAX_MASTER_NAME};

@@ -150,6 +150,8 @@ impl App {
         let paper = crate::theme::Theme::paper();
         let headers = state.sheets[sheet].doc.headers().clone();
         let defaults = state.sheets[sheet].doc.result_defaults().clone();
+        let masters = state.sheets[sheet].doc.masters().to_vec();
+        let page_masters = state.sheets[sheet].doc.page_masters().to_vec();
         let title = state.sheets[sheet].doc.title().to_owned();
         // Who reads what is worked out only while something is selected in Draft view.
         let refs = (!state.render
@@ -175,6 +177,10 @@ impl App {
             show_warnings: state.show_warnings,
             highlight: panels::check::hovered(ctx),
             found: &found,
+            masters: &masters,
+            page_masters: &page_masters,
+            page_count: std::cell::Cell::new(1),
+            on_page: std::cell::Cell::new(None),
         };
         let open = &mut state.sheets[sheet];
         let out = canvas::show(

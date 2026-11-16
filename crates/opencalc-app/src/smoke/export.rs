@@ -531,4 +531,64 @@ mod fields {
         .unwrap();
         assert!(printed(&doc).contains("x 1 y"));
     }
+
+    /// The text each page printed, one string per page.
+    fn per_page(doc: &Worksheet) -> Vec<String> {
+        let output = evaluate_all(
+            &doc.math_regions(),
+            &doc.plot_inputs(),
+            &doc.units().unwrap(),
+        );
+        let theme = Theme::palette(PaletteKey::Neutral);
+        let source = Source {
+            doc,
+            output: &output,
+            theme: &theme,
+        };
+        let mut pages = Vec::new();
+        render_pages(&source, 1.0, |_, _, runs| {
+            pages.push(
+                runs.iter()
+                    .map(|r| r.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(
+                        "
+",
+                    ),
+            );
+            Ok(())
+        })
+        .unwrap();
+        pages
+    }
+
+    #[test]
+    fn a_master_prints_behind_the_pages_that_use_it_with_their_own_page_numbers() {
+        let mut doc = sheet(&[("rev := 3", false), ("Body {page}/{pages}", true)]);
+        doc.apply(Edit::SetPages(3)).unwrap();
+        let (edit, id) = doc.add_master_edit("Standard").unwrap();
+        doc.apply(edit).unwrap();
+        let footer = doc.new_region(
+            RegionKind::Text {
+                text: "{title}: page {page} of {pages}, rev {rev}".into(),
+            },
+            Point::new(100.0, 1000.0),
+        );
+        let edit = doc.add_to_master_edit(id, vec![footer]).unwrap();
+        doc.apply(edit).unwrap();
+        for page in [0, 1] {
+            let edit = doc.assign_master_edit(page, Some(id)).unwrap();
+            doc.apply(edit).unwrap();
+        }
+        let pages = per_page(&doc);
+        assert_eq!(pages.len(), 3);
+        assert!(pages[0].contains("t: page 1 of 3, rev 3"), "{}", pages[0]);
+        assert!(pages[1].contains("t: page 2 of 3, rev 3"), "{}", pages[1]);
+        assert!(
+            !pages[2].contains("page 3"),
+            "the third page uses no master"
+        );
+        // a block of the page itself is on the page its top is on
+        assert!(pages[0].contains("Body 1/3"), "{}", pages[0]);
+    }
 }

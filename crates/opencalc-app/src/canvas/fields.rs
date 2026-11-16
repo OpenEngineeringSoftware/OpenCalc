@@ -41,19 +41,14 @@ pub fn resolve(env: &Env, r: &Region, text: &str) -> Option<Shown> {
         let before: String = chars[at..f.start].iter().collect();
         len += before.chars().count();
         shown.push_str(&before);
-        let value = env
-            .output
-            .defined
-            .get(&f.name)
-            .and_then(|id| env.output.values.get(id))
-            .and_then(|v| v.as_ref().ok())
-            .map(|v| {
-                let format = ResultFormat::default()
-                    .with_decimals(f.decimals)
-                    .with_custom_unit(f.unit.clone())
-                    .resolved(env.defaults);
-                format_value_with(v, env.units, &format)
-            });
+        let value = builtin(env, r, &f.name).or_else(|| {
+            let v = env.output.values.get(env.output.defined.get(&f.name)?)?;
+            let format = ResultFormat::default()
+                .with_decimals(f.decimals)
+                .with_custom_unit(f.unit.clone())
+                .resolved(env.defaults);
+            Some(format_value_with(v.as_ref().ok()?, env.units, &format))
+        });
         let (piece, mark) = match value {
             Some(v) => (v, Mark::Value),
             None => (chars[f.start..f.end].iter().collect(), Mark::Missing),
@@ -71,6 +66,25 @@ pub fn resolve(env: &Env, r: &Region, text: &str) -> Option<Shown> {
         text: shown,
         marks,
     })
+}
+
+/// The value of a built-in field (`page`, `pages`, `title`), if `name` is one. A block on a
+/// master is on the page the master is being painted on; any other block is on the page
+/// its top is on.
+fn builtin(env: &Env, r: &Region, name: &str) -> Option<String> {
+    let pages = env.page_count.get().max(1);
+    match name {
+        "page" => {
+            let page = env
+                .on_page
+                .get()
+                .unwrap_or_else(|| opencalc_core::document::page_of(&env.page, r.pos.y, pages) + 1);
+            Some(page.to_string())
+        }
+        "pages" => Some(pages.to_string()),
+        "title" => Some(env.title.to_owned()),
+        _ => None,
+    }
 }
 
 /// The tint behind a mark in Draft view; none in a print, where a value is just text.

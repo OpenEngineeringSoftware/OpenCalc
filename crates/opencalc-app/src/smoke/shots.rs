@@ -267,3 +267,48 @@ fn field_pictures() {
     ));
     save(&dir, "40-fields", &capture(&mut h));
 }
+
+/// A page master in Draft view.
+#[test]
+#[ignore]
+fn master_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    let doc = &mut h.app.state.sheets[0].doc;
+    let (edit, id) = doc.add_master_edit("Standard").unwrap();
+    doc.apply(edit).unwrap();
+    let mut banner = doc.new_region(
+        RegionKind::Text {
+            text: "{title}".into(),
+        },
+        Point::new(40.0, 20.0),
+    );
+    banner.size.w = 714.0;
+    banner.fill = Some(opencalc_core::document::Colour::Rgba([58, 58, 58, 255]));
+    banner.runs = vec![opencalc_core::document::Run {
+        len: 7,
+        style: opencalc_core::document::RunStyle {
+            colour: Some(8),
+            bold: true,
+            size: Some(18),
+            ..Default::default()
+        },
+    }];
+    let footer = doc.new_region(
+        RegionKind::Text {
+            text: "Page {page} of {pages}".into(),
+        },
+        Point::new(330.0, 1070.0),
+    );
+    let edit = doc.add_to_master_edit(id, vec![banner, footer]).unwrap();
+    doc.apply(edit).unwrap();
+    let edit = doc.assign_master_edit(0, Some(id)).unwrap();
+    doc.apply(edit).unwrap();
+    h.app.state.sheets[0].view.zoom = 0.6;
+    save(&dir, "50-master", &capture(&mut h));
+}

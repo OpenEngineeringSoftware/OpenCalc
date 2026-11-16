@@ -121,7 +121,7 @@ worksheet's `results` setting. A brace that does not make a field (`{}`, `{1, 2}
 stays as typed, and a field that cannot be shown (no such name, or its block has an error)
 stays as typed too and is reported as a warning by `check`. Styled stretches (`runs`) that
 cover a field cover its value. While the text is being edited the fields show as typed.
-Draft view tints a value (and an undefined name in amber); a print has no tint.
+Three names need no definition: `{page}` (the page the text is on; for a block on a master, the page being drawn), `{pages}` (how many pages there are) and `{title}`; they win over a variable of the same name. Draft view tints a value (and an undefined name in amber); a print has no tint.
 
 ### 3d. Rich text (version 2)
 
