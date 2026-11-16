@@ -16,6 +16,7 @@ pub const COLOURS: [(&str, Color32); TEXT_COLOURS as usize] = [
     ("Teal", Color32::from_rgb(0x00, 0x69, 0x5C)),
     ("Grey", Color32::from_rgb(0x75, 0x75, 0x75)),
     ("Brown", Color32::from_rgb(0x6D, 0x4C, 0x41)),
+    ("White", Color32::WHITE),
 ];
 
 /// The font at `size` points in the given weight and slant.
@@ -34,7 +35,16 @@ pub fn font_id(size: f32, style: FontStyle) -> FontId {
     font_for(size, style.bold, style.italic)
 }
 
-fn format(size: f32, base: FontStyle, run: RunStyle, colour: Color32) -> TextFormat {
+/// A text size in points as the size of the page's own units (1/96 inch).
+pub fn points_to_units(pt: f32) -> f32 {
+    pt * 96.0 / 72.0
+}
+
+fn format(size: f32, zoom: f32, base: FontStyle, run: RunStyle, colour: Color32) -> TextFormat {
+    // A run's own size is in points; the normal size is already scaled by the zoom.
+    let size = run
+        .size
+        .map_or(size, |pt| points_to_units(f32::from(pt)) * zoom);
     let colour = run
         .colour
         .and_then(|c| COLOURS.get(usize::from(c)))
@@ -58,6 +68,7 @@ pub fn job_runs(
     style: FontStyle,
     runs: &[Run],
     size: f32,
+    zoom: f32,
     colour: Color32,
     wrap: f32,
 ) -> LayoutJob {
@@ -76,7 +87,7 @@ pub fn job_runs(
             job.append(
                 &text[starts[at]..starts[end]],
                 0.0,
-                format(size, style, run.style, colour),
+                format(size, zoom, style, run.style, colour),
             );
             at = end;
         }
@@ -85,7 +96,7 @@ pub fn job_runs(
         job.append(
             &text[starts[at]..],
             0.0,
-            format(size, style, RunStyle::default(), colour),
+            format(size, zoom, style, RunStyle::default(), colour),
         );
     }
     job.wrap.max_width = wrap;
@@ -113,6 +124,7 @@ mod tests {
             FontStyle::default(),
             &[bold(3)],
             14.0,
+            1.0,
             Color32::BLACK,
             100.0,
         );
@@ -135,6 +147,7 @@ mod tests {
             FontStyle::default(),
             &[bold(9)],
             14.0,
+            1.0,
             Color32::BLACK,
             50.0,
         );
@@ -144,6 +157,7 @@ mod tests {
             FontStyle::default(),
             &[bold(3)],
             14.0,
+            1.0,
             Color32::BLACK,
             50.0,
         );
@@ -156,7 +170,7 @@ mod tests {
             italic: true,
             ..FontStyle::default()
         };
-        let j = job_runs("ab", style, &[bold(2)], 14.0, Color32::BLACK, 50.0);
+        let j = job_runs("ab", style, &[bold(2)], 14.0, 1.0, Color32::BLACK, 50.0);
         assert_eq!(
             j.sections[0].format.font_id.family,
             FontFamily::Name(crate::fonts::BOLD_ITALIC.into())
@@ -178,10 +192,38 @@ mod tests {
             FontStyle::default(),
             &[run],
             14.0,
+            1.0,
             Color32::BLACK,
             50.0,
         );
         assert_eq!(j.sections[0].format.color, COLOURS[1].1);
         assert_ne!(j.sections[0].format.underline, Stroke::NONE);
+    }
+
+    #[test]
+    fn a_run_size_is_in_points_and_follows_the_zoom_and_white_is_a_colour() {
+        let run = Run {
+            len: 2,
+            style: RunStyle {
+                size: Some(18),
+                colour: Some(8),
+                ..RunStyle::default()
+            },
+        };
+        for zoom in [1.0, 2.0] {
+            let j = job_runs(
+                "abcd",
+                FontStyle::default(),
+                &[run],
+                13.0 * zoom,
+                zoom,
+                Color32::BLACK,
+                50.0,
+            );
+            // 18 pt is 24 page units; the plain rest keeps the normal size.
+            assert_eq!(j.sections[0].format.font_id.size, 24.0 * zoom);
+            assert_eq!(j.sections[0].format.color, Color32::WHITE);
+            assert_eq!(j.sections[1].format.font_id.size, 13.0 * zoom);
+        }
     }
 }

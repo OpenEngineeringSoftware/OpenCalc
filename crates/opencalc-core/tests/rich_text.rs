@@ -159,3 +159,71 @@ fn styling_on_a_region_that_is_not_text_is_refused() {
         })
         .is_err());
 }
+
+#[test]
+fn a_size_is_kept_within_range_saved_and_undone() {
+    let (mut w, id) = sheet("Title");
+    let sized = |pt: u8| Run {
+        len: 5,
+        style: RunStyle {
+            size: Some(pt),
+            colour: Some(8),
+            ..RunStyle::default()
+        },
+    };
+    let mut h = History::default();
+    h.apply(
+        &mut w,
+        Edit::SetRuns {
+            id,
+            runs: vec![sized(200)],
+        },
+    )
+    .unwrap();
+    assert_eq!(runs(&w, id), [sized(96)], "too big is brought into range");
+    h.seal();
+    h.apply(
+        &mut w,
+        Edit::SetRuns {
+            id,
+            runs: vec![sized(1)],
+        },
+    )
+    .unwrap();
+    assert_eq!(runs(&w, id), [sized(6)]);
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    assert_eq!(runs(&back, id), [sized(6)]);
+    assert!(h.undo(&mut w).unwrap());
+    assert_eq!(runs(&w, id), [sized(96)]);
+}
+
+#[test]
+fn a_fill_is_an_undoable_display_edit_only_for_text_and_is_saved() {
+    use opencalc_core::document::Colour;
+    let (mut w, id) = sheet("Heading");
+    let e = w.eval_revision();
+    let red = Some(Colour::Rgba([237, 28, 36, 255]));
+    let mut h = History::default();
+    h.apply(&mut w, Edit::SetFill { id, fill: red }).unwrap();
+    assert_eq!(w.eval_revision(), e, "a fill changes no result");
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    assert_eq!(back.region(id).unwrap().fill, red);
+    assert!(h.undo(&mut w).unwrap());
+    assert_eq!(w.region(id).unwrap().fill, None);
+    // only text has one
+    let m = w.new_region(RegionKind::math("a := 1"), Point::default());
+    let math = m.id;
+    w.apply(Edit::InsertRegions {
+        regions: vec![(1, m)],
+    })
+    .unwrap();
+    assert!(w
+        .apply(Edit::SetFill {
+            id: math,
+            fill: red
+        })
+        .is_err());
+    // a locked region refuses
+    w.apply(Edit::SetLocked { id, locked: true }).unwrap();
+    assert!(w.apply(Edit::SetFill { id, fill: red }).is_err());
+}

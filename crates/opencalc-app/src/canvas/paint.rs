@@ -18,7 +18,7 @@ use opencalc_core::document::{MathRegion, Region, RegionKind};
 
 /// Typeset size of a math region at 100% zoom.
 pub(super) const MATH_SIZE: f32 = 16.0;
-const TEXT_SIZE: f32 = 13.0;
+pub(super) const TEXT_SIZE: f32 = 13.0;
 /// Padding around region content, in document units.
 pub(super) const PAD: f32 = 6.0;
 /// Gap between an expression and its result, in document units.
@@ -78,7 +78,21 @@ pub fn region(
     zoom: f32,
     skip_content: bool,
 ) -> Vec2 {
+    // The colour behind a text region goes under its text, but its height is only known
+    // once the text is laid out, so its place in the paint order is kept and filled after.
+    let behind = r.fill.map(|c| (painter.add(Shape::Noop), c));
     let size = content(ui, painter, env, r, top_left, zoom, skip_content);
+    if let Some((slot, colour)) = behind {
+        let [red, green, blue, alpha] = colour.resolve([230, 230, 230, 255]);
+        painter.set(
+            slot,
+            Shape::rect_filled(
+                Rect::from_min_size(top_left, size * zoom),
+                0.0,
+                Color32::from_rgba_unmultiplied(red, green, blue, alpha),
+            ),
+        );
+    }
     if r.border && !skip_content {
         let rect = Rect::from_min_size(top_left, size * zoom).expand(BORDER_GAP * zoom);
         painter.rect_stroke(
@@ -307,7 +321,15 @@ fn text(painter: &Painter, theme: &Theme, r: &Region, text: &str, place: Place) 
         (text, theme.text)
     };
     let wrap = (r.size.w * zoom - 2.0 * pad).max(10.0);
-    let job = super::text_style::job_runs(shown, r.style, &r.runs, TEXT_SIZE * zoom, colour, wrap);
+    let job = super::text_style::job_runs(
+        shown,
+        r.style,
+        &r.runs,
+        TEXT_SIZE * zoom,
+        zoom,
+        colour,
+        wrap,
+    );
     let galley = painter.layout_job(job);
     if !skip_content {
         painter.galley(top_left + Vec2::splat(pad), galley.clone(), colour);

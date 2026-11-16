@@ -11,7 +11,11 @@
 use serde::{Deserialize, Serialize};
 
 /// How many text colours there are to choose from.
-pub const TEXT_COLOURS: u8 = 8;
+pub const TEXT_COLOURS: u8 = 9;
+
+/// The smallest and largest text size, in points, a run may have.
+pub const MIN_TEXT_PT: u8 = 6;
+pub const MAX_TEXT_PT: u8 = 96;
 
 /// How a stretch of text looks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +29,9 @@ pub struct RunStyle {
     /// An index into the palette of `TEXT_COLOURS`; none is the normal text colour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colour: Option<u8>,
+    /// Size in points (1/72 inch); none is the normal text size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u8>,
 }
 
 impl RunStyle {
@@ -74,6 +81,7 @@ fn compress(styles: &[RunStyle]) -> Vec<Run> {
 fn clean(style: RunStyle) -> RunStyle {
     RunStyle {
         colour: style.colour.filter(|c| *c < TEXT_COLOURS),
+        size: style.size.map(|s| s.clamp(MIN_TEXT_PT, MAX_TEXT_PT)),
         ..style
     }
 }

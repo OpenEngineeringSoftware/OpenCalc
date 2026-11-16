@@ -202,6 +202,7 @@ fn italic_is_a_real_face_and_differs_from_regular_and_slanted_regular() {
                 opencalc_core::document::FontStyle { bold, italic },
                 &[],
                 20.0,
+                1.0,
                 eframe::egui::Color32::BLACK,
                 2000.0,
             ))

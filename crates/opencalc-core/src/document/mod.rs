@@ -45,7 +45,7 @@ pub use region::{
 pub use result_format::{DisplayUnit, Notation, ResultFormat, MAX_DECIMALS};
 pub use rich::{
     adjust as adjust_runs, all_have as runs_all_have, normalise as normalise_runs,
-    restyle as restyle_runs, Run, RunStyle, TEXT_COLOURS,
+    restyle as restyle_runs, Run, RunStyle, MAX_TEXT_PT, MIN_TEXT_PT, TEXT_COLOURS,
 };
 pub use shape::{
     Arrowhead, Dash, ShapeKind, ShapeSpec, MAX_RADIUS, MAX_SIDES, MAX_STROKE, MIN_SIDES,
@@ -204,6 +204,7 @@ impl Worksheet {
             style: FontStyle::default(),
             locked: false,
             border: false,
+            fill: None,
             runs: Vec::new(),
             label: String::new(),
             z,

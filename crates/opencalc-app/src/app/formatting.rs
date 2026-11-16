@@ -92,7 +92,7 @@ pub fn text_target(state: &AppState) -> Option<TextTarget> {
 
 impl TextTarget {
     /// Whether every character of the target has `flag` in its run style.
-    pub fn all_have(&self, flag: fn(&RunStyle) -> bool) -> bool {
+    pub fn all_have(&self, flag: impl Fn(&RunStyle) -> bool) -> bool {
         opencalc_core::document::runs_all_have(&self.runs, self.chars, self.start, self.end, flag)
     }
 

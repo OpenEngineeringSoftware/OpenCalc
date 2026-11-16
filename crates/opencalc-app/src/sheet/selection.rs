@@ -34,6 +34,7 @@ impl OpenSheet {
                 copy.style = original.style;
                 copy.runs = original.runs;
                 copy.border = original.border;
+                copy.fill = original.fill;
                 (base + n, copy)
             })
             .collect();

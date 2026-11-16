@@ -62,6 +62,7 @@ impl RunKey {
             | Edit::SetPicture { .. }
             | Edit::SetZ { .. }
             | Edit::SetBorder { .. }
+            | Edit::SetFill { .. }
             | Edit::SetFontStyle { .. }
             | Edit::SetLocked { .. }
             | Edit::SetPages(_)

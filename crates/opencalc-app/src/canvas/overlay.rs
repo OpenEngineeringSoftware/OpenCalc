@@ -81,7 +81,8 @@ pub(super) fn edit_overlay(
                             shown,
                             style,
                             &runs,
-                            14.0 * zoom,
+                            super::paint::TEXT_SIZE * zoom,
+                            zoom,
                             colour,
                             wrap,
                         );
@@ -89,7 +90,10 @@ pub(super) fn edit_overlay(
                     };
                     TextEdit::multiline(&mut buf)
                         .id(widget_id)
-                        .font(super::text_style::font_id(14.0 * zoom, style))
+                        .font(super::text_style::font_id(
+                            super::paint::TEXT_SIZE * zoom,
+                            style,
+                        ))
                         .layouter(&mut layouter)
                         .frame(false)
                         .margin(eframe::egui::Margin::ZERO)

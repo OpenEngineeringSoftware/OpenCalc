@@ -14,8 +14,8 @@ mod layout;
 mod pages;
 
 use crate::document::{
-    FontStyle, HeaderFooter, PageSetup, PictureSpec, PlotSpec, Point, Region, RegionId, RegionKind,
-    ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
+    Colour, FontStyle, HeaderFooter, PageSetup, PictureSpec, PlotSpec, Point, Region, RegionId,
+    RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
 };
 use crate::registry::{RegistryError, UnitRegistry, UnitSystem};
 use crate::units::UnitDef;
@@ -75,6 +75,11 @@ pub enum Edit {
     SetBorder {
         id: RegionId,
         border: bool,
+    },
+    /// The colour behind a text region's text (none: no colour). Display only.
+    SetFill {
+        id: RegionId,
+        fill: Option<Colour>,
     },
     /// How a math region shows its result. Display only; no value changes.
     SetResultFormat {
@@ -239,6 +244,7 @@ impl Worksheet {
             Edit::SetFontStyle { id, style } => self.set_font_style(*id, *style),
             Edit::SetRuns { id, runs } => self.set_runs(*id, runs),
             Edit::SetBorder { id, border } => self.set_border(*id, *border),
+            Edit::SetFill { id, fill } => self.set_fill(*id, *fill),
             Edit::SetResultFormat { id, format } => self.set_result_format(*id, format),
             Edit::SetText { id, text } => self.set_text(*id, text),
             Edit::SetPlot { id, spec } => self.set_plot(*id, spec),

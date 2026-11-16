@@ -205,6 +205,9 @@ pub struct Region {
     /// Draw a line round the region (on the page and in exports).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub border: bool,
+    /// A colour behind a text region's text (a banner, a heading bar). None: the page shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<super::Colour>,
     /// Styled stretches of a text region (see `rich`); empty for plain text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runs: Vec<super::rich::Run>,

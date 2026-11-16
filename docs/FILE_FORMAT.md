@@ -77,13 +77,15 @@ a `style`, `{ "bold": true, "italic": false }` (both default to false; omitted
 when plain). Any region may be `"locked": true` (default false, omitted when
 unlocked): it cannot be moved, edited or deleted until unlocked. Any region may
 have `"border": true` (default false, omitted when off): a thin line is drawn round
-it on the page and in exports. Any region may
+it on the page and in exports. A text region may have a `"fill"` (a colour as in
+section 3e; omitted when none): a block of colour behind the text, as wide as the region and as
+tall as its text, for a banner or a heading bar. Any region may
 also have a `"label"`, a short name to find it by (the program sets at most 60
 characters; omitted when empty):
 
 | `kind` | JSON | Notes |
 |---|---|---|
-| Math | `{ "Math": { "source": "…", "format": { "notation": "scientific", "decimals": 4, "unit": "mm" } } }` | The expression, as text. `format` is how the result is shown and may be omitted: `notation` is `"general"`, `"scientific"` or `"engineering"`, or omitted to take the worksheet's `results`; `decimals` is 0 to 15, or omitted to take the worksheet's (up to three, with trailing zeros dropped, when it sets none). `unit` is `"m"`, `"mm"`, `"in"`, `"N"` or `"kN"`: show the result in that unit when it is a length or a force of the same kind, otherwise ignored. Display only. A count above 15 is read as 15. |
+| Math | `{ "Math": { "source": "…", "format": { "notation": "scientific", "decimals": 4, "unit": "mm" } } }` | The expression, as text. `format` is how the result is shown and may be omitted: `notation` is `"general"`, `"scientific"` or `"engineering"`, or omitted to take the worksheet's `results`; `decimals` is 0 to 15, or omitted to take the worksheet's (up to three, with trailing zeros dropped, when it sets none). `unit` is `"m"`, `"mm"`, `"in"`, `"N"` or `"kN"`: show the result in that unit when it is a length or a force of the same kind, otherwise ignored; `custom` is any unit expression typed for the region (`"bar"`, `"kJ/kg"`) and wins over `unit`. Display only. A count above 15 is read as 15. |
 | Text | `{ "Text": { "text": "…" } }` | Styled stretches are saved beside it on the region as `runs`; see section 3d. |
 | Area | `{ "Area": { "title": "…" } }` | A titled box. |
 | Plot | `{ "Plot": { "title": "", "x_label": "", "y_label": "", "x": { "source": "…" }, "series": [ { "source": "…" } ], "options": { … }, "styles": [ { … } ] } }` | At most 8 series, at least 1. Titles, labels, `options` and `styles` may be omitted; see section 3a. |
@@ -114,8 +116,9 @@ A text region may have `runs` on the region itself (beside `kind`, like `style`)
 a list of `{ "len": 5, "bold": true, "italic": false, "underline": false, "colour": 2 }`
 (every field but `len` optional and omitted when off). Runs follow one another from
 the first character; `len` counts characters; characters after the last run are
-plain. `colour` is 0 to 7, an index into the text palette (red, blue, green, orange,
-purple, teal, grey, brown). A run adds to the region's own `style` (bold or italic
+plain. `colour` is 0 to 8, an index into the text palette (red, blue, green, orange,
+purple, teal, grey, brown, white) and `size` is a size in points, 6 to 96 (outside is
+brought into range; none is the normal size). A run adds to the region's own `style` (bold or italic
 for all of it). A reader trims runs to the length of the text and drops colours it
 does not know. A text region with no `runs` is exactly a pre-rich-text region.
 

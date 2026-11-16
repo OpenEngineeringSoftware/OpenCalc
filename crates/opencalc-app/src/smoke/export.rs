@@ -294,6 +294,38 @@ fn the_export_commands_need_a_worksheet() {
     let _: Option<PathBuf> = None;
 }
 
+/// Renders the worksheet named by `OPENCALC_RENDER_IN` to PNGs in `OPENCALC_EXPORT_DIR`
+/// (`page-1.png`, ...), to look at by eye.
+#[test]
+#[ignore = "writes files for a human to look at"]
+fn render_a_file() {
+    let dir = std::env::var("OPENCALC_EXPORT_DIR").expect("OPENCALC_EXPORT_DIR");
+    let input = std::env::var("OPENCALC_RENDER_IN").expect("OPENCALC_RENDER_IN");
+    let bytes = opencalc_core::persist::read_limited(std::path::Path::new(&input)).unwrap();
+    let doc = opencalc_core::persist::load_bytes(&bytes)
+        .unwrap()
+        .worksheet;
+    let output = evaluate_all(
+        &doc.math_regions(),
+        &doc.plot_inputs(),
+        &doc.units().unwrap(),
+    );
+    let theme = Theme::palette(PaletteKey::Neutral);
+    let source = Source {
+        doc: &doc,
+        output: &output,
+        theme: &theme,
+    };
+    render_pages(&source, 1.5, |k, image, _| {
+        std::fs::write(
+            format!("{dir}/page-{}.png", k + 1),
+            png_bytes(&image).unwrap(),
+        )
+        .map_err(|e| e.to_string())
+    })
+    .unwrap();
+}
+
 /// Writes the example worksheet as a PNG and a PDF to the folder in
 /// `OPENCALC_EXPORT_DIR`, to look at by eye.
 #[test]

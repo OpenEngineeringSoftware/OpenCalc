@@ -63,6 +63,7 @@ mod tests {
             style: Default::default(),
             locked: false,
             border: false,
+            fill: None,
             runs: Vec::new(),
             label: String::new(),
             z: 0,

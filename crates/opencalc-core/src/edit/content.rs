@@ -3,8 +3,8 @@
 
 use super::{Edit, EditError};
 use crate::document::{
-    adjust_runs, clean_label, normalise_runs, FontStyle, PictureSpec, PlotSpec, Point, RegionId,
-    RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
+    adjust_runs, clean_label, normalise_runs, Colour, FontStyle, PictureSpec, PlotSpec, Point,
+    RegionId, RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
 };
 
 impl Worksheet {
@@ -62,6 +62,20 @@ impl Worksheet {
         let region = self.region_mut(id)?;
         let old = std::mem::replace(&mut region.border, border);
         Ok(Edit::SetBorder { id, border: old })
+    }
+
+    pub(super) fn set_fill(
+        &mut self,
+        id: RegionId,
+        fill: Option<Colour>,
+    ) -> Result<Edit, EditError> {
+        self.unlocked(id)?;
+        let region = self.region_mut(id)?;
+        if !matches!(region.kind, RegionKind::Text { .. }) {
+            return Err(EditError::WrongKind(id));
+        }
+        let old = std::mem::replace(&mut region.fill, fill);
+        Ok(Edit::SetFill { id, fill: old })
     }
 
     pub(super) fn set_result_format(

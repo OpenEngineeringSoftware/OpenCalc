@@ -370,6 +370,7 @@ fn the_style_is_saved_copied_and_drawn() {
                 style,
                 &[],
                 20.0,
+                1.0,
                 eframe::egui::Color32::BLACK,
                 1000.0,
             ))
