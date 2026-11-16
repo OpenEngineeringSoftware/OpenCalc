@@ -227,6 +227,13 @@ pub fn apply_canvas(state: &mut AppState, sheet: usize, cmds: Vec<CanvasCmd>) ->
             }
             CanvasCmd::Seal => state.sheets[sheet].seal(),
             CanvasCmd::OpenMaster(id) => state.sheets[sheet].enter_master(id),
+            CanvasCmd::OpenMasterAt(id, block) => {
+                let open = &mut state.sheets[sheet];
+                open.enter_master(id);
+                if open.master_view == Some(id) {
+                    open.canvas.selection = vec![block];
+                }
+            }
             CanvasCmd::TextCaret(id, at) => {
                 let canvas = &mut state.sheets[sheet].canvas;
                 canvas.text_caret = Some((id, at));

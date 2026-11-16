@@ -62,6 +62,9 @@ pub enum CanvasCmd {
     TextCaret(RegionId, usize),
     /// Open this page master for editing (after the edit that made it, when it is new).
     OpenMaster(opencalc_core::document::MasterId),
+    /// Open this page master for editing with one of its blocks selected: a double click on
+    /// master content on a page.
+    OpenMasterAt(opencalc_core::document::MasterId, RegionId),
     /// Typing on the blank page: make a math region at the insertion point holding
     /// this text, and open it for editing.
     TypeAhead(String),
@@ -204,6 +207,38 @@ struct Scene<'a> {
     origin: Pos2,
 }
 
+/// Master content on a page is not selectable there; a double click on it opens that master
+/// with the block selected, and resting on it says so.
+fn open_master_from_page(
+    ui: &Ui,
+    resp: &egui::Response,
+    scene: &Scene,
+    st: &CanvasUi,
+    pages: usize,
+    cmds: &mut Vec<CanvasCmd>,
+) {
+    let Some(pos) = ui
+        .input(|i| i.pointer.hover_pos())
+        .filter(|p| resp.rect.contains(*p))
+    else {
+        return;
+    };
+    let doc = scene.view.screen_to_doc(pos, scene.origin);
+    // A block of the page itself is above its master.
+    if hit::hit_test(scene.regions, &st.sizes, doc).is_some() {
+        return;
+    }
+    let Some((master, block)) = masters::block_at(scene.env, &st.sizes, pages, doc) else {
+        return;
+    };
+    if resp.double_clicked() {
+        cmds.push(CanvasCmd::OpenMasterAt(master, block));
+    } else if resp.hovered() && st.drag.is_none() {
+        resp.clone()
+            .on_hover_text("Page master: double-click to edit it");
+    }
+}
+
 pub fn show(
     ui: &mut Ui,
     env: &Env,
@@ -238,7 +273,14 @@ pub fn show(
         }
     }
 
-    masters::paint_all(ui, &painter, env, (view, origin, rect), pages);
+    masters::paint_all(
+        ui,
+        &painter,
+        env,
+        (view, origin, rect),
+        pages,
+        &mut st.sizes,
+    );
 
     for r in hit::back_to_front(regions) {
         let screen = view.rect_to_screen(rect_of(r, &st.sizes), origin);
@@ -316,6 +358,7 @@ pub fn show(
     };
     if !on_chip {
         pointer::pointer(ui, &resp, &scene, st, &mut cmds);
+        open_master_from_page(ui, &resp, &scene, st, pages, &mut cmds);
     }
 
     abandon::remove_if_empty(st, regions, &mut cmds);

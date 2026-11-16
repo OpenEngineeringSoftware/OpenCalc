@@ -74,6 +74,7 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
 - Switched off, with the reason on hover: Math, Area, Plot, Table, Matrix, Range, Solve block and
   Program, the page commands, Recalculate, Check, Find and Replace.
 - Copy, cut and paste work on a master (calculations in what is pasted are left out, with a message if that is everything). Pasted blocks keep their styling, fill and border.
+- Master content on a page cannot be selected there. Resting on it shows "Page master: double-click to edit it", and a double click opens that master with the block selected.
 - Find and Replace search the page masters when **Search page masters** is ticked (off by default). A match on a master opens that master; one on a page goes back to the document. Replace all is one undo step either way.
 
 ## 4b. Document data and the calculation note (built)

@@ -304,3 +304,76 @@ fn a_find_match_on_a_master_opens_that_master_and_one_on_a_page_goes_back() {
     assert_eq!(h.sheet().master_view, None, "back on the document");
     assert_eq!(h.sheet().canvas.selection, vec![page_block]);
 }
+
+mod from_a_page {
+    use super::*;
+    use eframe::egui::{Event, Pos2};
+    use opencalc_core::document::Point;
+
+    /// A new worksheet whose pages use a master with one text block at (60, 40), on show.
+    fn with_master() -> (Harness, MasterId, opencalc_core::document::RegionId) {
+        let mut h = Harness::new();
+        h.settle();
+        h.command(CommandId::FileNew);
+        let last = h.app.state.sheets.len() - 1;
+        h.app.state.active = Some(last);
+        let sheet = &mut h.app.state.sheets[last];
+        let (edit, id) = sheet.doc.add_master_edit("Standard").unwrap();
+        sheet.edit(edit);
+        let mut block = sheet.doc.new_region(
+            RegionKind::Text {
+                text: "Rev P01".into(),
+            },
+            Point::new(60.0, 40.0),
+        );
+        block.size.w = 300.0;
+        let block_id = block.id;
+        let edit = sheet.doc.add_to_master_edit(id, vec![block]).unwrap();
+        sheet.edit(edit);
+        let edit = sheet.doc.assign_master_to_all_edit(Some(id)).unwrap();
+        sheet.edit(edit);
+        sheet.seal();
+        h.settle();
+        (h, id, block_id)
+    }
+
+    fn screen_of_block(h: &Harness) -> Pos2 {
+        let sheet = &h.app.state.sheets[h.app.state.sheets.len() - 1];
+        sheet
+            .view
+            .doc_to_screen(Pos2::new(100.0, 52.0), h.app.state.viewport.min)
+    }
+
+    fn double_click(h: &mut Harness, at: Pos2) {
+        h.frame_with(vec![Event::PointerMoved(at)]);
+        for _ in 0..2 {
+            h.frame_with(vec![super::super::press(at)]);
+            h.frame_with(vec![super::super::release(at)]);
+        }
+        h.settle();
+    }
+
+    #[test]
+    fn a_double_click_on_master_content_opens_that_master_with_the_block_selected() {
+        let (mut h, id, block) = with_master();
+        let at = screen_of_block(&h);
+        let sheet = &h.app.state.sheets[h.app.state.sheets.len() - 1];
+        assert_eq!(sheet.master_view, None);
+        double_click(&mut h, at);
+        let sheet = &h.app.state.sheets[h.app.state.sheets.len() - 1];
+        assert_eq!(sheet.master_view, Some(id));
+        assert_eq!(sheet.canvas.selection, vec![block]);
+    }
+
+    #[test]
+    fn a_double_click_on_an_empty_part_of_the_page_does_not() {
+        let (mut h, _, _) = with_master();
+        let sheet = &h.app.state.sheets[h.app.state.sheets.len() - 1];
+        let at = sheet
+            .view
+            .doc_to_screen(Pos2::new(300.0, 500.0), h.app.state.viewport.min);
+        double_click(&mut h, at);
+        let sheet = &h.app.state.sheets[h.app.state.sheets.len() - 1];
+        assert_eq!(sheet.master_view, None);
+    }
+}
