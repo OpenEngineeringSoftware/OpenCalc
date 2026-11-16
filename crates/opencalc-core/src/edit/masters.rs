@@ -2,7 +2,8 @@
 
 use super::{Edit, EditError};
 use crate::document::{
-    clean_master_name, Master, MasterId, Region, RegionId, Worksheet, MAX_MASTERS,
+    clean_master_name, normalise_choices, Master, MasterId, Point, Region, RegionId, RegionKind,
+    Run, RunStyle, Worksheet, MAX_MASTERS,
 };
 
 impl Worksheet {
@@ -43,7 +44,7 @@ impl Worksheet {
             .iter()
             .map(|p| p.filter(|id| ids.contains(id)))
             .collect();
-        let before = std::mem::replace(&mut self.page_masters, trimmed(kept));
+        let before = std::mem::replace(&mut self.page_masters, normalise_choices(kept));
         Ok(Edit::Batch(vec![
             Edit::SetMasters(old),
             Edit::SetPageMasters(before),
@@ -61,7 +62,7 @@ impl Worksheet {
         {
             return Err(EditError::NoSuchMaster(*missing));
         }
-        let old = std::mem::replace(&mut self.page_masters, trimmed(assigned.to_vec()));
+        let old = std::mem::replace(&mut self.page_masters, normalise_choices(assigned.to_vec()));
         Ok(Edit::SetPageMasters(old))
     }
 
@@ -138,7 +139,17 @@ impl Worksheet {
         Ok(Edit::SetMasters(all))
     }
 
-    /// The edit that makes page `page` use master `master` (none: no master).
+    /// The edit that makes every page, including ones that appear later, use `master`
+    /// (none: no master).
+    pub fn assign_master_to_all_edit(&self, master: Option<MasterId>) -> Result<Edit, EditError> {
+        if let Some(id) = master.filter(|id| self.master(*id).is_none()) {
+            return Err(EditError::NoSuchMaster(id));
+        }
+        Ok(Edit::SetPageMasters(vec![master]))
+    }
+
+    /// The edit that makes page `page` use master `master` (none: no master). Only that
+    /// page changes.
     pub fn assign_master_edit(
         &self,
         page: usize,
@@ -147,12 +158,51 @@ impl Worksheet {
         if let Some(id) = master.filter(|id| self.master(*id).is_none()) {
             return Err(EditError::NoSuchMaster(id));
         }
-        let mut all = self.page_masters.clone();
-        if all.len() <= page {
-            all.resize(page + 1, None);
-        }
+        // Spelt out for every page up to one past this, so the pages after it keep what
+        // they used and only this page changes.
+        let mut all: Vec<Option<MasterId>> =
+            (0..=page + 1).map(|p| self.master_choice(p)).collect();
+        all.extend(self.page_masters.iter().skip(page + 2));
         all[page] = master;
         Ok(Edit::SetPageMasters(all))
+    }
+
+    /// Give the worksheet the master a new one starts with, used by every page: "Standard",
+    /// a small grey "Page 1 of 3" centred in the bottom margin. Its position follows the page
+    /// setup as it is now.
+    pub fn add_standard_master(&mut self) {
+        const WIDTH: f32 = 110.0;
+        let text = "Page {page} of {pages}";
+        let (page_w, page_h) = self.page.size();
+        let Ok((edit, id)) = self.add_master_edit("Standard") else {
+            return;
+        };
+        let _ = self.apply(edit);
+        let at = Point::new(
+            (page_w - WIDTH) / 2.0,
+            page_h - self.page.margin() / 2.0 - 8.0,
+        );
+        let mut footer = self.new_region(
+            RegionKind::Text {
+                text: text.to_owned(),
+            },
+            at,
+        );
+        footer.size.w = WIDTH;
+        footer.runs = vec![Run {
+            len: text.chars().count() as u32,
+            style: RunStyle {
+                colour: Some(6),
+                size: Some(9),
+                ..RunStyle::default()
+            },
+        }];
+        if let Ok(edit) = self.add_to_master_edit(id, vec![footer]) {
+            let _ = self.apply(edit);
+        }
+        if let Ok(edit) = self.assign_master_to_all_edit(Some(id)) {
+            let _ = self.apply(edit);
+        }
     }
 
     /// The choices after pages change places. `place` says where old page `p` goes
@@ -165,7 +215,7 @@ impl Worksheet {
         place: impl Fn(usize) -> Option<usize>,
         fill: impl Fn(usize) -> Option<MasterId>,
     ) -> Vec<Option<MasterId>> {
-        let old = |p: usize| self.page_masters.get(p).copied().flatten();
+        let old = |p: usize| self.master_choice(p);
         let mut next: Vec<Option<MasterId>> = vec![None; new_total];
         let mut covered = vec![false; new_total];
         for p in 0..total {
@@ -179,14 +229,6 @@ impl Worksheet {
                 *slot = fill(q);
             }
         }
-        trimmed(next)
+        normalise_choices(next)
     }
-}
-
-/// Without the pages at the end that use no master: they are the same as none.
-fn trimmed(mut list: Vec<Option<MasterId>>) -> Vec<Option<MasterId>> {
-    while list.last().is_some_and(Option::is_none) {
-        list.pop();
-    }
-    list
 }

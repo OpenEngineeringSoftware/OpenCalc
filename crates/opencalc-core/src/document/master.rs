@@ -51,6 +51,25 @@ impl Master {
     }
 }
 
+/// The master choices of the pages in their shortest form. Pages past the end of the list
+/// use the last choice, so a choice the same as the one before it, at the end, says nothing,
+/// and a list that only says "none" is empty.
+pub fn normalise_choices(mut list: Vec<Option<MasterId>>) -> Vec<Option<MasterId>> {
+    while list.len() >= 2 && list[list.len() - 1] == list[list.len() - 2] {
+        list.pop();
+    }
+    if list == [None] {
+        list.clear();
+    }
+    list
+}
+
+/// The master page `page` (from 0) uses, given the recorded choices: the page's own, or the
+/// last one for pages past the end of the list.
+pub fn choice_for_page(list: &[Option<MasterId>], page: usize) -> Option<MasterId> {
+    list.get(page).or_else(|| list.last()).copied().flatten()
+}
+
 /// A name with no stray spaces or line breaks, at most [`MAX_MASTER_NAME`] characters, and
 /// never empty.
 pub fn clean_name(name: &str) -> String {
@@ -69,6 +88,18 @@ pub fn clean_name(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_choices_are_kept_short_and_say_the_same_thing() {
+        let a = Some(MasterId(1));
+        let b = Some(MasterId(2));
+        assert_eq!(normalise_choices(vec![a, a, a]), [a]);
+        assert_eq!(normalise_choices(vec![a, None, None]), [a, None]);
+        assert_eq!(normalise_choices(vec![None, None]), []);
+        assert_eq!(normalise_choices(vec![None, a]), [None, a]);
+        assert_eq!(normalise_choices(vec![b, a, b, b]), [b, a, b]);
+        assert_eq!(normalise_choices(vec![]), []);
+    }
 
     #[test]
     fn names_are_cleaned_and_never_empty() {

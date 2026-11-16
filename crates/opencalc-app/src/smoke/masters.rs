@@ -175,3 +175,18 @@ fn a_master_added_from_the_pages_tab_opens_for_editing_after_it_exists() {
     );
     assert_eq!(h.sheet().master_view, Some(id));
 }
+
+#[test]
+fn a_new_worksheet_starts_with_the_standard_master_on_every_page_and_is_not_modified() {
+    let mut h = Harness::new();
+    h.settle();
+    h.command(CommandId::FileNew);
+    h.settle();
+    let sheet = h.sheet();
+    assert_eq!(sheet.doc.masters().len(), 1);
+    assert_eq!(sheet.doc.master_of_page(0).unwrap().name, "Standard");
+    assert_eq!(sheet.doc.master_of_page(9).unwrap().name, "Standard");
+    assert!(sheet.doc.regions().is_empty(), "nothing on the page");
+    assert!(!sheet.dirty(), "a new worksheet has nothing to save");
+    assert!(!sheet.can_undo(), "and nothing to undo");
+}

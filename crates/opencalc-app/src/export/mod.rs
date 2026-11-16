@@ -120,7 +120,6 @@ pub fn render_pages(
         theme: source.theme,
         paper: &paper,
         page: setup,
-        headers: doc.headers(),
         min_pages: doc.pages(),
         refs: None,
         title: doc.title(),
@@ -175,7 +174,6 @@ pub fn render_pages(
             let whole = Rect::from_min_size(pos2(0.0, 0.0), vec2(w, h));
             page::paint_paper(&painter, whole, 1.0, &setup, true);
             crate::canvas::masters::paint_page(ui, &painter, &env, k, (whole, 1.0));
-            page::header_footer(&painter, whole, 1.0, &setup, &env, k, count);
             for r in crate::canvas::hit::back_to_front(doc.regions()) {
                 if !rect_of(r, &sizes).intersects(page_rect) {
                     continue;

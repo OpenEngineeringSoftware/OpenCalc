@@ -13,8 +13,7 @@ pub struct Env<'a> {
     /// The palette of what is drawn on a page (see `Theme::paper`).
     pub paper: &'a Theme,
     pub page: PageSetup,
-    /// Header and footer text, and the title its `{title}` field shows.
-    pub headers: &'a opencalc_core::document::HeaderFooter,
+    /// The worksheet's title, which a `{title}` field shows.
     pub title: &'a str,
     /// The least number of pages the worksheet keeps.
     pub min_pages: usize,

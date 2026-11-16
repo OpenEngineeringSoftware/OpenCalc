@@ -26,9 +26,12 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
    panel in this version.
 4. **No page-level override.** [decision] A master item cannot be changed on one page. Add it
    only if people ask.
-5. **A new page uses the master of the page before it,** so adding calculation pages keeps
+5. **Pages past the last recorded choice repeat it.** [decision] A master chosen for the only
+   recorded page is on every page, including pages that appear because the content reaches further
+   down. Choosing a master for one page changes only that page; "Use for all pages" sets them all.
+6. **A new page uses the master of the page before it,** so adding calculation pages keeps
    the look. Moving or removing a page moves the choices with it.
-6. On a page, master content is behind the page's own, cannot be selected there, prints
+7. On a page, master content is behind the page's own, cannot be selected there, prints
    underneath, and shows in Draft and Render view alike.
 
 ## 3. Model (built, stage 1)
@@ -55,7 +58,7 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
 | 1 | Core model, edits, page operations, file format, tests | **Done** (2026-11-16) |
 | 2 | Draw masters: behind each page in Draft and Render view and in PNG and PDF export; `{page}`, `{pages}`, `{title}` in text; the page's number reaches the painter | **Done** (2026-11-16). The old header and footer still draw too, until stage 4. A master cannot be edited from the app yet (stage 3). |
 | 3 | Pages panel: a Master drop-down per page; a Masters list with add, rename, delete; Edit master switches the canvas to the master with a clear banner | **Done** (2026-11-16). Paste is switched off while a master is open. |
-| 4 | Retire headers and footers: remove `HeaderFooter`, `SetHeaders`, the header editor and the Page setup controls; a worksheet starts with a "Standard" master holding a page-number footer | Not done |
+| 4 | Retire headers and footers: remove `HeaderFooter`, `SetHeaders`, the header editor and the Page setup controls; a worksheet starts with a "Standard" master holding a page-number footer | **Done** (2026-11-16). New blank worksheets start with Standard ("Page n of m", small and grey, centred in the bottom margin) on every page. Opened files are not given one. |
 | 5 | `.ocalct` carries its masters; File > New from template | Not done |
 
 ## 4a. Editing a master (built, stage 3)

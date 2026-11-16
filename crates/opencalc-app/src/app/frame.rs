@@ -153,7 +153,6 @@ impl App {
         let found = self.state.found();
         let state = &mut self.state;
         let paper = crate::theme::Theme::paper();
-        let headers = state.sheets[sheet].doc.headers().clone();
         let defaults = state.sheets[sheet].doc.result_defaults().clone();
         let masters = state.sheets[sheet].doc.masters().to_vec();
         let page_masters = state.sheets[sheet].doc.page_masters().to_vec();
@@ -167,7 +166,6 @@ impl App {
             theme: &state.theme,
             paper: &paper,
             page: state.sheets[sheet].doc.page(),
-            headers: &headers,
             min_pages: state.sheets[sheet].doc.pages(),
             refs: refs.as_ref(),
             title: &title,

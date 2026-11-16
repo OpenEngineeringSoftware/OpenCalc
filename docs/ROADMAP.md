@@ -100,7 +100,7 @@ the decisions in `DATA_IO.md` section 7.
 
 Design for the items still open: `DOCUMENT_FEATURES.md` (decisions A to E).
 
-- [x] Headers and footers (first page and following pages): left, centre and right text with `{page}`, `{pages}`, `{title}` fields, edited in Page setup; drawn on the page and in PNG and PDF exports. No date field, on purpose.
+- [x] Headers and footers (replaced by page masters on 2026-11-16; see 3c) (first page and following pages): left, centre and right text with `{page}`, `{pages}`, `{title}` fields, edited in Page setup; drawn on the page and in PNG and PDF exports. No date field, on purpose.
 - [x] Page background styles: plain, grid, lines, dots; paper tints; left out of exports unless ticked.
 - [x] Global definitions `≡`: satisfied by design (every definition is already global); `≡` is accepted as `:=`. Cross-worksheet references stay out of scope.
 - [x] Rich text in text regions: bold, italic, underline and 8 colours on marked characters or the whole text (`runs` on the region, `Edit::SetRuns`); real Inter Italic and Bold Italic bundled (TD-24 resolved). Out: font families and sizes, lists, links.
@@ -170,7 +170,7 @@ Each phase lands on its own branch.
 - [ ] 2. Variable registry, document properties, field resolver, Variables panel, recall rules.
   - [x] 2a. Values in text (2026-11-16): `{name}`, `{name:2}`, `{name:kW}` in a text block show the live value of a variable (`FILE_FORMAT.md` 3d-1). No registry: the name is the variable's own name. Draft view tints values and flags undefined names; `check` and the Problems tab warn; the Text panel's Insert value lists the worksheet's names. Not done: headers and footers, table cells and plot titles still take only their own tokens; a worksheet-defined unit (`scmh`) cannot be named in the format (TD-11); click-to-jump and the reference marks do not yet include text blocks; document properties and built-ins (`{date}`).
 - [x] 3a. Pages (2026-11-15): add a page after the one in view, move it up or down, remove it, from the Page group of the ribbon and the buttons of the Pages tab; each is one undo step and the blocks go with their page. Draft and Render view (one toggle: Draft has the working feedback, Render is the page as the export prints it); Properties panel for the worksheet; left dock with Pages, Find and Functions. Section breaks (a blue line with a name and its own headers) were built on 2026-11-14 and taken out again: too much machinery for what pages need.
-- [ ] 3c. Page masters (`PAGE_MASTERS.md`): they own headers and footers. Stage 1, the model, edits and file format, stage 2, drawing them behind the pages (window and export) with `{page}`, `{pages}` and `{title}`, and stage 3, the Pages panel and the master editing view, are done (2026-11-16); retiring header setup and templates carrying masters are not.
+- [ ] 3c. Page masters (`PAGE_MASTERS.md`): they own headers and footers. Stage 1, the model, edits and file format, stage 2, drawing them behind the pages (window and export) with `{page}`, `{pages}` and `{title}`, stage 3, the Pages panel and the master editing view, and stage 4, retiring the header and footer setup (new worksheets start with a Standard master), are done (2026-11-16); templates carrying masters are not.
 - [ ] 3b. The Document / Template views, layout templates; (Draft and Render views are done).
 - [ ] 4. Scoped evaluation, driver table, Repeating sections, instance stepper.
 - [ ] 5. Collections and fan-in (`result.max`, `max_at`), failed-instance handling.

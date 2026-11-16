@@ -7,8 +7,7 @@
 
 use eframe::egui::{self, Pos2, RawInput, Rect};
 
-use opencalc_core::document::{HeaderFooter, Point, RegionKind};
-use opencalc_core::edit::Edit;
+use opencalc_core::document::{Point, RegionKind};
 
 use super::Harness;
 use crate::commands::CommandId;
@@ -57,13 +56,6 @@ fn window_pictures() {
     save(&dir, "1-start", &capture(&mut h));
     h.command(CommandId::DocPageSetup);
     save(&dir, "2-worksheet", &capture(&mut h));
-    // Headers with a different first page, to see the longest the panel gets.
-    h.app.state.sheets[0].edit(Edit::SetHeaders(Box::new(HeaderFooter {
-        different_first: true,
-        ..HeaderFooter::default()
-    })));
-    h.settle();
-    save(&dir, "3-worksheet-headers", &capture(&mut h));
     let kinds = [
         ("plot", RegionKind::plot()),
         ("table", RegionKind::table()),
@@ -319,4 +311,21 @@ fn master_pictures() {
         vec![crate::canvas::CanvasCmd::OpenMaster(id)],
     );
     save(&dir, "51-master-editing", &capture(&mut h));
+}
+
+/// A new blank worksheet: the Standard master and the Pages tab.
+#[test]
+#[ignore]
+fn new_sheet_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.command(CommandId::FileNew);
+    h.app.state.dock_open = true;
+    h.command(CommandId::ViewZoomFit);
+    save(&dir, "60-new-sheet", &capture(&mut h));
 }

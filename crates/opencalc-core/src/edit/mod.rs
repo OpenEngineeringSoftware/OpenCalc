@@ -16,9 +16,8 @@ mod pages;
 mod regions;
 
 use crate::document::{
-    Colour, FontStyle, HeaderFooter, Master, MasterId, PageSetup, PictureSpec, PlotSpec, Point,
-    Region, RegionId, RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
-    MAX_MASTERS,
+    Colour, FontStyle, Master, MasterId, PageSetup, PictureSpec, PlotSpec, Point, Region, RegionId,
+    RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet, MAX_MASTERS,
 };
 use crate::registry::{RegistryError, UnitRegistry, UnitSystem};
 use crate::units::UnitDef;
@@ -139,8 +138,6 @@ pub enum Edit {
     /// Change the paper size, orientation or margins. Moves nothing; it only
     /// changes where page edges fall.
     SetPageSetup(PageSetup),
-    /// Replace the header and footer text. Display only.
-    SetHeaders(Box<HeaderFooter>),
     /// The notation and decimals results are shown with unless a math region says otherwise.
     /// Display only; only those two parts of the format are kept.
     SetResultDefaults(ResultFormat),
@@ -272,10 +269,6 @@ impl Worksheet {
             Edit::SetRegionBox { id, pos, size } => self.set_region_box(*id, *pos, *size),
             Edit::SetMasters(masters) => self.set_masters(masters),
             Edit::SetPageMasters(assigned) => self.set_page_masters(assigned),
-            Edit::SetHeaders(h) => Ok(Edit::SetHeaders(Box::new(std::mem::replace(
-                &mut self.headers,
-                h.sanitised(),
-            )))),
             Edit::SetPages(n) => Ok(Edit::SetPages(std::mem::replace(
                 &mut self.pages,
                 (*n).clamp(1, crate::document::MAX_PAGES),

@@ -6,7 +6,6 @@
 mod colour;
 mod field;
 mod geometry;
-mod header;
 mod master;
 mod order;
 mod page;
@@ -28,8 +27,10 @@ pub use colour::{
 };
 pub use field::{fields as text_fields, Field, BUILTIN_FIELDS};
 pub use geometry::{Point, Size};
-pub use header::{expand as expand_page_text, HeaderFooter, PageText, MAX_HEADER_CHARS};
-pub use master::{clean_name as clean_master_name, Master, MasterId, MAX_MASTERS, MAX_MASTER_NAME};
+pub use master::{
+    choice_for_page as master_choice_for_page, clean_name as clean_master_name, normalise_choices,
+    Master, MasterId, MAX_MASTERS, MAX_MASTER_NAME,
+};
 pub use order::Arrange;
 pub use page::{
     Background, PageSetup, PaperSize, Tint, MARGIN_RANGE_MM, PATTERN_SPACING, UNITS_PER_MM,
@@ -83,13 +84,10 @@ pub struct Worksheet {
     /// Paper size, orientation and margins the regions are laid out on.
     #[serde(default)]
     pub(crate) page: PageSetup,
-    /// Text printed in the top and bottom margins of each page.
-    #[serde(default, skip_serializing_if = "HeaderFooter::is_default")]
-    pub(crate) headers: HeaderFooter,
     /// The page masters, in the order the person keeps them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) masters: Vec<Master>,
-    /// The master each page uses, by page number from 0; pages past the end use none.
+    /// The master each page uses, by page number from 0; pages past the end use the last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) page_masters: Vec<Option<MasterId>>,
     /// The least number of pages: blank pages stay. Content that reaches further down
@@ -117,7 +115,6 @@ impl PartialEq for Worksheet {
             && self.regions == other.regions
             && self.unit_system == other.unit_system
             && self.page == other.page
-            && self.headers == other.headers
             && self.masters == other.masters
             && self.page_masters == other.page_masters
             && self.results == other.results
@@ -135,7 +132,6 @@ impl Worksheet {
             unit_system: UnitSystem::default(),
             custom_units: Vec::new(),
             page: PageSetup::default(),
-            headers: HeaderFooter::default(),
             masters: Vec::new(),
             page_masters: Vec::new(),
             pages: 1,
@@ -151,10 +147,6 @@ impl Worksheet {
 
     pub fn page(&self) -> PageSetup {
         self.page
-    }
-
-    pub fn headers(&self) -> &HeaderFooter {
-        &self.headers
     }
 
     /// The notation and decimals results are shown with unless a region sets its own.
@@ -209,13 +201,19 @@ impl Worksheet {
             .map(|m| m.id)
     }
 
-    /// The master page `page` (from 0) uses, if any.
-    pub fn master_of_page(&self, page: usize) -> Option<&Master> {
-        let id = self.page_masters.get(page).copied().flatten()?;
-        self.master(id)
+    /// The master number page `page` (from 0) uses, if any. Pages past the end of the list
+    /// use the last choice in it, so a master chosen for the first page of a worksheet is on
+    /// every page, including pages that appear because the content reaches further down.
+    pub fn master_choice(&self, page: usize) -> Option<MasterId> {
+        master_choice_for_page(&self.page_masters, page)
     }
 
-    /// The masters of the pages, by page number; pages past the end have none.
+    /// The master page `page` (from 0) uses, if any.
+    pub fn master_of_page(&self, page: usize) -> Option<&Master> {
+        self.master(self.master_choice(page)?)
+    }
+
+    /// The choices recorded, from page 0; pages past the end repeat the last one.
     pub fn page_masters(&self) -> &[Option<MasterId>] {
         &self.page_masters
     }

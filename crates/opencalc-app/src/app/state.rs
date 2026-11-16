@@ -182,6 +182,7 @@ impl AppState {
         // A setting the worksheet already has is not an edit; the rest cannot fail.
         let _ = doc.apply(opencalc_core::edit::Edit::SetUnitSystem(s.units));
         let _ = doc.apply(opencalc_core::edit::Edit::SetPageSetup(s.page));
+        doc.add_standard_master();
         let mut sheet = OpenSheet::from_doc(doc);
         sheet.set_grid(s.grid);
         sheet

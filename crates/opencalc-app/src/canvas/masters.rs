@@ -12,11 +12,7 @@ use super::{hit, page, paint, CanvasView, Env};
 /// drawn at `zoom`. Does nothing for a page that uses no master.
 pub fn paint_page(ui: &Ui, painter: &Painter, env: &Env, k: usize, on: (Rect, f32)) {
     let (page, zoom) = on;
-    let Some(master) = env
-        .page_masters
-        .get(k)
-        .copied()
-        .flatten()
+    let Some(master) = opencalc_core::document::master_choice_for_page(env.page_masters, k)
         .and_then(|id| env.masters.iter().find(|m| m.id == id))
     else {
         return;

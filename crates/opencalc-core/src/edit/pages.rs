@@ -19,9 +19,7 @@ impl Worksheet {
         }
         let moves = self.page_moves(total, |p| if p >= at { p + 1 } else { p });
         // The new page uses the master of the page before it.
-        let before = at
-            .checked_sub(1)
-            .and_then(|p| self.page_masters.get(p).copied().flatten());
+        let before = at.checked_sub(1).and_then(|p| self.master_choice(p));
         let masters = self.masters_after(
             total,
             total + 1,

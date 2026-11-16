@@ -217,9 +217,7 @@ fn drop_unknown_page_masters(ws: &mut Worksheet, repairs: &mut Vec<Repair>) {
             repairs.push(Repair::PageMasterDropped(page));
         }
     }
-    while ws.page_masters.last().is_some_and(Option::is_none) {
-        ws.page_masters.pop();
-    }
+    ws.page_masters = crate::document::normalise_choices(std::mem::take(&mut ws.page_masters));
 }
 
 /// Check `ws`, repairing what can be repaired. Returns the repairs made.
@@ -248,16 +246,6 @@ pub fn check(ws: &mut Worksheet) -> Result<Vec<Repair>, LoadError> {
         });
     }
     too_long("the title", &ws.title)?;
-    for t in [
-        &ws.headers.header,
-        &ws.headers.footer,
-        &ws.headers.first_header,
-        &ws.headers.first_footer,
-    ] {
-        for s in [&t.left, &t.centre, &t.right] {
-            too_long("header or footer text", s)?;
-        }
-    }
     ws.pages = ws.pages();
     if ws.masters.len() > MAX_MASTERS {
         return Err(LoadError::TooMany {
@@ -343,8 +331,8 @@ mod master_tests {
         assert!(repairs.contains(&Repair::PageMasterDropped(3)));
         assert_eq!(
             w.page_masters().len(),
-            1,
-            "pages at the end with none are dropped"
+            2,
+            "the first page uses A and the ones after it none, said once"
         );
         assert!(w.next_id > 5, "a block on a master counts when numbering");
     }

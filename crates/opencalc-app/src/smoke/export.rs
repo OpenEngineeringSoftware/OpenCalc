@@ -591,4 +591,15 @@ mod fields {
         // a block of the page itself is on the page its top is on
         assert!(pages[0].contains("Body 1/3"), "{}", pages[0]);
     }
+
+    #[test]
+    fn a_new_worksheet_prints_its_page_number_from_the_standard_master_on_every_page() {
+        let mut doc = Worksheet::new("t");
+        doc.add_standard_master();
+        doc.apply(Edit::SetPages(2)).unwrap();
+        let pages = per_page(&doc);
+        assert_eq!(pages.len(), 2);
+        assert!(pages[0].contains("Page 1 of 2"), "{}", pages[0]);
+        assert!(pages[1].contains("Page 2 of 2"), "{}", pages[1]);
+    }
 }

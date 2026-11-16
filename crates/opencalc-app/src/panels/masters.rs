@@ -57,6 +57,16 @@ pub fn choice(ui: &mut Ui, state: &AppState, page: usize, out: &mut Vec<CanvasCm
             out.push(CanvasCmd::Seal);
         }
     }
+    if ui
+        .small_button("Use for all pages")
+        .on_hover_text("Every page, including pages added later, uses this master")
+        .clicked()
+    {
+        if let Ok(edit) = doc.assign_master_to_all_edit(current) {
+            out.push(CanvasCmd::Edit(edit));
+            out.push(CanvasCmd::Seal);
+        }
+    }
     ui.add_space(8.0);
     list(ui, state, out);
 }

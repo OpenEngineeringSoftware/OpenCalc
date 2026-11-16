@@ -13,7 +13,6 @@ pub mod dock;
 pub mod document_panel;
 pub mod find;
 pub mod functions;
-pub mod header_editor;
 pub mod home;
 pub mod label;
 pub mod labels;

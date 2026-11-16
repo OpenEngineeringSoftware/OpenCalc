@@ -67,7 +67,6 @@ suit version control. A reader must not rely on that.
 | `unit_system` | `"Si"` (default), `"Uscs"` or `"Cgs"`. Which units results are shown in. Display only: values are always computed in SI. |
 | `custom_units` | Units the worksheet defines (default none). See section 5. |
 | `page` | Paper, orientation and margin (default A4, portrait, 20 mm). See section 6. |
-| `headers` | Text for the top and bottom margins (default none; omitted when blank). See section 6a. |
 | `pages` | The least number of pages (default 1; omitted when 1). See section 6b. |
 | `results` | How results are shown unless a math region says otherwise: `{ "notation": "scientific", "decimals": 2 }`, either part may be omitted (plain numbers, up to three decimals). Omitted when nothing is set. Display only. |
 
@@ -280,12 +279,10 @@ has its default value. Exports are plain white unless `print_background` is true
 
 ### 6a. Headers and footers
 
-`headers` holds `header` and `footer`, each with `left`, `centre` and `right` text
-(any may be omitted), and `different_first` (default false) with `first_header` and
-`first_footer` for page 1. Text may hold the fields `{page}`, `{pages}` and `{title}`,
-filled in when a page is drawn or exported; other braces stay as typed. Each piece is
-at most 120 characters. They are printed in the margins, so a margin under about
-7 mm shows none. There is deliberately no date field.
+There are none: text printed on every page lives on a page master (6c). A footer is a text block on
+the master holding `{page}` and `{pages}`; a different first page is page 1 using another master. A
+file that still has a `headers` entry opens, and the entry is ignored. There is deliberately no date
+field.
 
 ### 6b. Pages
 
@@ -300,7 +297,9 @@ blocks further down make more. Adding, moving and removing a page changes the bl
 
 `masters` is a list of `{ "id": 1, "name": "Standard", "regions": [ ... ] }` (omitted when
 empty), and `page_masters` a list with one entry per page from the first: a master's `id`, or
-`null` for none (omitted when empty; pages past the end use none). A master's `regions` are
+`null` for none (omitted when empty). Pages past the end of the list use its last entry, so a list
+with one master `id` puts it on every page, including pages that only exist because content reaches
+that far; a list is written as short as it can be. A master's `regions` are
 ordinary blocks, but only text, shapes and pictures; their positions are measured from the page's
 top left corner. Block numbers are shared with the pages' own, so a number is never used twice. At
 most 64 masters. A master with a calculation on it, a repeated number, or too many masters

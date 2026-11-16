@@ -57,8 +57,8 @@ fn a_page_uses_a_master_and_removing_the_master_frees_the_page_and_undo_restores
     assert!(w.master_of_page(2).is_none());
     assert_eq!(
         w.page_masters(),
-        [Some(a)],
-        "trailing pages with none are dropped"
+        [Some(a), None],
+        "the first page uses A and the ones after it none, said once"
     );
     assert!(h.undo(&mut w).unwrap());
     assert_eq!(w.master_of_page(2).unwrap().id, b);
@@ -154,16 +154,16 @@ fn the_choices_move_with_their_pages() {
     // moving page 3 to the front takes its master along
     let edit = w.move_page_edit(3, 0, 4).unwrap();
     h.apply(&mut w, edit).unwrap();
-    assert_eq!(w.page_masters(), [Some(b), Some(a), Some(a)]);
+    assert_eq!(w.page_masters(), [Some(b), Some(a), Some(a), None]);
     // removing the first page drops its choice and shifts the rest up
     let edit = w.remove_page_edit(0, 4).unwrap();
     h.apply(&mut w, edit).unwrap();
-    assert_eq!(w.page_masters(), [Some(a), Some(a)]);
+    assert_eq!(w.page_masters(), [Some(a), Some(a), None]);
     // and each of these is one undo step
     for _ in 0..3 {
         assert!(h.undo(&mut w).unwrap());
     }
-    assert_eq!(w.page_masters(), [Some(a), None, Some(b)]);
+    assert_eq!(w.page_masters(), [Some(a), None, Some(b), None]);
 }
 
 #[test]
@@ -188,4 +188,54 @@ fn masters_and_choices_are_saved() {
         .0 > id.0
     );
     let _ = a;
+}
+
+#[test]
+fn pages_past_the_last_choice_use_it_so_a_footer_is_on_every_page() {
+    let (mut w, mut h, a, b) = sheet();
+    // a master for one page only leaves the others as they were
+    assign(&mut w, &mut h, 0, Some(a));
+    assert_eq!(w.page_masters(), [Some(a), None]);
+    assert!(w.master_of_page(1).is_none());
+    // for every page: one entry says it
+    let edit = w.assign_master_to_all_edit(Some(a)).unwrap();
+    h.apply(&mut w, edit).unwrap();
+    assert_eq!(w.page_masters(), [Some(a)]);
+    // page 1 and 7, which only exist because content reaches that far, use A too
+    for page in [0, 1, 7] {
+        assert_eq!(w.master_of_page(page).unwrap().id, a);
+    }
+    // a different master for the first page only: the others keep A
+    assign(&mut w, &mut h, 0, Some(b));
+    assert_eq!(w.page_masters(), [Some(b), Some(a)]);
+    assert_eq!(w.master_of_page(5).unwrap().id, a);
+    // one page with none in the middle: only that page
+    assign(&mut w, &mut h, 3, None);
+    assert!(w.master_of_page(3).is_none());
+    assert_eq!(w.master_of_page(4).unwrap().id, a);
+    assert_eq!(w.master_of_page(2).unwrap().id, a);
+    // choosing what a page already has changes nothing
+    let before = w.page_masters().to_vec();
+    assign(&mut w, &mut h, 2, Some(a));
+    assert_eq!(w.page_masters(), before);
+}
+
+#[test]
+fn a_new_worksheet_can_start_with_a_standard_master_on_every_page_and_it_is_saved() {
+    let mut w = Worksheet::new("t");
+    w.add_standard_master();
+    assert_eq!(w.masters().len(), 1);
+    assert_eq!(w.masters()[0].name, "Standard");
+    for page in [0, 1, 40] {
+        assert_eq!(w.master_of_page(page).unwrap().name, "Standard");
+    }
+    // the page number sits in the bottom margin, between the sides
+    let footer = &w.masters()[0].regions[0];
+    let (page_w, page_h) = w.page().size();
+    assert!(footer.pos.y > page_h - w.page().margin() && footer.pos.y < page_h);
+    assert!((footer.pos.x + footer.size.w / 2.0 - page_w / 2.0).abs() < 1.0);
+    assert!(matches!(&footer.kind, RegionKind::Text { text } if text.contains("{page}")));
+    assert!(w.regions().is_empty(), "nothing on the page itself");
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    assert_eq!(back, w);
 }

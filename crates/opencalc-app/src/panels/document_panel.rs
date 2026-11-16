@@ -1,19 +1,17 @@
 //! The worksheet view of the Properties panel: paper, margins, background, units and
 //! the header and footer. It is what the panel shows when nothing is selected, and
 //! what the ribbon's Page setup button brings up. Every control pushes a command or
-//! an edit; the document changes through `SetPageSetup`, `SetHeaders` and the unit
+//! an edit; the document changes through `SetPageSetup` and the unit
 //! commands.
 
 use eframe::egui::{self, RichText, Ui};
 use opencalc_core::document::{
-    Background, HeaderFooter, Notation, PageSetup, PaperSize, ResultFormat, Tint, MARGIN_RANGE_MM,
-    MAX_DECIMALS,
+    Background, Notation, PageSetup, PaperSize, ResultFormat, Tint, MARGIN_RANGE_MM, MAX_DECIMALS,
 };
 use opencalc_core::edit::Edit;
 use opencalc_core::registry::UnitSystem;
 
 use super::controls::combo;
-use super::header_editor::headers;
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
@@ -101,10 +99,6 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, edits: &mu
     {
         cmds.push(CommandId::UnitsManage);
     }
-
-    ui.add_space(10.0);
-    let own = |h: HeaderFooter| Edit::SetHeaders(Box::new(h));
-    headers(ui, state, "hf", sheet.doc.headers(), &own, edits);
 }
 
 fn heading(ui: &mut Ui, state: &AppState, text: &str) {
