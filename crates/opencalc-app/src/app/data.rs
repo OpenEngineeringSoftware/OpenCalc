@@ -10,8 +10,8 @@ use opencalc_core::persist::write_atomic;
 
 use super::App;
 use crate::canvas::CanvasCmd;
-use crate::panels::picture_window::selected_picture;
-use crate::panels::table_window::selected_table;
+use crate::panels::ribbon_host::picture::selected_picture;
+use crate::panels::ribbon_host::table::selected_table;
 
 impl App {
     fn selected_table_copy(&self) -> Option<(RegionId, TableSpec)> {

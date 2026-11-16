@@ -45,13 +45,14 @@ mod pictures;
 mod plot_view;
 mod plots;
 mod problems;
-mod properties;
 mod recent;
 mod references;
 mod render;
+mod ribbon_context;
 mod rich_text;
 mod shapes;
 mod shots;
+mod shots_ribbon;
 mod tables;
 mod templates;
 mod text_edit;
@@ -346,14 +347,14 @@ fn inserting_each_region_type_adds_and_selects_it() {
 }
 
 #[test]
-fn the_real_app_opens_one_blank_untitled_worksheet_with_both_side_panels() {
+fn the_real_app_opens_one_blank_untitled_worksheet_with_the_navigation_pane() {
     let ctx = egui::Context::default();
     // The way main.rs builds it: a state, handed to `with_state`.
     let app = App::with_state(ctx, crate::app::AppState::new(PaletteKey::Neutral));
     assert_eq!(app.state.sheets.len(), 1);
     assert_eq!(app.state.sheets[0].title(), "Untitled");
     assert!(app.state.sheets[0].doc.regions().is_empty());
-    assert!(app.state.dock_open && app.state.properties_open);
+    assert!(app.state.dock_open && !app.state.problems_open);
     assert_eq!(app.state.dock_tab, crate::commands::DockTab::Pages);
     assert!(
         !app.state.show_functions(),
@@ -390,7 +391,7 @@ fn the_functions_window_opens_and_stays_within_its_width() {
 
 #[test]
 fn the_plot_window_appears_only_while_a_plot_is_selected() {
-    use crate::panels::plot_window::selected_plot;
+    use crate::panels::ribbon_host::plot::selected_plot;
     let mut h = Harness::new();
     h.settle();
     assert!(selected_plot(&h.app.state).is_none());
@@ -857,13 +858,52 @@ fn the_ribbon_has_the_same_height_on_every_tab() {
     };
     let first = height(&h);
     for tab in 0..h.app.ribbon.tabs.len() {
+        // A contextual tab is drawn with its kind of block selected, so its controls show.
+        use crate::ribbon::Context;
+        let long = "a description long enough to wrap onto more lines than the box has room for";
+        let kind = match h.app.ribbon.tabs[tab].context {
+            Some(Context::Math) => Some(RegionKind::math("zz := 1")),
+            Some(Context::Text) => Some(RegionKind::Text { text: long.into() }),
+            Some(Context::Shape) => {
+                Some(RegionKind::shape(opencalc_core::document::ShapeKind::Line))
+            }
+            Some(Context::Plot) => Some(RegionKind::plot()),
+            Some(Context::Table) => Some(RegionKind::table()),
+            Some(Context::Picture) => Some(RegionKind::picture()),
+            Some(Context::DataBox) => Some(RegionKind::data_box("rev")),
+            Some(Context::Master) => {
+                h.command(CommandId::PageEditMaster);
+                None
+            }
+            None => None,
+        };
+        if let Some(kind) = kind {
+            let id = h.app.state.sheets[0].add(kind, Point::new(400.0, 400.0));
+            if let Some(RegionKind::Picture(p)) = h.sheet().doc.region(id).map(|r| r.kind.clone()) {
+                let spec = Box::new(p.with_alt(long));
+                h.app.state.sheets[0].edit(opencalc_core::edit::Edit::SetPicture { id, spec });
+            }
+            h.app.state.sheets[0].canvas.selection = vec![id];
+        }
+        h.frame();
         h.app.ribbon_state.active_tab = tab;
         h.frame();
         h.frame();
+        assert_eq!(
+            h.app.ribbon_state.active_tab, tab,
+            "{}",
+            h.app.ribbon.tabs[tab].title
+        );
         assert!(
             (height(&h) - first).abs() < 0.5,
-            "tab {tab} is {} high, not {first}",
+            "the {} tab is {} high, not {first}",
+            h.app.ribbon.tabs[tab].title,
             height(&h)
         );
+        h.app.state.sheets[0].canvas.selection.clear();
+        if h.sheet().master_view.is_some() {
+            h.command(CommandId::MasterDone);
+        }
+        h.frame();
     }
 }

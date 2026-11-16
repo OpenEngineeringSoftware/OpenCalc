@@ -133,9 +133,17 @@ impl TableSpec {
     }
 
     /// One more blank row, unless the table is full.
-    pub fn with_row_added(mut self) -> TableSpec {
+    pub fn with_row_added(self) -> TableSpec {
+        let at = self.rows.len();
+        self.with_row_inserted(at)
+    }
+
+    /// A blank row put in before row `at` (at the end when `at` is past it), unless the
+    /// table is full.
+    pub fn with_row_inserted(mut self, at: usize) -> TableSpec {
         if (self.rows.len() + 1) * self.cols() <= MAX_CELLS {
-            self.rows.push(vec![String::new(); self.cols()]);
+            let at = at.min(self.rows.len());
+            self.rows.insert(at, vec![String::new(); self.cols()]);
         }
         self
     }
@@ -149,11 +157,19 @@ impl TableSpec {
     }
 
     /// One more blank column, unless the table is full.
-    pub fn with_column_added(mut self) -> TableSpec {
+    pub fn with_column_added(self) -> TableSpec {
+        let at = self.cols();
+        self.with_column_inserted(at)
+    }
+
+    /// A blank column put in before column `at` (at the end when `at` is past it), unless
+    /// the table is full.
+    pub fn with_column_inserted(mut self, at: usize) -> TableSpec {
         if self.cols() < MAX_COLUMNS && self.rows.len() * (self.cols() + 1) <= MAX_CELLS {
-            self.columns.push(TableColumn::default());
+            let at = at.min(self.cols());
+            self.columns.insert(at, TableColumn::default());
             for r in &mut self.rows {
-                r.push(String::new());
+                r.insert(at, String::new());
             }
         }
         self
@@ -446,5 +462,20 @@ mod tests {
         let back = TableSpec::from_csv(&text).unwrap();
         assert_eq!(back.rows, t.rows);
         assert_eq!(back.columns[0].unit, "m");
+    }
+
+    #[test]
+    fn rows_and_columns_go_in_where_asked() {
+        // The default table is 3 by 2.
+        let t = TableSpec::default()
+            .with_cell(0, 0, "a")
+            .with_cell(1, 0, "b")
+            .with_row_inserted(1);
+        let first: Vec<&str> = t.rows.iter().map(|r| r[0].as_str()).collect();
+        assert_eq!(first, ["a", "", "b", ""]);
+        let t = t.with_column_inserted(0);
+        assert_eq!((t.rows[0][0].as_str(), t.rows[0][1].as_str()), ("", "a"));
+        let past = t.clone().with_row_inserted(99);
+        assert_eq!(past.row_count(), t.row_count() + 1);
     }
 }

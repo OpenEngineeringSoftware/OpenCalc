@@ -284,7 +284,7 @@ fn a_shape_is_drawn_in_the_export_and_the_one_in_front_wins() {
 
 #[test]
 fn selecting_a_shape_opens_its_window_and_other_regions_do_not() {
-    use crate::panels::shape_controls::selected_shape;
+    use crate::panels::ribbon_host::shape::selected_shape;
     let mut h = Harness::new();
     h.settle();
     let [a, ..] = three_shapes(&mut h);
@@ -628,7 +628,8 @@ fn the_status_bar_says_how_to_draw_only_while_the_tool_is_out() {
 
 #[test]
 fn drawing_a_shape_brings_up_its_settings_and_deselecting_takes_them_away() {
-    use crate::panels::properties::{wanted, Kind};
+    use crate::panels::ribbon_host::selected_kind as wanted;
+    use crate::ribbon::Context as Kind;
     let mut h = Harness::new();
     h.settle();
     assert_eq!(wanted(&h.app.state), None);
@@ -636,8 +637,9 @@ fn drawing_a_shape_brings_up_its_settings_and_deselecting_takes_them_away() {
     h.frame();
     h.frame();
     assert_eq!(wanted(&h.app.state), Some(Kind::Shape));
-    // The ribbon is the same on every tab and no longer grows a tab for the shape.
-    assert!(h.app.ribbon.tabs.iter().all(|t| t.title != "Shape Format"));
+    // The ribbon shows the Shape tab while the shape is selected.
+    let shown = &h.app.ribbon.tabs[h.app.ribbon_state.active_tab];
+    assert_eq!(shown.title, "Shape");
     // Several shapes selected together have no single set of settings.
     let other = h.app.state.sheets[0].add(
         RegionKind::shape(ShapeKind::Ellipse),

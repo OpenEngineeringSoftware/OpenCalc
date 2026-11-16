@@ -34,17 +34,6 @@ impl DockTab {
     }
 }
 
-/// What the right panel is showing: the settings of the selected block, the worksheet's
-/// own settings, or its problems. A person chooses; selecting something never switches it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum PropertiesTab {
-    /// The selected block's settings, or a note that there is no block to show them for.
-    #[default]
-    Block,
-    Worksheet,
-    Problems,
-}
-
 macro_rules! commands {
     ($($variant:ident: $name:literal, $label:literal, $icon:expr;)*) => {
         /// A user action.
@@ -75,8 +64,6 @@ macro_rules! commands {
             GoToLabel(u16),
             /// Show a tab of the left panel (opening the panel if it is closed).
             DockShow(DockTab),
-            /// Show a tab of the right panel (opening the panel if it is closed).
-            PropertiesShow(PropertiesTab),
             /// Scroll to page n (from 0).
             GoToPage(u16),
             /// Show the selected results in this unit (source text, such as `N/mm^2`).
@@ -108,7 +95,6 @@ macro_rules! commands {
                     CommandId::InsertMatrixSize(..) => "insert.matrix_size",
                     CommandId::GoToLabel(_) => "labels.go_to",
                     CommandId::DockShow(_) => "dock.show",
-                    CommandId::PropertiesShow(_) => "properties.show",
                     CommandId::GoToPage(_) => "pages.go_to",
                     CommandId::UnitsShowIn(_) => "units.show_in",
                 }
@@ -133,7 +119,6 @@ macro_rules! commands {
                     CommandId::InsertMatrixSize(..) => "Insert matrix",
                     CommandId::GoToLabel(_) => "Go to labelled region",
                     CommandId::DockShow(t) => t.title(),
-                    CommandId::PropertiesShow(_) => "Show panel tab",
                     CommandId::GoToPage(_) => "Go to page",
                     CommandId::UnitsShowIn(u) => crate::format::unit_label(u),
                 }
@@ -155,7 +140,7 @@ macro_rules! commands {
                     CommandId::GoToFinding(_) => icons::WARNING,
                     CommandId::InsertMatrixSize(..) => icons::TABLE,
                     CommandId::GoToLabel(_) => icons::TAG,
-                    CommandId::DockShow(_) | CommandId::PropertiesShow(_) => icons::LIST,
+                    CommandId::DockShow(_) => icons::LIST,
                     CommandId::GoToPage(_) => icons::FILE_TEXT,
                     CommandId::UnitsShowIn(_) => icons::RULER,
                 }
@@ -224,9 +209,16 @@ commands! {
     InsertDataBox: "insert.data_box", "Data box", icons::NAMES;
     InsertPlot: "insert.plot", "Plot", icons::PLOT;
     InsertTable: "insert.table", "Table", icons::TABLE;
-    PictureChoose: "picture.choose", "Choose image", icons::PICTURE;
-    TableImportCsv: "table.import_csv", "Import CSV", icons::TABLE;
-    TableExportCsv: "table.export_csv", "Export CSV", icons::TABLE;
+    PictureChoose: "picture.choose", "Choose image", icons::IMAGE_UP;
+    PictureRemove: "picture.remove", "Remove image", icons::IMAGE_MINUS;
+    TableImportCsv: "table.import_csv", "Import CSV", icons::FILE_INPUT;
+    TableExportCsv: "table.export_csv", "Export CSV", icons::FILE_DOWN;
+    TableRowAdd: "table.row_add", "Insert row", icons::ROW_ADD;
+    TableRowRemove: "table.row_remove", "Delete row", icons::ROW_REMOVE;
+    TableColumnAdd: "table.column_add", "Insert column", icons::COLUMN_ADD;
+    TableColumnRemove: "table.column_remove", "Delete column", icons::COLUMN_REMOVE;
+    TableEditCells: "table.edit_cells", "Edit cells", icons::EDIT;
+    PlotExplore: "plot.explore", "Explore plot", icons::SCALING;
     InsertPicture: "insert.picture", "Picture", icons::PICTURE;
     InsertRectangle: "insert.rectangle", "Rectangle", icons::SQUARE;
     InsertEllipse: "insert.ellipse", "Ellipse", icons::CIRCLE;
@@ -247,8 +239,6 @@ commands! {
     FormatItalic: "format.italic", "Italic", icons::ITALIC;
     FormatDecimalsMore: "format.decimals_more", "More decimals", icons::PLUS;
     FormatDecimalsLess: "format.decimals_less", "Fewer decimals", icons::MINUS;
-    FormatScientific: "format.scientific", "Scientific", icons::SCIENTIFIC;
-    FormatEngineering: "format.engineering", "Engineering", icons::ENGINEERING;
     ArrangeAlignH: "arrange.align_h", "Align horizontally", icons::ALIGN_H;
     ArrangeAlignV: "arrange.align_v", "Align vertically", icons::ALIGN_V;
     ArrangeSeparate: "arrange.separate", "Separate regions", icons::SEPARATE;
@@ -278,14 +268,19 @@ commands! {
     ViewZoom100: "view.zoom_100", "100%", icons::ZOOM_100;
     ViewGrid: "view.grid", "Grid", icons::GRID;
     ViewSnap: "view.snap", "Snap", icons::SNAP;
-    DocPageSetup: "doc.page_setup", "Page setup", icons::FIT;
-    ViewProperties: "view.properties", "Properties", icons::PROPERTIES;
-    ViewNavigation: "view.navigation", "Navigation", icons::LIST;
+    ViewProblems: "view.problems", "Problems pane", icons::WARNING;
+    ViewNavigation: "view.navigation", "Navigation pane", icons::PANEL_LEFT;
     DocPageAdd: "doc.page_add", "Add Page", icons::FILE_NEW;
     DocPageUp: "doc.page_up", "Move Page Up", icons::ARROW_UP;
     DocPageDown: "doc.page_down", "Move Page Down", icons::ARROW_DOWN;
     DocPageRemove: "doc.page_remove", "Remove Page", icons::DELETE;
-    MasterDone: "pages.master_done", "Done editing master", icons::CLOSE;
+    MasterDone: "pages.master_done", "Close master", icons::CLOSE;
+    MasterDelete: "pages.master_delete", "Delete master", icons::DELETE;
+    PageEditMaster: "pages.edit_master", "Edit master", icons::EDIT;
+    PageNewMaster: "pages.new_master", "New master", icons::PLUS;
+    PageMasterToAll: "pages.master_to_all", "Use on all pages", icons::LAYERS;
+    DocumentData: "doc.data", "Document data", icons::DOCUMENT_DATA;
+    DocumentDataClose: "doc.data_close", "Close Document data", icons::CLOSE;
     ViewRender: "view.render", "Print view", icons::PICTURE;
     ViewWarnings: "view.warnings", "Warnings", icons::WARNING;
     ViewReferences: "view.references", "References", icons::CONVERT;
@@ -310,15 +305,17 @@ impl CommandId {
     pub fn is_implemented(self) -> bool {
         use CommandId::*;
         match self {
-            ViewLabels | LabelsClose | GoToLabel(_) | DockShow(_) | PropertiesShow(_)
-            | GoToPage(_) | MasterDone | FileTypeRegister | FileTypeRemove | HelpShortcuts
-            | HelpShortcutsClose | RegionTag | LabelClose | RegionLock | ArrangeAlignH
-            | ArrangeAlignV | FormatBold | FormatItalic | FormatUnderline | FormatBorder
-            | UnitsShowInMenu | UnitsDisplayReset | FormatDecimalsMore | FormatDecimalsLess
-            | FormatScientific | FormatEngineering | ClipboardPaste | ClipboardCut
-            | ClipboardCopy | ArrangeSeparate | FileExportPdf | FileExportPng | EditFind
-            | EditReplace | FindNext | FindPrev | FindReplaceOne | FindReplaceAll | FindClose
-            | UnitsDefine | UnitsManage | UnitsClose | FileNew | FileNewNote
+            ViewLabels | LabelsClose | GoToLabel(_) | DockShow(_) | PictureRemove | TableRowAdd
+            | TableRowRemove | TableColumnAdd | TableColumnRemove | TableEditCells
+            | PlotExplore | ViewProblems | MasterDelete | PageEditMaster | PageNewMaster
+            | PageMasterToAll | DocumentData | DocumentDataClose | GoToPage(_) | MasterDone
+            | FileTypeRegister | FileTypeRemove | HelpShortcuts | HelpShortcutsClose
+            | RegionTag | LabelClose | RegionLock | ArrangeAlignH | ArrangeAlignV | FormatBold
+            | FormatItalic | FormatUnderline | FormatBorder | UnitsShowInMenu
+            | UnitsDisplayReset | FormatDecimalsMore | FormatDecimalsLess | ClipboardPaste
+            | ClipboardCut | ClipboardCopy | ArrangeSeparate | FileExportPdf | FileExportPng
+            | EditFind | EditReplace | FindNext | FindPrev | FindReplaceOne | FindReplaceAll
+            | FindClose | UnitsDefine | UnitsManage | UnitsClose | FileNew | FileNewNote
             | FileNewFromTemplate | FileSaveAsTemplate | FileOpen | FileSave | FileSaveAs
             | DialogSave | DialogDiscard | DialogCancel | DialogOk | DialogRestore
             | DialogDropRecovery | DialogExportAnyway | DialogRecalculate | OpenRecent(_)
@@ -334,11 +331,12 @@ impl CommandId {
             | AppOptionsDefaults | FileClearRecent | ThemeNeutral | ThemeSlate | UnitsSi
             | UnitsUscs | UnitsCgs | HelpAbout | HelpAboutClose | SelectSheet(_)
             | CloseSheet(_) | ZoomTo(_) | PagePaper(_) | PageLandscape(_) | PageMarginMm(_)
-            | DocPageSetup | ViewProperties | ViewNavigation | DocPageAdd | DocPageUp
-            | DocPageDown | DocPageRemove | ViewRender | ViewWarnings | ViewReferences
-            | InsertGreek | InsertSymbol(_) | InsertRectangle | InsertEllipse | InsertLine
-            | InsertTriangle | InsertDiamond | InsertPolygon | ArrangeToFront | ArrangeForward
-            | ArrangeBackward | ArrangeToBack => true,
+            | ViewNavigation | DocPageAdd | DocPageUp | DocPageDown | DocPageRemove
+            | ViewRender | ViewWarnings | ViewReferences | InsertGreek | InsertSymbol(_)
+            | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle | InsertDiamond
+            | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward | ArrangeToBack => {
+                true
+            }
             HelpGuide => false,
         }
     }

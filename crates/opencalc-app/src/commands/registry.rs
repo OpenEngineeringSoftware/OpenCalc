@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use super::keys::shortcut_text;
 use super::CommandId;
-use crate::ribbon::CommandSource;
+use crate::ribbon::{CommandSource, Context};
 
 /// What the app is showing, as far as which commands can run.
 pub struct CommandContext {
@@ -27,6 +27,8 @@ pub struct CommandContext {
     /// A page master is being edited: only text, shapes and pictures can be added, and
     /// the page commands have nothing to act on.
     pub in_master: bool,
+    /// The kind of block selected, when the selection is one kind with settings of its own.
+    pub selected: Option<Context>,
 }
 
 pub struct Registry {
@@ -77,15 +79,20 @@ impl Registry {
             return Some("Open or create a worksheet first.");
         }
         if self.in_master && not_on_a_master(command) {
-            return Some("A master holds only text, shapes and pictures. Click Done to go back.");
+            return Some("A master holds only text, shapes and pictures. Close master goes back.");
         }
         match command {
-            MasterDone => Some("No master is being edited."),
+            MasterDone | MasterDelete => Some("No master is being edited."),
+            PictureChoose | PictureRemove => Some("Select a picture first."),
+            TableRowAdd | TableRowRemove | TableColumnAdd | TableColumnRemove | TableEditCells
+            | TableImportCsv | TableExportCsv => Some("Select a table first."),
+            PlotExplore => Some("Select a plot first."),
             RegionDelete | EditDuplicate | ClipboardCut | ClipboardCopy | RegionLock
             | RegionTag | FormatBorder | ArrangeToFront | ArrangeForward | ArrangeBackward
             | ArrangeToBack => Some("Select a region first."),
-            FormatDecimalsMore | FormatDecimalsLess | FormatScientific | FormatEngineering
-            | UnitsDisplayReset | UnitsShowInMenu => Some("Select a math region first."),
+            FormatDecimalsMore | FormatDecimalsLess | UnitsDisplayReset | UnitsShowInMenu => {
+                Some("Select a math region first.")
+            }
             ArrangeAlignH | ArrangeAlignV => Some("Select two or more regions."),
             FormatBold | FormatItalic | FormatUnderline => Some("Select a text region first."),
             InsertGreek => Some("Edit a math region first."),
@@ -111,7 +118,6 @@ impl Registry {
             | CommandId::GoToFinding(_)
             | CommandId::InsertMatrixSize(..)
             | CommandId::DockShow(_)
-            | CommandId::PropertiesShow(_)
             | CommandId::GoToPage(_)
             | CommandId::GoToLabel(_) => true,
             CommandId::InsertSymbol(_) => self.symbols,
@@ -169,12 +175,17 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
             | ViewZoomOut
             | ViewZoomFit
             | ViewZoom100
-            | DocPageSetup
             | DocPageAdd
             | DocPageUp
             | DocPageDown
             | DocPageRemove
             | MasterDone
+            | MasterDelete
+            | PageEditMaster
+            | PageNewMaster
+            | PageMasterToAll
+            | DocumentData
+            | ViewProblems
             | ViewNavigation
             | ViewRender
             | ViewWarnings
@@ -213,12 +224,7 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
         && (ctx.selects_math
             || !matches!(
                 command,
-                FormatDecimalsMore
-                    | FormatDecimalsLess
-                    | FormatScientific
-                    | FormatEngineering
-                    | UnitsDisplayReset
-                    | UnitsShowInMenu
+                FormatDecimalsMore | FormatDecimalsLess | UnitsDisplayReset | UnitsShowInMenu
             ))
         && (ctx.selects_several || !matches!(command, ArrangeAlignH | ArrangeAlignV))
         && (ctx.selects_text || !matches!(command, FormatBold | FormatItalic | FormatUnderline))
@@ -228,8 +234,21 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
         && (ctx.page.0 > 1 || command != DocPageUp)
         && (ctx.page.0 < ctx.page.1 || command != DocPageDown)
         && (ctx.page.1 > 1 || command != DocPageRemove)
-        && (ctx.in_master || command != MasterDone)
+        && (ctx.in_master || !matches!(command, MasterDone | MasterDelete))
         && !(ctx.in_master && not_on_a_master(command))
+        && needs_kind(command).is_none_or(|kind| ctx.selected == Some(kind))
+}
+
+/// The kind of block a command acts on, for the commands of one contextual tab.
+fn needs_kind(command: CommandId) -> Option<Context> {
+    use CommandId::*;
+    match command {
+        PictureChoose | PictureRemove => Some(Context::Picture),
+        TableRowAdd | TableRowRemove | TableColumnAdd | TableColumnRemove | TableEditCells
+        | TableImportCsv | TableExportCsv => Some(Context::Table),
+        PlotExplore => Some(Context::Plot),
+        _ => None,
+    }
 }
 
 /// Commands with nothing to do while a page master is edited: a master holds no
@@ -250,6 +269,9 @@ fn not_on_a_master(command: CommandId) -> bool {
             | DocPageUp
             | DocPageDown
             | DocPageRemove
+            | PageEditMaster
+            | PageNewMaster
+            | PageMasterToAll
             | CalcAll
             | CalcCheck
     )
@@ -296,6 +318,7 @@ mod tests {
             editing_math: has_sheet,
             page: (2, 3),
             in_master: false,
+            selected: None,
         }
     }
 
@@ -326,8 +349,11 @@ mod tests {
     fn unimplemented_commands_are_never_enabled() {
         let r = Registry::new(&ctx(true, true, true, true), &[]);
         for c in CommandId::ALL {
-            // Done is for a master being edited: see the next test.
-            if *c != CommandId::MasterDone {
+            // Done is for a master being edited (see the next test), and a contextual
+            // tab's commands need their kind of block selected.
+            if !matches!(c, CommandId::MasterDone | CommandId::MasterDelete)
+                && needs_kind(*c).is_none()
+            {
                 assert_eq!(r.allows(*c), c.is_implemented(), "{}", c.name());
             }
         }

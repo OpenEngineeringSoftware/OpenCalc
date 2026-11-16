@@ -201,9 +201,10 @@ pub fn button(
 ) -> Option<Pick> {
     let face = current.map(|c| c.resolve(auto));
     // The same size, well and border as a drop-down beside it: a swatch and a chevron.
+    // The height of the controls around it: a panel row, or a ribbon row.
     let width = ui.available_width().clamp(56.0, 160.0);
     let (rect, resp) = ui.allocate_exact_size(
-        Vec2::new(width, crate::theme::metrics::CONTROL_HEIGHT),
+        Vec2::new(width, ui.spacing().interact_size.y),
         Sense::click(),
     );
     let inner = Rect::from_min_size(

@@ -11,7 +11,7 @@ use super::files::{setup, Rig};
 use crate::app::filing::Dialog;
 use crate::commands::CommandId;
 use crate::export::{render_pages, Source};
-use crate::panels::picture_window::selected_picture;
+use crate::panels::ribbon_host::picture::selected_picture;
 use crate::theme::{PaletteKey, Theme};
 
 /// A solid-colour PNG file of the given size.

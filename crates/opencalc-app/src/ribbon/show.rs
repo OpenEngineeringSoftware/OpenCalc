@@ -4,7 +4,7 @@ use eframe::egui::{self, Align2, CornerRadius, FontId, Sense, Ui, Vec2};
 
 use super::cells::{large_split, rows_ui, small_item};
 use super::widgets::{self as w, Look};
-use super::{Column, CommandSource, Item, Panel, Ribbon, RibbonOutput, RibbonState};
+use super::{Column, CommandSource, ControlHost, Item, Panel, Ribbon, RibbonOutput, RibbonState};
 use crate::commands::CommandId;
 use crate::theme::{metrics, type_size, Theme};
 
@@ -14,6 +14,7 @@ pub(super) struct Cx<'a> {
     pub(super) source: &'a dyn CommandSource,
     pub(super) state: &'a mut RibbonState,
     pub(super) out: &'a mut RibbonOutput,
+    pub(super) host: &'a mut dyn ControlHost,
 }
 
 impl Cx<'_> {
@@ -44,13 +45,21 @@ impl Cx<'_> {
 }
 
 impl Ribbon {
-    /// The row of tab titles. The active tab takes the ribbon body's tone.
+    /// The row of tab titles. The active tab takes the ribbon body's tone. Contextual tabs
+    /// come last, after a gap, with their titles in the accent colour and a bar along their
+    /// top, so it is plain they come and go with the selection.
     pub fn tab_strip(&self, ui: &mut Ui, theme: &Theme, state: &mut RibbonState) {
         ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-        let current = state.active_tab.min(self.tabs.len().saturating_sub(1));
-        state.active_tab = current;
-        for (i, tab) in self.tabs.iter().enumerate() {
-            let active = i == current;
+        self.settle(state);
+        let mut gap_done = false;
+        for i in self.visible(state) {
+            let tab = &self.tabs[i];
+            let contextual = tab.context.is_some();
+            if contextual && !gap_done {
+                ui.add_space(10.0);
+                gap_done = true;
+            }
+            let active = i == state.active_tab;
             let width = w::text_width(ui, tab.title, type_size::TAB) + 24.0;
             let (rect, resp) =
                 ui.allocate_exact_size(Vec2::new(width, metrics::TAB_STRIP), Sense::click());
@@ -63,10 +72,14 @@ impl Ribbon {
             if active {
                 ui.painter().rect_filled(rect, top, theme.raised);
             }
-            let colour = if active || resp.hovered() {
-                theme.text
-            } else {
-                theme.text_weak
+            if contextual {
+                let bar = egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), 2.0));
+                ui.painter().rect_filled(bar, top, theme.accent);
+            }
+            let colour = match (contextual, active || resp.hovered()) {
+                (true, _) => theme.accent_text,
+                (false, true) => theme.text,
+                (false, false) => theme.text_weak,
             };
             ui.painter().text(
                 rect.center(),
@@ -76,8 +89,7 @@ impl Ribbon {
                 colour,
             );
             if resp.clicked() {
-                state.active_tab = i;
-                state.open_panel = None;
+                self.pick(state, i);
             }
         }
     }
@@ -89,8 +101,10 @@ impl Ribbon {
         theme: &Theme,
         state: &mut RibbonState,
         source: &dyn CommandSource,
+        host: &mut dyn ControlHost,
     ) -> RibbonOutput {
         let mut out = RibbonOutput::default();
+        self.settle(state);
         let tab_index = state.active_tab.min(self.tabs.len().saturating_sub(1));
         let Some(tab) = self.tabs.get(tab_index) else {
             return out;
@@ -100,6 +114,7 @@ impl Ribbon {
             source,
             state,
             out: &mut out,
+            host,
         };
         let mut _used = 0.0;
         ui.horizontal_top(|ui| {
@@ -202,5 +217,13 @@ fn column_ui(ui: &mut Ui, cx: &mut Cx, col: &Column, id: ((usize, usize), usize)
             }
         }
         Column::Rows(rows) => rows_ui(ui, cx, rows),
+        Column::Custom(which) => {
+            let layout = egui::Layout::top_down(egui::Align::Min);
+            ui.allocate_ui_with_layout(Vec2::new(which.width(), w::LARGE_H), layout, |ui| {
+                ui.set_width(which.width());
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                cx.host.draw(ui, cx.theme, *which);
+            });
+        }
     }
 }

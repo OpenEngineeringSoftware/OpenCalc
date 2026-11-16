@@ -133,7 +133,7 @@ pub(super) fn paint(
         None => {
             super::paint::placeholder(painter, theme, r, top_left, zoom);
             let note = if spec.is_empty() {
-                "no image: choose one in the Picture window"
+                "no image: Choose image on the Picture tab"
             } else {
                 "this image could not be read"
             };

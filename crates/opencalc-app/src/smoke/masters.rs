@@ -10,9 +10,9 @@ use super::Harness;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
 
-/// What the Pages tab's Edit button does.
+/// What Page > Edit master does for the master of the page in view.
 fn open(h: &mut Harness, id: MasterId) {
-    crate::app::dispatch::apply_canvas(&mut h.app.state, 0, vec![CanvasCmd::OpenMaster(id)]);
+    h.app.state.sheets[0].enter_master(id);
     h.settle();
 }
 
@@ -159,20 +159,16 @@ fn deleting_duplicating_and_moving_work_on_the_master_and_edits_find_its_blocks(
 }
 
 #[test]
-fn a_master_added_from_the_pages_tab_opens_for_editing_after_it_exists() {
+fn new_master_on_the_page_tab_makes_one_and_opens_it_for_editing() {
     let mut h = Harness::new();
     h.settle();
-    let (edit, id) = h.sheet().doc.add_master_edit("Master 1").unwrap();
-    crate::app::dispatch::apply_canvas(
-        &mut h.app.state,
-        0,
-        vec![
-            CanvasCmd::Edit(edit),
-            CanvasCmd::Seal,
-            CanvasCmd::OpenMaster(id),
-        ],
-    );
-    assert_eq!(h.sheet().master_view, Some(id));
+    let before = h.sheet().doc.masters().len();
+    h.command(CommandId::PageNewMaster);
+    assert_eq!(h.sheet().doc.masters().len(), before + 1);
+    let id = h.sheet().doc.masters().last().map(|m| m.id);
+    assert_eq!(h.sheet().master_view, id);
+    h.command(CommandId::EditUndo);
+    assert_eq!(h.sheet().doc.masters().len(), before, "one undo step");
 }
 
 #[test]

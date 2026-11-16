@@ -93,7 +93,7 @@ Impact: an interactive plot is a likely request once real data is plotted. Pay b
 | TD-31.3 | Axis bounds are automatic unless a limit is given. |
 | TD-31.4 | Series are expressions that evaluate to a list or vector: no `f(x)` function-plotting syntax. Line, marker, step, stem and bar series and a polar plot kind exist (the old entry said no bar plots). |
 | TD-31.5 | Plot data is evaluated after all math regions, so a plot can read anything and nothing can read a plot. |
-| TD-31.6 | The plot editor lives in the Plot window, not on the canvas. |
+| TD-31.6 | The plot editor lives on the ribbon's Plot tab, not on the canvas: series expressions and axis captions are typed in ribbon fields, not in place on the plot. |
 | TD-31.7 | Line colours are a cycle of eight, or one chosen per series; the colour is saved as a palette index, so it follows the theme's palette. |
 
 #### TD-32: calculus and solvers (Phase 2.1)

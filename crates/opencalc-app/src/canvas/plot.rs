@@ -93,7 +93,7 @@ pub fn paint_in(
         None => note("\u{2026}", theme.text_weak),
         Some(Err(e)) => note(&format!("{} {e}", crate::icons::WARNING), theme.error),
         Some(Ok(data)) if data.is_empty() => note(
-            "Choose the x values and the series to plot in the Plot window.",
+            "Choose the x values and the series to plot on the Plot tab.",
             theme.text_weak,
         ),
         Some(Ok(data)) => {

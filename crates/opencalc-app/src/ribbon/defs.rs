@@ -1,12 +1,15 @@
-//! The OpenCalc ribbon as data (`docs/RIBBON_MAP.md`).
+//! The OpenCalc ribbon as data (`docs/RIBBON_MAP.md`, `docs/UI_STRUCTURE.md`).
 //!
 //! Items name a command only; their label and icon come from the command table.
-//! The tabs are organised by task (Home, Insert, Draw, Format, Units, View, Help),
-//! with contextual tabs for the selected thing; the grouping is our own.
+//! The ordinary tabs are organised by task (Home, Insert, Draw, Page, Worksheet, View,
+//! Help). The contextual tabs hold everything one kind of selected block has, and show
+//! only while it is selected; the grouping is our own.
 
 use crate::commands::{greek_symbols, CommandId};
 
-use super::{Cell, Column, Item, Panel, Ribbon, Split, Tab};
+use super::{Cell, Column, Context, Custom, Item, Panel, Ribbon, Split, Tab};
+
+mod contextual;
 
 fn it(command: CommandId) -> Item {
     Item::of(command)
@@ -24,22 +27,42 @@ fn stack(commands: &[CommandId]) -> Column {
     Column::Stack(commands.iter().map(|c| it(*c)).collect())
 }
 
-pub fn opencalc_ribbon() -> Ribbon {
-    Ribbon {
-        tabs: vec![home(), insert(), draw(), format(), units(), view(), help()],
+fn large(command: CommandId) -> Column {
+    Column::Large(it(command))
+}
+
+fn tab(title: &'static str, panels: Vec<Panel>) -> Tab {
+    Tab {
+        title,
+        panels,
+        context: None,
     }
 }
 
-/// Everyday work: the clipboard, new regions, finding, region housekeeping and
+pub fn opencalc_ribbon() -> Ribbon {
+    let mut tabs = vec![
+        home(),
+        insert(),
+        draw(),
+        page(),
+        worksheet(),
+        view(),
+        help(),
+    ];
+    tabs.extend(contextual::tabs());
+    Ribbon { tabs }
+}
+
+/// Everyday work: the clipboard, new blocks, finding, block housekeeping and
 /// calculating. Nothing here is rare, so it is the tab the program opens on.
 fn home() -> Tab {
-    Tab {
-        title: "Home",
-        panels: vec![
+    tab(
+        "Home",
+        vec![
             panel(
                 "Clipboard",
                 vec![
-                    Column::Large(it(CommandId::ClipboardPaste)),
+                    large(CommandId::ClipboardPaste),
                     stack(&[
                         CommandId::ClipboardCut,
                         CommandId::ClipboardCopy,
@@ -49,10 +72,7 @@ fn home() -> Tab {
             ),
             panel(
                 "Regions",
-                vec![
-                    Column::Large(it(CommandId::InsertMath)),
-                    Column::Large(it(CommandId::InsertText)),
-                ],
+                vec![large(CommandId::InsertMath), large(CommandId::InsertText)],
             ),
             panel(
                 "Edit",
@@ -72,92 +92,72 @@ fn home() -> Tab {
             ),
             panel(
                 "Calculate",
-                vec![
-                    Column::Large(it(CommandId::CalcAll)),
-                    stack(&[CommandId::CalcAuto]),
-                ],
+                vec![large(CommandId::CalcAll), stack(&[CommandId::CalcAuto])],
             ),
             panel(
                 "Check",
                 vec![
-                    Column::Large(it(CommandId::CalcCheck)),
+                    large(CommandId::CalcCheck),
                     stack(&[CommandId::WarnNext, CommandId::WarnPrev]),
                 ],
             ),
         ],
-    }
+    )
 }
 
 /// Things that are added to a worksheet besides plain maths and text: data,
-/// graphics, programs, symbols and functions.
+/// graphics, programs and functions.
 fn insert() -> Tab {
-    let greek: Vec<Item> = greek_symbols()
-        .map(|c| it(CommandId::InsertSymbol(c)))
-        .collect();
-    Tab {
-        title: "Insert",
-        panels: vec![
+    tab(
+        "Insert",
+        vec![
             panel(
                 "Data",
                 vec![
-                    Column::Large(it(CommandId::InsertMatrix)),
-                    Column::Large(it(CommandId::InsertRange)),
-                    Column::Large(it(CommandId::InsertTable)),
+                    large(CommandId::InsertMatrix),
+                    large(CommandId::InsertRange),
+                    large(CommandId::InsertTable),
                 ],
             ),
             panel(
                 "Objects",
                 vec![
-                    Column::Large(it(CommandId::InsertPlot)),
-                    Column::Large(it(CommandId::InsertPicture)),
-                    Column::Large(it(CommandId::InsertArea)),
-                    Column::Large(it(CommandId::InsertDataBox)),
+                    large(CommandId::InsertPlot),
+                    large(CommandId::InsertPicture),
+                    large(CommandId::InsertArea),
+                    large(CommandId::InsertDataBox),
                 ],
             ),
             panel(
                 "Programming",
                 vec![
-                    Column::Large(it(CommandId::InsertSolveBlock)),
-                    Column::Large(it(CommandId::InsertProgram)),
+                    large(CommandId::InsertSolveBlock),
+                    large(CommandId::InsertProgram),
                 ],
             ),
-            Panel {
-                title: "Symbols",
-                columns: vec![Column::Large(it(CommandId::InsertGreek))],
-                extra: greek,
-            },
-            panel(
-                "Functions",
-                vec![Column::Large(it(CommandId::ViewFunctions))],
-            ),
+            panel("Functions", vec![large(CommandId::ViewFunctions)]),
         ],
-    }
+    )
 }
 
 /// Drawing and laying out: shapes, the order they are painted in, and aligning
-/// regions. (More drawing tools, such as lines, belong here as they arrive.)
+/// regions.
 fn draw() -> Tab {
-    Tab {
-        title: "Draw",
-        panels: vec![
+    tab(
+        "Draw",
+        vec![
             panel(
                 "Shapes",
                 vec![
-                    Column::Large(it(CommandId::InsertRectangle)),
-                    Column::Large(it(CommandId::InsertEllipse)),
-                    Column::Large(it(CommandId::InsertLine)),
-                    Column::Large(it(CommandId::InsertTriangle)),
-                    Column::Large(it(CommandId::InsertDiamond)),
-                    Column::Large(it(CommandId::InsertPolygon)),
+                    large(CommandId::InsertRectangle),
+                    large(CommandId::InsertEllipse),
+                    large(CommandId::InsertLine),
+                    large(CommandId::InsertTriangle),
+                    large(CommandId::InsertDiamond),
+                    large(CommandId::InsertPolygon),
                 ],
             ),
-            panel(
-                "Order",
-                vec![
-                    stack(&[CommandId::ArrangeToFront, CommandId::ArrangeForward]),
-                    stack(&[CommandId::ArrangeBackward, CommandId::ArrangeToBack]),
-                ],
-            ),
+            order(),
             panel(
                 "Align",
                 vec![stack(&[
@@ -167,40 +167,56 @@ fn draw() -> Tab {
                 ])],
             ),
         ],
-    }
+    )
 }
 
-/// How things look: text style, how numbers are shown, and borders.
-fn format() -> Tab {
-    Tab {
-        title: "Format",
-        panels: vec![
+/// The draw order commands: on Draw, and on the Shape tab where a shape needs them.
+fn order() -> Panel {
+    panel(
+        "Order",
+        vec![
+            stack(&[CommandId::ArrangeToFront, CommandId::ArrangeForward]),
+            stack(&[CommandId::ArrangeBackward, CommandId::ArrangeToBack]),
+        ],
+    )
+}
+
+/// The printed page: paper, background, the pages themselves and their masters.
+fn page() -> Tab {
+    tab(
+        "Page",
+        vec![
+            panel("Page setup", vec![Column::Custom(Custom::PageSetup)]),
+            panel("Background", vec![Column::Custom(Custom::PageBackground)]),
             panel(
-                "Text",
-                vec![Column::Rows(vec![vec![
-                    Cell::Icon(it(CommandId::FormatBold)),
-                    Cell::Icon(it(CommandId::FormatItalic)),
-                    Cell::Icon(it(CommandId::FormatUnderline)),
-                ]])],
-            ),
-            panel(
-                "Numbers",
+                "Pages",
                 vec![
-                    stack(&[CommandId::FormatDecimalsMore, CommandId::FormatDecimalsLess]),
-                    stack(&[CommandId::FormatScientific, CommandId::FormatEngineering]),
+                    large(CommandId::DocPageAdd),
+                    stack(&[
+                        CommandId::DocPageUp,
+                        CommandId::DocPageDown,
+                        CommandId::DocPageRemove,
+                    ]),
                 ],
             ),
-            panel("Region", vec![Column::Large(it(CommandId::FormatBorder))]),
+            panel(
+                "Master",
+                vec![
+                    Column::Custom(Custom::PageMaster),
+                    large(CommandId::PageEditMaster),
+                    stack(&[CommandId::PageNewMaster, CommandId::PageMasterToAll]),
+                ],
+            ),
         ],
-    }
+    )
 }
 
-/// Units: the system results are shown in, the unit of one result, and the
-/// worksheet's own units.
-fn units() -> Tab {
-    Tab {
-        title: "Units",
-        panels: vec![
+/// The worksheet as a calculation: its units, how results are shown unless a block says
+/// otherwise, its own units, and the data that describes the document.
+fn worksheet() -> Tab {
+    tab(
+        "Worksheet",
+        vec![
             panel(
                 "Unit system",
                 vec![Column::LargeSplit(Split {
@@ -212,26 +228,21 @@ fn units() -> Tab {
                     ],
                 })],
             ),
-            panel(
-                "Result unit",
-                vec![Column::Rows(vec![vec![Cell::Menu {
-                    menu: it(CommandId::UnitsShowInMenu),
-                    first: it(CommandId::UnitsDisplayReset),
-                }]])],
-            ),
+            panel("Results", vec![Column::Custom(Custom::WorksheetResults)]),
             panel(
                 "Custom units",
                 vec![stack(&[CommandId::UnitsDefine, CommandId::UnitsManage])],
             ),
+            panel("Document", vec![large(CommandId::DocumentData)]),
         ],
-    }
+    )
 }
 
-/// How the worksheet is shown: zoom, page, guides and windows.
+/// How the worksheet is shown: zoom, Draft or Print view, guides and panes.
 fn view() -> Tab {
-    Tab {
-        title: "View",
-        panels: vec![
+    tab(
+        "View",
+        vec![
             panel(
                 "Zoom",
                 vec![
@@ -243,19 +254,7 @@ fn view() -> Tab {
                     stack(&[CommandId::ViewZoom100]),
                 ],
             ),
-            panel(
-                "Page",
-                vec![
-                    Column::Large(it(CommandId::DocPageSetup)),
-                    Column::Large(it(CommandId::DocPageAdd)),
-                    stack(&[
-                        CommandId::DocPageUp,
-                        CommandId::DocPageDown,
-                        CommandId::DocPageRemove,
-                    ]),
-                    Column::Large(it(CommandId::ViewRender)),
-                ],
-            ),
+            panel("Mode", vec![large(CommandId::ViewRender)]),
             panel(
                 "Show",
                 vec![
@@ -268,262 +267,41 @@ fn view() -> Tab {
                 ],
             ),
             panel(
-                "Window",
+                "Panes",
                 vec![
-                    Column::Large(it(CommandId::ViewNavigation)),
-                    Column::Large(it(CommandId::ViewProperties)),
-                    Column::Large(it(CommandId::ViewResetLayout)),
+                    large(CommandId::ViewNavigation),
+                    large(CommandId::ViewProblems),
+                    large(CommandId::ViewResetLayout),
                 ],
             ),
         ],
-    }
+    )
 }
 
 fn help() -> Tab {
-    Tab {
-        title: "Help",
-        panels: vec![panel(
+    tab(
+        "Help",
+        vec![panel(
             "Help",
-            vec![
-                Column::Large(it(CommandId::HelpShortcuts)),
-                Column::Large(it(CommandId::HelpAbout)),
-            ],
+            vec![large(CommandId::HelpShortcuts), large(CommandId::HelpAbout)],
         )],
-    }
+    )
+}
+
+/// The Greek letters, for the Symbols flyout of the Math tab.
+fn greek() -> Vec<Item> {
+    greek_symbols()
+        .map(|c| it(CommandId::InsertSymbol(c)))
+        .collect()
+}
+
+/// A Rows column with one run-time menu.
+fn menu(menu: CommandId, first: CommandId) -> Column {
+    Column::Rows(vec![vec![Cell::Menu {
+        menu: it(menu),
+        first: it(first),
+    }]])
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashSet;
-
-    fn all_items(r: &Ribbon) -> Vec<&Item> {
-        items_of(r.tabs.iter().collect())
-    }
-
-    /// The items of the tabs: each command sits in exactly one of them.
-    fn ordinary_items(r: &Ribbon) -> Vec<&Item> {
-        items_of(r.tabs.iter().collect())
-    }
-
-    fn items_of(tabs: Vec<&Tab>) -> Vec<&Item> {
-        let mut v = Vec::new();
-        for p in tabs.into_iter().flat_map(|t| &t.panels) {
-            v.extend(p.extra.iter());
-            for c in &p.columns {
-                match c {
-                    Column::Large(i) => v.push(i),
-                    Column::LargeSplit(s) => v.extend(s.items.iter()),
-                    Column::Stack(is) => v.extend(is.iter()),
-                    Column::Rows(rows) => {
-                        for cell in rows.iter().flatten() {
-                            match cell {
-                                Cell::Icon(i) => v.push(i),
-                                Cell::Menu { menu, first } => {
-                                    v.push(menu);
-                                    v.push(first);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        v
-    }
-
-    fn panel_titles(tab: &str) -> Vec<&'static str> {
-        let r = opencalc_ribbon();
-        let tab = r.tabs.iter().find(|t| t.title == tab).expect(tab);
-        tab.panels.iter().map(|p| p.title).collect()
-    }
-
-    #[test]
-    fn the_tabs_are_organised_by_task() {
-        let titles: Vec<_> = opencalc_ribbon().tabs.iter().map(|t| t.title).collect();
-        assert_eq!(
-            titles,
-            ["Home", "Insert", "Draw", "Format", "Units", "View", "Help"]
-        );
-    }
-
-    #[test]
-    fn the_panels_are_as_documented_in_the_ribbon_map() {
-        assert_eq!(
-            panel_titles("Home"),
-            [
-                "Clipboard",
-                "Regions",
-                "Edit",
-                "Region",
-                "Calculate",
-                "Check"
-            ]
-        );
-        assert_eq!(
-            panel_titles("Insert"),
-            ["Data", "Objects", "Programming", "Symbols", "Functions"]
-        );
-        assert_eq!(panel_titles("Draw"), ["Shapes", "Order", "Align"]);
-        assert_eq!(panel_titles("Format"), ["Text", "Numbers", "Region"]);
-        assert_eq!(
-            panel_titles("Units"),
-            ["Unit system", "Result unit", "Custom units"]
-        );
-        assert_eq!(panel_titles("View"), ["Zoom", "Page", "Show", "Window"]);
-        assert_eq!(panel_titles("Help"), ["Help"]);
-    }
-
-    /// A tab with one control is a sign the ribbon is badly divided: every ordinary
-    /// tab holds at least four commands in at least two groups, except Help.
-    #[test]
-    fn no_ordinary_tab_is_nearly_empty() {
-        let r = opencalc_ribbon();
-        for tab in r.tabs.iter().filter(|t| t.title != "Help") {
-            let count = items_of(vec![tab]).len();
-            assert!(count >= 4, "{} has only {count} commands", tab.title);
-            assert!(tab.panels.len() >= 2, "{} has one group", tab.title);
-        }
-    }
-
-    /// Every tab, drawn for real, must fit the narrowest window the program allows.
-    #[test]
-    fn every_tab_fits_the_smallest_window() {
-        use crate::ribbon::{CommandSource, RibbonState};
-        use eframe::egui;
-        struct All;
-        impl CommandSource for All {
-            fn is_enabled(&self, _: CommandId) -> bool {
-                true
-            }
-            fn shortcut_text(&self, _: CommandId) -> Option<String> {
-                None
-            }
-        }
-        let ribbon = opencalc_ribbon();
-        let theme = crate::theme::Theme::paper();
-        let ctx = egui::Context::default();
-        for tab in 0..ribbon.tabs.len() {
-            let mut width = 0.0;
-            let mut state = RibbonState {
-                active_tab: tab,
-                ..Default::default()
-            };
-            // Two frames: the first lays text out, the second has settled.
-            for _ in 0..2 {
-                let input = egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(3000.0, 400.0),
-                    )),
-                    ..Default::default()
-                };
-                let _ = ctx.run(input, |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
-                        width = ribbon.show(ui, &theme, &mut state, &All).width;
-                    });
-                });
-            }
-            // The ribbon sits inside 6 px margins on each side.
-            let room = crate::MIN_WIDTH - 12.0;
-            assert!(
-                width <= room,
-                "the {} tab needs {width:.0} px; the smallest window leaves {room:.0}",
-                ribbon.tabs[tab].title
-            );
-        }
-    }
-
-    #[test]
-    fn command_ids_are_unique() {
-        let r = opencalc_ribbon();
-        let mut seen = HashSet::new();
-        for i in ordinary_items(&r) {
-            assert!(
-                seen.insert(i.command),
-                "duplicate command id {:?}",
-                i.command
-            );
-        }
-    }
-
-    /// Nothing may exist without a way to reach it: every command is on the
-    /// ribbon, the application menu or the quick access toolbar, or is raised by a
-    /// window, a tab, the Home page or a key (listed here).
-    #[test]
-    fn every_command_can_be_reached_from_somewhere() {
-        use crate::panels::title::QUICK_ACCESS;
-        let ribbon = opencalc_ribbon();
-        let mut reachable: HashSet<CommandId> =
-            all_items(&ribbon).iter().map(|i| i.command).collect();
-        reachable.extend(crate::panels::app_menu::commands());
-        reachable.extend(QUICK_ACCESS);
-        reachable.extend([
-            CommandId::HelpGuide,          // not built yet, so not on the ribbon
-            CommandId::FileClose,          // the worksheet tab's close button, Ctrl+W
-            CommandId::FileExample,        // the Home page, the File menu
-            CommandId::AppMenu,            // the app button, Alt+F
-            CommandId::AppMenuClose,       // the File menu: Escape, a click outside
-            CommandId::TabHome,            // the Home tab
-            CommandId::HelpAboutClose,     // the About window
-            CommandId::AppOptionsClose,    // the Options window
-            CommandId::AppOptionsDefaults, // the Options window
-            CommandId::FileClearRecent,    // the Options window
-            CommandId::ThemeNeutral,       // the Options window
-            CommandId::ThemeSlate,         // the Options window
-            CommandId::DialogSave,         // the unsaved-changes dialog
-            CommandId::DialogDiscard,      // the unsaved-changes dialog
-            CommandId::DialogCancel,       // the unsaved-changes dialog
-            CommandId::UnitsClose,         // the Units window
-            CommandId::FindNext,           // the Find window, F3
-            CommandId::FindPrev,           // the Find window, Shift+F3
-            CommandId::FindReplaceOne,     // the Find window
-            CommandId::FindReplaceAll,     // the Find window
-            CommandId::FindClose,          // the Find window
-            CommandId::MatrixClose,        // the Matrix window
-            CommandId::LabelClose,         // the Label window
-            CommandId::LabelsClose,        // the Labels window
-            CommandId::FileTypeRegister,   // the Options window
-            CommandId::FileTypeRemove,     // the Options window
-            CommandId::HelpShortcutsClose, // the Shortcuts window
-            CommandId::MasterDone,         // the banner above a master being edited
-            CommandId::DialogOk,           // the message dialog
-            CommandId::DialogRestore,      // the recovery dialog
-            CommandId::DialogDropRecovery, // the recovery dialog
-            CommandId::DialogExportAnyway, // the out-of-date results dialog
-            CommandId::DialogRecalculate,  // the out-of-date results dialog
-            CommandId::PictureChoose,      // the Picture window
-            CommandId::TableImportCsv,     // the Table window
-            CommandId::TableExportCsv,     // the Table window
-        ]);
-        for command in CommandId::ALL {
-            assert!(reachable.contains(command), "{command:?} cannot be reached");
-        }
-    }
-
-    #[test]
-    fn stacks_and_rows_hold_at_most_three_rows() {
-        for p in opencalc_ribbon().tabs.iter().flat_map(|t| &t.panels) {
-            for c in &p.columns {
-                match c {
-                    Column::Stack(v) => assert!(v.len() <= 3, "{}", p.title),
-                    Column::Rows(v) => assert!(v.len() <= 3, "{}", p.title),
-                    _ => {}
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn greek_flyout_commands_are_all_distinct() {
-        let r = opencalc_ribbon();
-        let symbols = r
-            .tabs
-            .iter()
-            .flat_map(|t| &t.panels)
-            .find(|p| p.title == "Symbols")
-            .expect("a Symbols panel");
-        let ids: HashSet<_> = symbols.extra.iter().map(|i| i.command).collect();
-        assert_eq!(ids.len(), 16);
-    }
-}
+mod tests;

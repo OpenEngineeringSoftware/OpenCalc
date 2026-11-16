@@ -8,6 +8,7 @@
 mod actions;
 mod arranging;
 pub mod association;
+mod blocks;
 mod checking;
 mod clipboard;
 mod data;
@@ -242,6 +243,7 @@ impl App {
                 Effect::ExportNow(kind) => self.export_now(kind),
                 Effect::ImportCsv => self.import_csv(),
                 Effect::ChoosePicture => self.choose_picture(),
+                Effect::ExplorePlot(id) => crate::panels::plot_view::open(ctx, id),
                 Effect::ExportCsv => self.export_csv(),
                 Effect::Restore(r) => self.restore(r),
                 Effect::DeleteFile(path) => {

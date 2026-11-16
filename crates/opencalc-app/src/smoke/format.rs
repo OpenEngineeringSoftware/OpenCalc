@@ -73,26 +73,24 @@ fn more_and_fewer_decimals_change_how_the_result_reads_and_undo_one_step_each() 
     assert_eq!(result(&h, shown), "1234.568");
 }
 
+/// Choose `n` in the Math tab's Notation list (`None`: the worksheet's).
+fn set_notation(h: &mut Harness, n: Option<Notation>) {
+    let edits = crate::panels::ribbon_host::math::notation_edit(&h.app.state, n);
+    crate::app::dispatch::apply_canvas(&mut h.app.state, 0, edits);
+    h.frame();
+}
+
 #[test]
-fn scientific_and_engineering_switch_on_and_off_and_exclude_each_other() {
+fn the_notation_list_sets_scientific_or_engineering_and_puts_the_worksheet_s_back() {
     let (mut h, shown, _) = setup();
     select(&mut h, &[shown]);
-    h.command(CommandId::FormatScientific);
+    set_notation(&mut h, Some(Notation::Scientific));
     assert_eq!(result(&h, shown), "1.235e3");
-    assert!(h
-        .app
-        .state
-        .active_toggles()
-        .contains(&CommandId::FormatScientific));
-    h.command(CommandId::FormatEngineering);
+    set_notation(&mut h, Some(Notation::Engineering));
     assert_eq!(result(&h, shown), "1.235e3", "1234 is 1.234e3 either way");
     assert_eq!(notation(&h, shown), Notation::Engineering);
-    let on = h.app.state.active_toggles();
-    assert!(
-        on.contains(&CommandId::FormatEngineering) && !on.contains(&CommandId::FormatScientific)
-    );
-    // Pressing the one that is on puts the default back.
-    h.command(CommandId::FormatEngineering);
+    // "Worksheet" puts the default back.
+    set_notation(&mut h, None);
     assert_eq!(notation(&h, shown), Notation::General);
     assert_eq!(result(&h, shown), "1234.568");
 }
@@ -101,7 +99,7 @@ fn scientific_and_engineering_switch_on_and_off_and_exclude_each_other() {
 fn engineering_notation_uses_exponents_in_threes() {
     let (mut h, _, other) = setup();
     select(&mut h, &[other]);
-    h.command(CommandId::FormatEngineering);
+    set_notation(&mut h, Some(Notation::Engineering));
     h.command(CommandId::FormatDecimalsMore);
     // y := 0.5 shows its result only if evaluated, so look at the format itself.
     let RegionKind::Math(m) = &h.sheet().doc.region(other).unwrap().kind else {
@@ -126,7 +124,8 @@ fn only_math_regions_in_the_selection_are_formatted_and_nothing_is_recalculated(
     );
     select(&mut h, &[shown, other, text]);
     let eval = h.sheet().doc.eval_revision();
-    h.command(CommandId::FormatScientific);
+    select(&mut h, &[shown, other]);
+    set_notation(&mut h, Some(Notation::Scientific));
     assert_eq!(notation(&h, shown), Notation::Scientific);
     assert_eq!(notation(&h, other), Notation::Scientific);
     assert_eq!(h.sheet().doc.eval_revision(), eval, "display only");
@@ -143,12 +142,7 @@ fn the_format_commands_need_a_math_region_selected() {
         RegionKind::Text { text: "n".into() },
         Point::new(40.0, 900.0),
     );
-    let formats = [
-        CommandId::FormatDecimalsMore,
-        CommandId::FormatDecimalsLess,
-        CommandId::FormatScientific,
-        CommandId::FormatEngineering,
-    ];
+    let formats = [CommandId::FormatDecimalsMore, CommandId::FormatDecimalsLess];
     select(&mut h, &[]);
     assert!(formats.iter().all(|c| !h.app.registry().allows(*c)));
     select(&mut h, &[text]);
@@ -158,7 +152,7 @@ fn the_format_commands_need_a_math_region_selected() {
     // Used with nothing to act on, a command changes nothing.
     select(&mut h, &[text]);
     let revision = h.sheet().doc.revision();
-    h.command(CommandId::FormatScientific);
+    h.command(CommandId::FormatDecimalsMore);
     assert_eq!(h.sheet().doc.revision(), revision);
 }
 
@@ -166,7 +160,7 @@ fn the_format_commands_need_a_math_region_selected() {
 fn the_format_is_saved_with_the_worksheet_and_survives_copy_and_paste() {
     let (mut h, shown, other) = setup();
     select(&mut h, &[shown]);
-    h.command(CommandId::FormatScientific);
+    set_notation(&mut h, Some(Notation::Scientific));
     h.command(CommandId::FormatDecimalsMore);
 
     let loaded = load_bytes(&save_bytes(&h.sheet().doc).unwrap()).unwrap();
@@ -265,10 +259,10 @@ fn a_chosen_unit_combines_with_the_number_format_and_is_saved() {
     select(&mut h, &[length]);
     h.command(CommandId::UnitsShowIn("mm"));
     h.command(CommandId::FormatDecimalsLess);
-    h.command(CommandId::FormatScientific);
+    set_notation(&mut h, Some(Notation::Scientific));
     assert_eq!(result(&h, length), "2.00e3 mm");
     // A format change keeps the unit, and the other way round.
-    h.command(CommandId::FormatScientific);
+    set_notation(&mut h, None);
     assert_eq!(result(&h, length), "2000.00 mm");
     let bytes = save_bytes(&h.sheet().doc).unwrap();
     let loaded = load_bytes(&bytes).unwrap();
@@ -481,25 +475,20 @@ fn more_and_fewer_decimals_count_from_what_the_worksheet_shows() {
 }
 
 #[test]
-fn switching_a_notation_off_goes_back_to_the_worksheet_or_to_plain_numbers() {
+fn the_worksheet_s_notation_is_kept_as_nothing_and_a_block_can_still_ask_for_plain() {
     let (mut h, shown, _) = setup();
     select(&mut h, &[shown]);
-    // The worksheet shows plain numbers: off is "set nothing", so nothing is saved.
-    h.command(CommandId::FormatScientific);
-    h.command(CommandId::FormatScientific);
+    // "Worksheet" is "set nothing", so nothing is saved.
+    set_notation(&mut h, Some(Notation::Scientific));
+    set_notation(&mut h, None);
     let RegionKind::Math(m) = &h.sheet().doc.region(shown).unwrap().kind else {
         panic!()
     };
     assert!(m.format().is_default());
-    // The worksheet shows scientific: the block shows it too, and off means plain.
+    // The worksheet shows scientific: the block shows it too, unless it says plain.
     set_defaults(&mut h, Notation::Scientific, None);
     assert!(result(&h, shown).contains('e'));
-    assert!(h
-        .app
-        .state
-        .active_toggles()
-        .contains(&CommandId::FormatScientific));
-    h.command(CommandId::FormatScientific);
+    set_notation(&mut h, Some(Notation::General));
     assert_eq!(
         result(&h, shown),
         "1234.568",

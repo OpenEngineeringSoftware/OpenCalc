@@ -40,7 +40,8 @@ impl AppState {
     /// app starts with, and what "Reset layout" goes back to.
     pub fn default_layout(&mut self) {
         self.show_dock_tab(DockTab::Pages);
-        self.properties_open = true;
+        // The Problems pane opens when asked for: the status bar's count, Run checks.
+        self.problems_open = false;
     }
 }
 
@@ -131,10 +132,11 @@ mod tests {
     }
 
     #[test]
-    fn the_default_layout_has_both_panels_open() {
+    fn the_default_layout_has_the_navigation_pane_open_and_problems_closed() {
         let mut s = state();
+        s.problems_open = true;
         s.default_layout();
-        assert!(s.dock_open && s.properties_open);
+        assert!(s.dock_open && !s.problems_open);
         assert_eq!(s.dock_tab, DockTab::Pages);
     }
 }

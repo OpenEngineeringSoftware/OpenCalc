@@ -1,15 +1,35 @@
-//! The Document data form in the Worksheet tab: the named text that describes the document
-//! (project number, revision, who checked it). Each piece is a labelled box; whatever is typed
-//! shows wherever text says `{name}`, such as the banner and footer of a page master.
-//! Every change is an edit, so it undoes; typing in one box is one undo step.
+//! The Document data window: the named text that describes the document (project number,
+//! revision, who checked it). Each piece is a labelled box; whatever is typed shows wherever
+//! text says `{name}`, such as the banner and footer of a page master, and in data boxes.
+//! Opened from Worksheet > Document data, and from a data box's tab. Every change is an
+//! edit, so it undoes; typing in one box is one undo step.
 
-use eframe::egui::{self, Id, RichText, TextEdit, Ui};
+use eframe::egui::{self, Context, Id, RichText, TextEdit, Ui};
 use opencalc_core::document::{title_block, Property, MAX_PROPERTIES, MAX_PROPERTY_CHARS};
 use opencalc_core::edit::Edit;
 
+use super::Commands;
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
+use crate::commands::CommandId;
 use crate::theme::type_size;
+use crate::widgets;
+
+/// The window, while it is open.
+pub fn show(ctx: &Context, state: &AppState, cmds: &mut Commands, out: &mut Vec<CanvasCmd>) {
+    if !state.document_data_open || state.active_sheet().is_none() {
+        return;
+    }
+    let mut open = true;
+    widgets::dialog(ctx, &state.theme, "Document data", &mut open, 380.0, |ui| {
+        egui::ScrollArea::vertical()
+            .max_height(ctx.screen_rect().height() * 0.6)
+            .show(ui, |ui| section(ui, state, out));
+    });
+    if !open {
+        cmds.push(CommandId::DocumentDataClose);
+    }
+}
 
 fn small(ui: &mut Ui, state: &AppState, text: &str) {
     ui.label(
@@ -27,18 +47,16 @@ fn set(out: &mut Vec<CanvasCmd>, list: Vec<Property>, seal: bool) {
 }
 
 /// The form, for the worksheet in view.
-pub fn section(ui: &mut Ui, state: &AppState, out: &mut Vec<CanvasCmd>) {
+fn section(ui: &mut Ui, state: &AppState, out: &mut Vec<CanvasCmd>) {
     let Some(sheet) = state.active_sheet() else {
         return;
     };
     let list = sheet.doc.properties();
-    small(ui, state, "DOCUMENT DATA");
-    ui.add_space(2.0);
     if list.is_empty() {
         small(
             ui,
             state,
-            "Project number, revision, who checked it: type each once here and show it anywhere with {name}, such as in a page master.",
+            "Project number, revision, who checked it: type each once here and show it anywhere with {name}, such as in a page master or a data box.",
         );
         if ui.button("Add the title block").clicked() {
             set(out, title_block(), true);

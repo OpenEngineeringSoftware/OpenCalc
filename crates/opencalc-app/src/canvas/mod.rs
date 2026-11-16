@@ -36,6 +36,7 @@ mod result;
 pub(crate) mod separate;
 mod shape;
 mod table;
+mod table_edit;
 mod text_block;
 pub mod text_style;
 pub(crate) mod unit_slot;
@@ -47,6 +48,7 @@ use opencalc_core::edit::Edit;
 
 use adapt::{rect_of, Sizes};
 use pointer::drag::Drag;
+pub use table_edit::TableCell;
 pub use view::CanvasView;
 
 /// What the canvas asks the app to do after the frame.
@@ -60,8 +62,6 @@ pub enum CanvasCmd {
     /// Put the remembered caret of a text region at this character, forgetting what was
     /// marked: after something was inserted from outside the page.
     TextCaret(RegionId, usize),
-    /// Open this page master for editing (after the edit that made it, when it is new).
-    OpenMaster(opencalc_core::document::MasterId),
     /// Open this page master for editing with one of its blocks selected: a double click on
     /// master content on a page.
     OpenMasterAt(opencalc_core::document::MasterId, RegionId),
@@ -101,6 +101,8 @@ pub struct CanvasUi {
     pub field: Option<editor::Field>,
     /// The unit being typed into the slot after a result.
     pub unit_edit: Option<unit_slot::UnitEdit>,
+    /// The table cell being typed in, or last typed in (the ribbon's Table tab acts on it).
+    pub table_cell: Option<TableCell>,
     /// The drawing tool: the next drag draws a shape of this kind (Escape or a
     /// finished shape puts it away).
     pub pen: Option<ShapeKind>,
@@ -139,6 +141,7 @@ impl Default for CanvasUi {
             enter_at_start: false,
             field: None,
             unit_edit: None,
+            table_cell: None,
             pen: None,
             insert_at: Pos2::new(40.0, 40.0),
             grid: Default::default(),
@@ -165,6 +168,9 @@ impl CanvasUi {
         if self.editing.is_some_and(|id| !exists(&id)) {
             self.editing = None;
         }
+        if self.table_cell.is_some_and(|c| !exists(&c.id)) {
+            self.table_cell = None;
+        }
         self.sizes.retain(|id, _| exists(id));
     }
 
@@ -177,6 +183,7 @@ impl CanvasUi {
         self.unit_edit = None;
         self.text_sel = None;
         self.text_caret = None;
+        self.table_cell = None;
         self.pen = None;
         self.armed = false;
         self.cancel_gesture();

@@ -36,23 +36,14 @@ pub(super) fn dispatch_view(state: &mut AppState, command: CommandId) -> Option<
         }
         UnitsDefine | UnitsManage => state.units_open = true,
         UnitsClose => state.units_open = false,
-        // Page setup is the worksheet view of the Properties panel: open it with
-        // nothing selected.
-        DocPageSetup => {
-            state.properties_open = true;
-            state.properties_tab = crate::commands::PropertiesTab::Worksheet;
-            if let Some(i) = state.active {
-                state.sheets[i].canvas.selection.clear();
-            }
-        }
-        ViewProperties => state.properties_open = !state.properties_open,
-        PropertiesShow(tab) => {
-            state.properties_open = true;
-            state.properties_tab = tab;
-            if tab == crate::commands::PropertiesTab::Problems {
+        ViewProblems => {
+            state.problems_open = !state.problems_open;
+            if state.problems_open {
                 state.refresh_findings();
             }
         }
+        DocumentData => state.document_data_open = true,
+        DocumentDataClose => state.document_data_open = false,
         DocPageAdd => super::pages::add_page(state),
         DocPageUp => super::pages::move_page(state, -1),
         DocPageDown => super::pages::move_page(state, 1),

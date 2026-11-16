@@ -64,10 +64,10 @@ pub struct AppState {
     /// The File menu behind the app button.
     pub app_menu_open: bool,
     pub about_open: bool,
-    /// The right panel is open.
-    pub properties_open: bool,
-    /// Which tab of it is chosen. Only a click, Run checks or Page setup changes it.
-    pub properties_tab: crate::commands::PropertiesTab,
+    /// The right pane, the worksheet's problems, is open.
+    pub problems_open: bool,
+    /// The Document data window is open.
+    pub document_data_open: bool,
     /// A text box (not the math editor) held the keyboard last frame.
     pub text_box_focus: bool,
     /// A short note for the status bar ("Saved ..."), and when it was made.
@@ -141,8 +141,8 @@ impl AppState {
             viewport: Rect::from_min_size(Pos2::ZERO, eframe::egui::vec2(800.0, 600.0)),
             app_menu_open: false,
             about_open: false,
-            properties_open: false,
-            properties_tab: Default::default(),
+            problems_open: false,
+            document_data_open: false,
             text_box_focus: false,
             notice: None,
             render: false,
@@ -232,6 +232,7 @@ impl AppState {
             editing_math: sheet.is_some_and(|s| s.canvas.field.is_some()),
             page: self.page,
             in_master: sheet.is_some_and(|s| s.master_view.is_some()),
+            selected: crate::panels::ribbon_host::selected_kind(self),
         }
     }
 
@@ -245,7 +246,7 @@ impl AppState {
             (self.live_recalc, CommandId::CalcAuto),
             (self.show_functions(), CommandId::ViewFunctions),
             (self.dock_open, CommandId::ViewNavigation),
-            (self.properties_open, CommandId::ViewProperties),
+            (self.problems_open, CommandId::ViewProblems),
         ]
         .into_iter()
         .filter_map(|(on, command)| on.then_some(command))
@@ -259,19 +260,12 @@ impl AppState {
         .collect()
     }
 
-    /// The notation commands switched on for the selected results.
+    /// The style commands switched on for the selection.
     fn notation_commands(&self) -> Vec<CommandId> {
-        use opencalc_core::document::Notation;
-        [
-            (Notation::Scientific, CommandId::FormatScientific),
-            (Notation::Engineering, CommandId::FormatEngineering),
-        ]
-        .into_iter()
-        .filter(|(n, _)| super::formatting::all_in(self, *n))
-        .map(|(_, c)| c)
-        .chain(super::formatting::style_commands(self))
-        .chain(super::arranging::all_locked(self).then_some(CommandId::RegionLock))
-        .collect()
+        super::formatting::style_commands(self)
+            .into_iter()
+            .chain(super::arranging::all_locked(self).then_some(CommandId::RegionLock))
+            .collect()
     }
 
     /// The unit system of the active worksheet, as its command.

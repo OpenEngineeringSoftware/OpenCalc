@@ -80,7 +80,7 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
 ## 4b. Document data and the calculation note (built)
 
 - **Document data** is the answer to decision 3: a list of named text values kept in the worksheet
-  (`properties`), edited as a form at the top of the Worksheet tab, read anywhere with `{name}`. It
+  (`properties`), edited in the Document data window (Worksheet > Document data), read anywhere with `{name}`. It
   beats a variable of the same name; an empty one is blank in a print and flagged in Draft. Insert value
   lists it first. (Decision 3 said "ordinary variables"; a form is easier and keeps the
   title block off the page, so the form replaced that for title-block data. Variables still work
@@ -89,10 +89,10 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
   master and a first page laid out from the page setup.
 - **Data box** (Insert > Data box) is the block that writes to the document data, kept apart from text so it is
   plain which is which: a label, and a bordered, tinted (in Draft) box that edits one named piece of
-  data in place, with its own Element tab. A text block with a field in it only shows the data. The
+  data in place, with its own Data box tab on the ribbon. A text block with a field in it only shows the data. The
   calculation note's Project Details are data boxes.
 - **Wrap** and **If too long** (cut off, ellipsis or shrink to fit) are text options for text blocks and data boxes.
-- **Text alignment** (left, centre, right, in the Text panel) was added so the footer can be
+- **Text alignment** (left, centre, right, on the Text tab) was added so the footer can be
   centred across the page; it is part of a text block's style.
 
 ## 5. Open points

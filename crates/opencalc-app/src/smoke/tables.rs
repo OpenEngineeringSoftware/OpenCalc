@@ -12,7 +12,7 @@ use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
 use crate::export::raster::Image;
 use crate::export::{render_pages, Source};
-use crate::panels::table_window::selected_table;
+use crate::panels::ribbon_host::table::selected_table;
 use crate::theme::Theme;
 
 fn table_id(h: &Harness) -> RegionId {

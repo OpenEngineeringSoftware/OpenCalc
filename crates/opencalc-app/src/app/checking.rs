@@ -27,12 +27,10 @@ fn order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
 }
 
 impl AppState {
-    /// The Problems tab is showing, so the findings are kept up to date and a hovered row
+    /// The Problems pane is showing, so the findings are kept up to date and a hovered row
     /// outlines its block.
     pub fn problems_showing(&self) -> bool {
-        self.properties_tab == crate::commands::PropertiesTab::Problems
-            && self.properties_open
-            && self.active.is_some()
+        self.problems_open && self.active.is_some()
     }
 
     /// Bring the findings up to date with the active worksheet. Evaluating is done once
@@ -100,10 +98,9 @@ impl AppState {
 /// Run a Check command. `None` if `command` is not one of them.
 pub fn dispatch_check(state: &mut AppState, command: CommandId) -> Option<Vec<Effect>> {
     match command {
-        // Run checks shows the Problems tab of the right panel, opening the panel if need be.
+        // Run checks shows the Problems pane, opening it if need be.
         CommandId::CalcCheck => {
-            state.properties_tab = crate::commands::PropertiesTab::Problems;
-            state.properties_open = true;
+            state.problems_open = true;
             state.refresh_findings();
         }
         CommandId::WarnNext => state.step_finding(true),

@@ -289,10 +289,17 @@ fn click(
     if resp.double_clicked() {
         cmds.push(CanvasCmd::Seal);
         if let Some(id) = hit_test(regions, &st.sizes, to_doc(pos)) {
-            if regions.iter().any(|r| r.id == id && r.kind.is_editable()) {
+            if let Some(r) = regions.iter().find(|r| r.id == id && r.kind.is_editable()) {
                 st.selection = vec![id];
                 st.editing = Some(id);
                 st.focus_edit = true;
+                // A table is typed into the cell that was double-clicked.
+                if let RegionKind::Table(spec) = &r.kind {
+                    let top_left = view.rect_to_screen(rect_of(r, &st.sizes), origin).min;
+                    let at = super::table_edit::cell_at(ui, spec, top_left, view.zoom, pos);
+                    let (row, col) = at.unwrap_or((0, 0));
+                    st.start_table_cell(super::TableCell { id, row, col });
+                }
             }
         }
     } else if resp.clicked() {

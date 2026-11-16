@@ -23,7 +23,6 @@ const MENU_W: f32 = 112.0;
 fn cell_width(cell: &Cell) -> f32 {
     match cell {
         Cell::Menu { .. } => MENU_W,
-        Cell::Icon(_) => w::SMALL_H,
     }
 }
 
@@ -61,7 +60,6 @@ pub(super) fn rows_ui(ui: &mut Ui, cx: &mut Cx, rows: &[Vec<Cell>]) {
                 };
                 let width = widths[ri][ci] + extra;
                 match cell {
-                    Cell::Icon(item) => small_item(ui, cx, item, None, width),
                     Cell::Menu { menu, first } => menu_cell(ui, cx, menu, first, width),
                 }
             }

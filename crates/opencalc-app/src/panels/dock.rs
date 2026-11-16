@@ -1,6 +1,6 @@
-//! The left panel: a tab strip, and under it the page pictures, Find or the function
+//! The left pane: a tab strip, and under it the page pictures, Find or the function
 //! list. It is the place for lists and tools that help you move around the worksheet
-//! (docs/UI_STRUCTURE.md); settings of what is selected stay in the Properties panel.
+//! (docs/UI_STRUCTURE.md); settings are on the ribbon.
 
 use eframe::egui::{self, Context, Frame, Ui};
 
@@ -36,7 +36,7 @@ pub fn show(
             tabs(ui, state, cmds);
             ui.add_space(6.0);
             match state.dock_tab {
-                DockTab::Pages => page_list::body(ui, state, cmds, out),
+                DockTab::Pages => page_list::body(ui, state, cmds),
                 DockTab::Find => find::body(ui, state, cmds, typed),
                 DockTab::Functions => functions::show(ui, state, out),
             }

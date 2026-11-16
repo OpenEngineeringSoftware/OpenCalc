@@ -122,6 +122,7 @@ The shell is intentionally dense compared with a consumer web app. Preserve that
 - Escape closes the topmost popup/dialog first and cancels transient interaction states.
 - Tooltips explain icon-only actions and may include the keyboard shortcut.
 - Preserve predictable placement and interaction across sibling apps, even when command names differ.
+- Settings of a selected object live with the commands, on a contextual tab or tool group that appears with the selection, after the ordinary tabs, its title in the accent colour with a 2 px accent bar along its top. Side panels are for browsing and lists, not for the settings of a selection (OpenCalc: `UI_STRUCTURE.md`).
 
 ## 8. Content and workspace surfaces
 

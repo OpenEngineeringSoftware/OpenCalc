@@ -3,9 +3,7 @@
 //! Display only. These change a region's `ResultFormat`, as one undoable step, and
 //! never a value, so nothing is recalculated.
 
-use opencalc_core::document::{
-    FontStyle, Notation, RegionId, RegionKind, ResultFormat, Run, RunStyle,
-};
+use opencalc_core::document::{FontStyle, RegionId, RegionKind, ResultFormat, Run, RunStyle};
 use opencalc_core::edit::Edit;
 
 use super::dispatch::Effect;
@@ -202,17 +200,6 @@ pub fn defaults(state: &AppState) -> ResultFormat {
         .unwrap_or_default()
 }
 
-/// Whether every selected math region shows `notation` (and there is one), whether it
-/// sets that itself or takes it from the worksheet.
-pub fn all_in(state: &AppState, notation: Notation) -> bool {
-    let formats = selected_formats(state);
-    let base = defaults(state);
-    !formats.is_empty()
-        && formats
-            .iter()
-            .all(|(_, f)| f.resolved(&base).notation() == notation)
-}
-
 /// The Result unit menu for the selection: the units the selected results can be
 /// shown in (all of one kind, else none), and the unit the first one shows now.
 pub fn unit_menu(state: &AppState) -> (Vec<CommandId>, Option<String>) {
@@ -330,24 +317,6 @@ pub fn dispatch_format(state: &mut AppState, command: CommandId) -> Option<Vec<E
                 let shown = f.resolved(&base).fewer_decimals();
                 f.with_decimals(shown.decimals())
             })
-        }
-        FormatScientific | FormatEngineering => {
-            let notation = if command == FormatScientific {
-                Notation::Scientific
-            } else {
-                Notation::Engineering
-            };
-            // Pressing it again, with everything already so, puts it back: to what the
-            // worksheet says if that is plain numbers, else to plain numbers.
-            let target = if all_in(state, notation) {
-                match base.notation() {
-                    Notation::General => None,
-                    _ => Some(Notation::General),
-                }
-            } else {
-                Some(notation)
-            };
-            Box::new(move |f| f.with_notation_override(target))
         }
         UnitsDisplayReset => Box::new(|f| f.with_unit(None)),
         UnitsShowIn(unit) => Box::new(move |f| f.with_custom_unit(Some(unit.to_owned()))),

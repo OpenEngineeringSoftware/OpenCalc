@@ -1,19 +1,19 @@
 //! The Pages tab: add, move and remove pages, and under that a small picture of every
-//! page, the one in view marked. Clicking a picture scrolls to that page.
+//! page, the one in view marked. Clicking a picture scrolls to that page. It is for moving
+//! around: which master a page uses is on the ribbon's Page tab.
 
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 
-use super::{masters, Commands};
+use super::Commands;
 use crate::app::AppState;
 use crate::canvas::page_marks::page_label;
-use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
 use crate::theme::type_size;
 
 /// The widest a picture is drawn, whatever the panel's width.
 const MAX_WIDTH: f32 = 220.0;
 
-pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands, out: &mut Vec<CanvasCmd>) {
+pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands) {
     let Some(sheet) = state.active_sheet() else {
         return;
     };
@@ -23,12 +23,10 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands, out: &mut Vec<Ca
     let pages = pages.max(1);
     let (page_w, page_h) = sheet.doc.page().size();
     if let Some(id) = sheet.master_view {
-        editing_note(ui, state, id, cmds);
+        editing_note(ui, state, id);
         return;
     }
     buttons(ui, state, cmds);
-    ui.add_space(6.0);
-    masters::choice(ui, state, current.saturating_sub(1), out);
     ui.add_space(6.0);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -99,25 +97,17 @@ fn paint_page(
     painter.rect_stroke(rect, 0.0, outline, StrokeKind::Outside);
 }
 
-/// What the Pages tab says while a master is being edited.
-fn editing_note(
-    ui: &mut Ui,
-    state: &AppState,
-    id: opencalc_core::document::MasterId,
-    cmds: &mut Commands,
-) {
+/// What the Pages tab says while a master is being edited: the pages are not shown, and
+/// the ribbon's Master tab closes it.
+fn editing_note(ui: &mut Ui, state: &AppState, id: opencalc_core::document::MasterId) {
     let name = state
         .active_sheet()
         .and_then(|s| s.doc.master(id))
         .map_or("", |m| m.name.as_str());
     ui.label(RichText::new(format!("Editing master \"{name}\"")).strong());
     ui.label(
-        RichText::new("What you place here shows behind every page that uses this master.")
+        RichText::new("What you place here shows behind every page that uses this master. Close it from the Master tab.")
             .size(type_size::SMALL)
             .color(state.theme.text_weak),
     );
-    ui.add_space(6.0);
-    if ui.button("Done").clicked() {
-        cmds.push(CommandId::MasterDone);
-    }
 }

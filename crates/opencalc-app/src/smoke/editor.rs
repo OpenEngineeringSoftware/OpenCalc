@@ -519,13 +519,13 @@ fn clicking_a_flyout_that_floats_over_the_canvas_does_not_end_editing() {
     h.settle();
     let id = h.new_math();
     h.type_text("x:=");
-    // The Greek flyout (Insert tab, Symbols group) hangs below the ribbon, over the page.
+    // The Greek flyout (Math tab, Symbols group) hangs below the ribbon, over the page.
     let tab = h
         .app
         .ribbon
         .tabs
         .iter()
-        .position(|t| t.title == "Insert")
+        .position(|t| t.title == "Math")
         .unwrap();
     let panel = h.app.ribbon.tabs[tab]
         .panels

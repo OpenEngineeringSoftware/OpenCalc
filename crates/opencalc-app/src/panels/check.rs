@@ -1,4 +1,4 @@
-//! The Problems tab of the right panel: what is wrong, one entry each. Clicking an entry
+//! The list in the Problems pane: what is wrong, one entry each. Clicking an entry
 //! goes to that block; pointing at one outlines the block on the page. It reads the
 //! findings and asks for changes by command (R4).
 

@@ -1,5 +1,5 @@
 //! Why a block has the problems it has, in words. The page marks a block with an outline
-//! and says nothing; the Properties panel gives the reasons for the selected block, and
+//! and says nothing; the Problems pane gives the reasons for the selected block, and
 //! the Check window lists them for the whole worksheet.
 
 use opencalc_core::check::{redefinition_message, undefined_message, Finding, Severity};

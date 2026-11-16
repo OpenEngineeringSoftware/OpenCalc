@@ -49,6 +49,8 @@ pub enum Effect {
     ImportCsv,
     /// Choose an image file for the selected picture.
     ChoosePicture,
+    /// Open the larger, interactive view of this plot.
+    ExplorePlot(opencalc_core::document::RegionId),
     ExportCsv,
     /// Clipboard work, which needs the system clipboard.
     Copy,
@@ -108,6 +110,9 @@ pub fn dispatch(state: &mut AppState, command: CommandId) -> Option<Vec<Effect>>
         return Some(fx);
     }
     if let Some(fx) = super::labels::dispatch_labels(state, command) {
+        return Some(fx);
+    }
+    if let Some(fx) = super::blocks::dispatch_blocks(state, command) {
         return Some(fx);
     }
     let mut fx = Vec::new();
@@ -226,7 +231,6 @@ pub fn apply_canvas(state: &mut AppState, sheet: usize, cmds: Vec<CanvasCmd>) ->
                 state.sheets[sheet].edit(edit);
             }
             CanvasCmd::Seal => state.sheets[sheet].seal(),
-            CanvasCmd::OpenMaster(id) => state.sheets[sheet].enter_master(id),
             CanvasCmd::OpenMasterAt(id, block) => {
                 let open = &mut state.sheets[sheet];
                 open.enter_master(id);
@@ -429,7 +433,7 @@ mod tests {
             (CommandId::ViewReferences, |s| s.show_references, true),
             (CommandId::CalcAuto, |s| s.live_recalc, true),
             (CommandId::ViewFunctions, |s| s.show_functions(), false),
-            (CommandId::ViewProperties, |s| s.properties_open, false),
+            (CommandId::ViewProblems, |s| s.problems_open, false),
         ] {
             assert_eq!(get(&s), starts_on, "{}", command.name());
             run(&mut s, command);
@@ -443,15 +447,15 @@ mod tests {
     fn reset_layout_restores_the_panels_and_asks_for_new_widths() {
         let mut s = state();
         s.show_dock_tab(crate::commands::DockTab::Functions);
-        s.properties_open = false;
+        s.problems_open = true;
         let gen = s.layout_gen;
         assert_eq!(
             run(&mut s, CommandId::ViewResetLayout),
             vec![Effect::ResetDockWidths]
         );
         assert!(
-            s.dock_open && s.dock_tab == crate::commands::DockTab::Pages && s.properties_open,
-            "both panels open, on the pages"
+            s.dock_open && s.dock_tab == crate::commands::DockTab::Pages && !s.problems_open,
+            "the navigation pane open on the pages, problems closed"
         );
         assert_eq!(s.layout_gen, gen + 1);
     }
@@ -510,13 +514,13 @@ mod tests {
     }
 
     #[test]
-    fn page_setup_opens_the_panel_and_render_view_toggles() {
+    fn the_problems_pane_and_render_view_toggle() {
         let mut s = state();
-        assert!(!s.properties_open);
-        run(&mut s, CommandId::DocPageSetup);
-        assert!(s.properties_open);
-        run(&mut s, CommandId::ViewProperties);
-        assert!(!s.properties_open, "the same command closes it");
+        assert!(!s.problems_open);
+        run(&mut s, CommandId::ViewProblems);
+        assert!(s.problems_open);
+        run(&mut s, CommandId::ViewProblems);
+        assert!(!s.problems_open, "the same command closes it");
         run(&mut s, CommandId::ViewRender);
         assert!(s.render);
         run(&mut s, CommandId::ViewRender);

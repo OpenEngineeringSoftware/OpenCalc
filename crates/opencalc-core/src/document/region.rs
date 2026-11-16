@@ -183,7 +183,10 @@ impl RegionKind {
     pub fn is_editable(&self) -> bool {
         matches!(
             self,
-            RegionKind::Math(_) | RegionKind::Text { .. } | RegionKind::DataBox(_)
+            RegionKind::Math(_)
+                | RegionKind::Text { .. }
+                | RegionKind::DataBox(_)
+                | RegionKind::Table(_)
         )
     }
 }

@@ -48,6 +48,13 @@ pub(super) fn edit_overlay(
                 return;
             }
         },
+        RegionKind::Table(_) => match super::table_edit::edit(ui, env, r, screen, zoom, st, cmds) {
+            Some(done) => done,
+            None => {
+                st.editing = None;
+                return;
+            }
+        },
         RegionKind::Text { text } => match text_editor(ui, env, r, text, screen, zoom, st, cmds) {
             Some(done) => done,
             None => return,

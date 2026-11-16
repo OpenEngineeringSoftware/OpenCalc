@@ -17,7 +17,7 @@ const WIDTH: f32 = 1280.0;
 const HEIGHT: f32 = 780.0;
 
 /// Run a few frames and draw the last one with the software rasteriser.
-fn capture(h: &mut Harness) -> Image {
+pub(super) fn capture(h: &mut Harness) -> Image {
     let mut image = Image::white(WIDTH as usize, HEIGHT as usize);
     for _ in 0..4 {
         h.time += 0.05;
@@ -38,7 +38,7 @@ fn capture(h: &mut Harness) -> Image {
     image
 }
 
-fn save(dir: &std::path::Path, name: &str, image: &Image) {
+pub(super) fn save(dir: &std::path::Path, name: &str, image: &Image) {
     let bytes = crate::export::png_bytes(image).expect("a PNG");
     std::fs::write(dir.join(format!("{name}.png")), bytes).expect("write the picture");
 }
@@ -54,7 +54,8 @@ fn window_pictures() {
     crate::fonts::install(&h.ctx);
     h.settle();
     save(&dir, "1-start", &capture(&mut h));
-    h.command(CommandId::DocPageSetup);
+    let page = h.app.ribbon.tab_titled("Page").unwrap();
+    h.app.ribbon.pick(&mut h.app.ribbon_state, page);
     save(&dir, "2-worksheet", &capture(&mut h));
     let kinds = [
         ("plot", RegionKind::plot()),
@@ -76,7 +77,7 @@ fn window_pictures() {
 
     // Several pages: draft view, then render view, of the same worksheet.
     h.app.state.sheets[0].canvas.selection.clear();
-    h.command(CommandId::ViewProperties);
+    h.command(CommandId::ViewProblems);
     let (_, page_h) = h.sheet().doc.page().size();
     let stride = page_h + crate::canvas::page::GAP;
     for (n, text) in ["p := 1", "q := 2", "r := p + q"].into_iter().enumerate() {
@@ -192,28 +193,16 @@ fn note_pictures() {
         .map(|r| r.id)
         .expect("the first F");
     h.app.state.sheets[0].canvas.selection = vec![first];
-    h.app.state.properties_open = true;
+    h.app.state.problems_open = true;
     save(&dir, "34-problems-panel", &capture(&mut h));
     // The Math tab of the same block, with the worksheet default a notch off automatic.
-    h.command(CommandId::PropertiesShow(
-        crate::commands::PropertiesTab::Block,
-    ));
     save(&dir, "36-math-tab", &capture(&mut h));
-    h.command(CommandId::PropertiesShow(
-        crate::commands::PropertiesTab::Worksheet,
-    ));
     // The worksheet's problems: the Problems tab of the right panel.
     h.app.state.sheets[0].canvas.selection.clear();
     h.command(CommandId::CalcCheck);
     save(&dir, "35-problems-tab", &capture(&mut h));
-    h.command(CommandId::PropertiesShow(
-        crate::commands::PropertiesTab::Worksheet,
-    ));
     // Nothing selected: the first tab says so.
     h.app.state.sheets[0].canvas.selection.clear();
-    h.command(CommandId::PropertiesShow(
-        crate::commands::PropertiesTab::Block,
-    ));
     save(&dir, "37-no-element", &capture(&mut h));
     // A text block: only its two sides can be pulled.
     let note = h.app.state.sheets[0].add(
@@ -253,10 +242,7 @@ fn field_pictures() {
     h.app.recalculate();
     h.settle();
     h.app.state.sheets[0].canvas.selection = vec![note];
-    h.app.state.properties_open = true;
-    h.command(CommandId::PropertiesShow(
-        crate::commands::PropertiesTab::Block,
-    ));
+    h.app.state.problems_open = true;
     save(&dir, "40-fields", &capture(&mut h));
 }
 
@@ -305,11 +291,7 @@ fn master_pictures() {
     h.app.state.dock_open = true;
     save(&dir, "50-master", &capture(&mut h));
     // The same master opened for editing: only its blocks, a banner, the panel's note.
-    crate::app::dispatch::apply_canvas(
-        &mut h.app.state,
-        0,
-        vec![crate::canvas::CanvasCmd::OpenMaster(id)],
-    );
+    h.app.state.sheets[0].enter_master(id);
     save(&dir, "51-master-editing", &capture(&mut h));
 }
 
@@ -346,7 +328,8 @@ fn document_data_pictures() {
     data[0].value = "UK0029939.1410".into();
     data[4].value = "P01".into();
     h.app.state.sheets[1].edit(opencalc_core::edit::Edit::SetProperties(data));
-    h.command(CommandId::DocPageSetup);
+    let page = h.app.ribbon.tab_titled("Page").unwrap();
+    h.app.ribbon.pick(&mut h.app.ribbon_state, page);
     save(&dir, "70-document-data", &capture(&mut h));
 }
 
@@ -389,10 +372,7 @@ fn calculation_note_pictures() {
         .map(|r| r.id)
         .unwrap();
     h.app.state.sheets[1].canvas.selection = vec![rev_box];
-    h.app.state.properties_open = true;
-    h.command(CommandId::PropertiesShow(
-        crate::commands::PropertiesTab::Block,
-    ));
+    h.app.state.problems_open = true;
     save(&dir, "82-databox-selected", &capture(&mut h));
     h.app.state.sheets[1].canvas.selection.clear();
     h.command(CommandId::ViewRender);
@@ -429,10 +409,7 @@ fn shrink_pictures() {
         },
     });
     sheet.canvas.selection = vec![id];
-    h.app.state.properties_open = true;
-    h.command(CommandId::PropertiesShow(
-        crate::commands::PropertiesTab::Block,
-    ));
+    h.app.state.problems_open = true;
     save(&dir, "90-shrink", &capture(&mut h));
 }
 
@@ -484,9 +461,6 @@ fn height_pictures() {
         fill: Some(opencalc_core::document::Colour::rgb(0x7B, 0x2D, 0x8E)),
     });
     sheet.canvas.selection = vec![id];
-    h.app.state.properties_open = true;
-    h.command(CommandId::PropertiesShow(
-        crate::commands::PropertiesTab::Block,
-    ));
+    h.app.state.problems_open = true;
     save(&dir, "91-height", &capture(&mut h));
 }

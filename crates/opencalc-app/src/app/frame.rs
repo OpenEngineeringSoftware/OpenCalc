@@ -48,6 +48,10 @@ impl App {
         // Edits that panels and the ribbon's controls ask for (they only read the document).
         let mut panel_edits: Vec<canvas::CanvasCmd> = Vec::new();
 
+        // The ribbon follows the selection: its kind's tab shows, and goes when it does.
+        let contexts = panels::ribbon_host::contexts(&self.state);
+        self.ribbon.follow(&mut self.ribbon_state, contexts);
+
         egui::TopBottomPanel::top("ribbon-tabs")
             .exact_height(metrics::TAB_STRIP)
             .frame(bar(theme.base, 8, 0))
@@ -63,9 +67,14 @@ impl App {
             .show_separator_line(false)
             .show(ctx, |ui| {
                 chrome(ui);
-                let out = self
-                    .ribbon
-                    .show(ui, &theme, &mut self.ribbon_state, &registry);
+                let mut host = panels::ribbon_host::Host {
+                    state: &self.state,
+                    cmds: &mut cmds,
+                    out: &mut panel_edits,
+                };
+                let out =
+                    self.ribbon
+                        .show(ui, &theme, &mut self.ribbon_state, &registry, &mut host);
                 cmds.extend(out.clicked);
             });
 
@@ -97,7 +106,7 @@ impl App {
         self.state.refresh_find();
         let mut typed: Vec<super::finding::FindCmd> = Vec::new();
         panels::dock::show(ctx, &self.state, &mut cmds, &mut typed, &mut panel_edits);
-        panels::properties::show(ctx, &self.state, &mut cmds, &mut panel_edits);
+        panels::problems_pane::show(ctx, &self.state, &mut cmds);
         egui::CentralPanel::default()
             .frame(bar(theme.base, 0, 0))
             .show(ctx, |ui| match self.state.active {
@@ -116,6 +125,7 @@ impl App {
         panels::matrix::show(ctx, &self.state, &mut cmds);
         panels::label::show(ctx, &self.state, &mut cmds, &mut panel_edits);
         panels::labels::show(ctx, &self.state, &mut cmds);
+        panels::document_data::show(ctx, &self.state, &mut cmds, &mut panel_edits);
         for cmd in typed {
             self.state.apply_find(cmd);
         }

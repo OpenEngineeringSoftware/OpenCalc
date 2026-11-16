@@ -16,8 +16,111 @@ const CELL_PAD: f32 = 7.0;
 /// Extra height of a row over its text, in document units.
 const ROW_PAD: f32 = 6.0;
 
+/// Where everything in a table goes, in screen pixels at the current zoom: what painting,
+/// hit-testing a cell and the in-place cell editor all go by.
+pub(super) struct Layout {
+    pub widths: Vec<f32>,
+    pub title: String,
+    pub title_h: f32,
+    pub head_h: f32,
+    pub row_h: f32,
+    pub pad: f32,
+    pub has_head: bool,
+    pub font: FontId,
+    pub small: FontId,
+}
+
+impl Layout {
+    pub fn measure(ui: &Ui, spec: &TableSpec, zoom: f32) -> Layout {
+        let size = type_size::BODY * zoom;
+        let font = FontId::proportional(size);
+        let small = FontId::proportional(size * 0.82);
+        let pad = CELL_PAD * zoom;
+        let row_h = size + ROW_PAD * zoom;
+        let has_head = spec
+            .columns
+            .iter()
+            .any(|c| !c.header.is_empty() || !c.unit.is_empty());
+        let widths: Vec<f32> = (0..spec.cols())
+            .map(|j| {
+                let cells = spec
+                    .rows
+                    .iter()
+                    .map(|row| width_of(ui, &row[j], &font))
+                    .fold(0.0_f32, f32::max);
+                let h = if has_head {
+                    width_of(ui, &header_text(spec, j), &small)
+                } else {
+                    0.0
+                };
+                (cells.max(h) + 2.0 * pad).max(36.0 * zoom)
+            })
+            .collect();
+        let title = if spec.name.trim().is_empty() {
+            "name this table".to_owned()
+        } else {
+            format!("{} :=", spec.name.trim())
+        };
+        Layout {
+            widths,
+            title,
+            title_h: row_h,
+            head_h: if has_head { row_h * 0.9 } else { 0.0 },
+            row_h,
+            pad,
+            has_head,
+            font,
+            small,
+        }
+    }
+
+    pub fn grid_w(&self) -> f32 {
+        self.widths.iter().sum()
+    }
+
+    /// Cell (`row`, `col`) of a table whose top left is `top_left`.
+    pub fn cell(&self, top_left: Pos2, row: usize, col: usize) -> Option<Rect> {
+        let w = *self.widths.get(col)?;
+        let x = top_left.x + self.widths[..col].iter().sum::<f32>();
+        let y = top_left.y + self.title_h + self.head_h + self.row_h * row as f32;
+        Some(Rect::from_min_size(
+            Pos2::new(x, y),
+            Vec2::new(w, self.row_h),
+        ))
+    }
+
+    /// The cell under `p`, if it is on one.
+    pub fn cell_at(&self, top_left: Pos2, rows: usize, p: Pos2) -> Option<(usize, usize)> {
+        let y = p.y - (top_left.y + self.title_h + self.head_h);
+        if y < 0.0 {
+            return None;
+        }
+        let row = (y / self.row_h) as usize;
+        let mut x = top_left.x;
+        for (col, w) in self.widths.iter().enumerate() {
+            if (x..x + w).contains(&p.x) && row < rows {
+                return Some((row, col));
+            }
+            x += w;
+        }
+        None
+    }
+}
+
+fn width_of(ui: &Ui, text: &str, font: &FontId) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    ui.ctx().fonts(|f| {
+        f.layout_no_wrap(text.to_owned(), font.clone(), Color32::WHITE)
+            .rect
+            .width()
+    })
+}
+
 /// Paints `spec` with its top-left at `top_left`; returns the size in document
-/// units. With `skip_content` it only measures.
+/// units. A table is drawn whole even while a cell is typed in: the cell editor covers
+/// only its own cell.
 pub(super) fn paint(
     ui: &Ui,
     painter: &Painter,
@@ -26,86 +129,31 @@ pub(super) fn paint(
     spec: &TableSpec,
     place: Place,
 ) -> Vec2 {
-    let Place {
-        top_left,
-        zoom,
-        skip_content,
-    } = place;
-    let size = type_size::BODY * zoom;
-    let font = FontId::proportional(size);
-    let small = FontId::proportional(size * 0.82);
-    let pad = CELL_PAD * zoom;
-    let row_h = size + ROW_PAD * zoom;
-
-    let width_of = |text: &str, font: &FontId| -> f32 {
-        if text.is_empty() {
-            return 0.0;
-        }
-        ui.ctx().fonts(|f| {
-            f.layout_no_wrap(text.to_owned(), font.clone(), Color32::WHITE)
-                .rect
-                .width()
-        })
-    };
-
-    let has_head = spec
-        .columns
-        .iter()
-        .any(|c| !c.header.is_empty() || !c.unit.is_empty());
-    let widths: Vec<f32> = (0..spec.cols())
-        .map(|j| {
-            let cells = spec
-                .rows
-                .iter()
-                .map(|row| width_of(&row[j], &font))
-                .fold(0.0_f32, f32::max);
-            let h = if has_head {
-                width_of(&header_text(spec, j), &small)
-            } else {
-                0.0
-            };
-            (cells.max(h) + 2.0 * pad).max(36.0 * zoom)
-        })
-        .collect();
-    let grid_w: f32 = widths.iter().sum();
-
-    let title = if spec.name.trim().is_empty() {
-        "name this table".to_owned()
-    } else {
-        format!("{} :=", spec.name.trim())
-    };
+    let Place { top_left, zoom, .. } = place;
+    let layout = Layout::measure(ui, spec, zoom);
     let message = match env.output.values.get(&r.id) {
         Some(Err(e)) => Some(e.to_string()),
         _ => None,
     };
-    let title_h = row_h;
-    let head_h = if has_head { row_h * 0.9 } else { 0.0 };
-    let message_h = if message.is_some() { row_h } else { 0.0 };
-    let total_w = grid_w.max(width_of(&title, &font) + 2.0 * pad).max(
-        message
-            .as_deref()
-            .map_or(0.0, |m| width_of(m, &small) + 2.0 * pad),
-    );
-    let total_h = title_h + head_h + row_h * spec.row_count() as f32 + message_h;
-
-    if !skip_content {
-        let measured = Measured {
-            widths,
-            grid_w,
-            title,
-            message,
-            title_h,
-            head_h,
-            message_h,
-            row_h,
-            pad,
-            zoom,
-            has_head,
-            font,
-            small,
-        };
-        draw(painter, env, spec, top_left, measured);
-    }
+    let message_h = if message.is_some() { layout.row_h } else { 0.0 };
+    let pad = layout.pad;
+    let total_w = layout
+        .grid_w()
+        .max(width_of(ui, &layout.title, &layout.font) + 2.0 * pad)
+        .max(
+            message
+                .as_deref()
+                .map_or(0.0, |m| width_of(ui, m, &layout.small) + 2.0 * pad),
+        );
+    let total_h =
+        layout.title_h + layout.head_h + layout.row_h * spec.row_count() as f32 + message_h;
+    let measured = Measured {
+        message,
+        message_h,
+        zoom,
+        layout,
+    };
+    draw(painter, env, spec, top_left, measured);
     Vec2::new(total_w, total_h) / zoom
 }
 
@@ -121,38 +169,32 @@ fn header_text(spec: &TableSpec, j: usize) -> String {
 
 /// What measuring a table found, which drawing it needs.
 struct Measured {
-    widths: Vec<f32>,
-    grid_w: f32,
-    title: String,
     message: Option<String>,
-    title_h: f32,
-    head_h: f32,
     message_h: f32,
-    row_h: f32,
-    pad: f32,
     zoom: f32,
-    has_head: bool,
-    font: FontId,
-    small: FontId,
+    layout: Layout,
 }
 
 /// Draw the name, headings, cells, brackets and any error message.
 fn draw(painter: &Painter, env: &Env, spec: &TableSpec, top_left: Pos2, m: Measured) {
     let Measured {
-        widths,
-        grid_w,
-        title,
         message,
+        message_h,
+        zoom,
+        layout,
+    } = m;
+    let grid_w = layout.grid_w();
+    let Layout {
+        widths,
+        title,
         title_h,
         head_h,
-        message_h,
         row_h,
         pad,
-        zoom,
         has_head,
         font,
         small,
-    } = m;
+    } = layout;
     let theme = env.paper;
     let blank = spec.name.trim().is_empty();
     painter.text(

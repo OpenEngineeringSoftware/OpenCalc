@@ -13,7 +13,7 @@ use eframe::egui::{
 };
 
 use crate::icons;
-use crate::theme::{focus_ring, metrics, type_size, Theme};
+use crate::theme::{focus_ring, metrics, Theme};
 
 mod dialog;
 mod nav;
@@ -106,28 +106,6 @@ pub fn edit(ui: &mut Ui, theme: &Theme, field: egui::TextEdit<'_>) -> Response {
     })
 }
 
-/// Like [`edit`], at exactly `width` wide: a cell in a row of cells.
-pub fn edit_sized(ui: &mut Ui, theme: &Theme, width: f32, field: egui::TextEdit<'_>) -> Response {
-    well(ui, theme, |ui| {
-        ui.add_sized(
-            [width, metrics::CONTROL_HEIGHT],
-            field.margin(Margin::symmetric(8, 5)),
-        )
-    })
-}
-
-/// A two-column grid of `label | control` rows. The label column is [`LABEL_WIDTH`] wide, so
-/// the controls of every form in every panel start at the same place; add rows with
-/// `ui.label(..)`, the control, then `ui.end_row()`.
-pub fn form<R>(ui: &mut Ui, id: impl std::hash::Hash, add_rows: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Grid::new(id)
-        .num_columns(2)
-        .min_col_width(LABEL_WIDTH)
-        .spacing([metrics::SPACING, metrics::SPACING * 0.75])
-        .show(ui, add_rows)
-        .inner
-}
-
 /// A number you can drag or type, in a well, with its unit after it (`12.5 mm`).
 pub fn number_field(
     ui: &mut Ui,
@@ -161,6 +139,7 @@ pub fn dropdown(
         egui::ComboBox::from_id_salt(id_salt)
             .selected_text(selected)
             .width(width)
+            .truncate()
             .icon(|ui, rect, visuals, _open, _dir| {
                 ui.painter().text(
                     rect.center(),
@@ -286,14 +265,4 @@ pub fn property_row<R>(
         add_control(ui)
     })
     .inner
-}
-
-/// A small all-caps weak heading that starts a group of rows, with room above it.
-pub fn section_header(ui: &mut Ui, theme: &Theme, text: &str) -> Response {
-    ui.add_space(metrics::SPACING);
-    ui.label(
-        RichText::new(text.to_uppercase())
-            .size(type_size::SMALL)
-            .color(theme.text_weak),
-    )
 }

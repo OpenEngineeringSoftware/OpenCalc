@@ -2,6 +2,7 @@
 
 Status: working note (untracked). Branch `feat/nav-dock`. Findings only: no product code was changed.
 Supersedes `UI_REVIEW_FINDINGS.md`, most of which has since shipped (section 9 says which parts).
+Update 2026-11-16: section 5 (the right panel) and questions 1 and 2 of section 11 are answered by the ribbon-first structure in `UI_STRUCTURE.md`: the block's settings are on contextual ribbon tabs, the right pane lists problems only and starts closed, and table cells are typed on the page (5.2).
 
 ## 1. How this was done
 
