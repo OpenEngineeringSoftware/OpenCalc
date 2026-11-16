@@ -211,6 +211,7 @@ impl AppState {
             can_redo: sheet.is_some_and(OpenSheet::can_redo),
             editing_math: sheet.is_some_and(|s| s.canvas.field.is_some()),
             page: self.page,
+            in_master: sheet.is_some_and(|s| s.master_view.is_some()),
         }
     }
 

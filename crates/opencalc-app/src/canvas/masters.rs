@@ -2,9 +2,11 @@
 //! blocks. A master is the same in Draft and Render view and in an export, cannot be
 //! selected from a page, and (see `PAGE_MASTERS.md`) is edited in its own view.
 
-use eframe::egui::{Painter, Rect, Ui, Vec2};
+use eframe::egui::{Painter, Pos2, Rect, Ui, Vec2};
+use opencalc_core::document::Region;
 
-use super::{hit, paint, Env};
+use super::adapt::Sizes;
+use super::{hit, page, paint, CanvasView, Env};
 
 /// Paint the master of page `k` (from 0) onto `page`, the page's rectangle on the screen
 /// drawn at `zoom`. Does nothing for a page that uses no master.
@@ -27,4 +29,43 @@ pub fn paint_page(ui: &Ui, painter: &Painter, env: &Env, k: usize, on: (Rect, f3
         paint::region(ui, &clipped, env, r, top_left, zoom, false);
     }
     env.on_page.set(None);
+}
+
+/// How many pages the canvas shows, and what `{page}` and `{pages}` mean while it paints.
+/// Pages exist as far down as content reaches and as far as the worksheet's own count; a
+/// master being edited is one page, shown as page 1 of the document's pages.
+pub(super) fn count_pages(env: &Env, regions: &[Region], sizes: &Sizes) -> usize {
+    if env.master_view {
+        env.page_count.set(env.min_pages);
+        env.on_page.set(Some(1));
+        return 1;
+    }
+    let pages = page::pages_needed(
+        &env.page,
+        page::content_bottom(regions, sizes),
+        env.min_pages,
+    );
+    env.page_count.set(pages);
+    pages
+}
+
+/// Every visible page's master, behind the blocks. Not while a master is being edited:
+/// its blocks are then the ones painted.
+pub(super) fn paint_all(
+    ui: &Ui,
+    painter: &Painter,
+    env: &Env,
+    on: (&CanvasView, Pos2, Rect),
+    pages: usize,
+) {
+    let (view, origin, viewport) = on;
+    if env.master_view {
+        return;
+    }
+    for k in 0..pages {
+        let page = view.rect_to_screen(page::page_rect(&env.page, k), origin);
+        if page.intersects(viewport) {
+            paint_page(ui, painter, env, k, (page, view.zoom));
+        }
+    }
 }

@@ -283,6 +283,7 @@ commands! {
     DocPageUp: "doc.page_up", "Move Page Up", icons::ARROW_UP;
     DocPageDown: "doc.page_down", "Move Page Down", icons::ARROW_DOWN;
     DocPageRemove: "doc.page_remove", "Remove Page", icons::DELETE;
+    MasterDone: "pages.master_done", "Done editing master", icons::CLOSE;
     ViewRender: "view.render", "Print view", icons::PICTURE;
     ViewWarnings: "view.warnings", "Warnings", icons::WARNING;
     ViewReferences: "view.references", "References", icons::CONVERT;
@@ -308,7 +309,7 @@ impl CommandId {
         use CommandId::*;
         match self {
             ViewLabels | LabelsClose | GoToLabel(_) | DockShow(_) | PropertiesShow(_)
-            | GoToPage(_) | FileTypeRegister | FileTypeRemove | HelpShortcuts
+            | GoToPage(_) | MasterDone | FileTypeRegister | FileTypeRemove | HelpShortcuts
             | HelpShortcutsClose | RegionTag | LabelClose | RegionLock | ArrangeAlignH
             | ArrangeAlignV | FormatBold | FormatItalic | FormatUnderline | FormatBorder
             | UnitsShowInMenu | UnitsDisplayReset | FormatDecimalsMore | FormatDecimalsLess

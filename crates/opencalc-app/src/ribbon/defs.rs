@@ -485,6 +485,7 @@ mod tests {
             CommandId::FileTypeRegister,   // the Options window
             CommandId::FileTypeRemove,     // the Options window
             CommandId::HelpShortcutsClose, // the Shortcuts window
+            CommandId::MasterDone,         // the banner above a master being edited
             CommandId::DialogOk,           // the message dialog
             CommandId::DialogRestore,      // the recovery dialog
             CommandId::DialogDropRecovery, // the recovery dialog

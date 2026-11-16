@@ -137,6 +137,7 @@ pub fn render_pages(
         found: &found,
         masters: doc.masters(),
         page_masters: doc.page_masters(),
+        master_view: false,
         page_count: std::cell::Cell::new(1),
         on_page: std::cell::Cell::new(None),
     };

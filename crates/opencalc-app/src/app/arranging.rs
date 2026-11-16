@@ -65,7 +65,7 @@ fn restack(state: &mut AppState, how: Arrange) -> Vec<Effect> {
         return Vec::new();
     };
     let sheet = &mut state.sheets[i];
-    let regions = sheet.doc.regions();
+    let regions = sheet.shown_regions();
     let chosen: Vec<_> = sheet
         .canvas
         .selection
@@ -120,7 +120,7 @@ pub fn dispatch_arrange(state: &mut AppState, command: CommandId) -> Option<Vec<
     };
     if let Some(i) = state.active {
         let sheet = &mut state.sheets[i];
-        let moves = align(sheet.doc.regions(), &sheet.canvas.selection, row);
+        let moves = align(sheet.shown_regions(), &sheet.canvas.selection, row);
         if !moves.is_empty() {
             sheet.seal();
             sheet.edit(Edit::MoveRegions { moves });

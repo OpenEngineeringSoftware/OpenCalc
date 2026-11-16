@@ -24,11 +24,15 @@ pub struct CommandContext {
     pub editing_math: bool,
     /// The page in view (from 1) and the number of pages.
     pub page: (usize, usize),
+    /// A page master is being edited: only text, shapes and pictures can be added, and
+    /// the page commands have nothing to act on.
+    pub in_master: bool,
 }
 
 pub struct Registry {
     /// A worksheet (not the Home page) is showing.
     has_sheet: bool,
+    in_master: bool,
     enabled: HashSet<CommandId>,
     active: HashSet<CommandId>,
     /// Whether a symbol can be inserted: a math region is being edited.
@@ -43,6 +47,7 @@ impl Registry {
     pub fn new(ctx: &CommandContext, active: &[CommandId]) -> Registry {
         Registry {
             has_sheet: ctx.has_sheet,
+            in_master: ctx.in_master,
             enabled: CommandId::ALL
                 .iter()
                 .copied()
@@ -71,7 +76,11 @@ impl Registry {
         if !self.has_sheet {
             return Some("Open or create a worksheet first.");
         }
+        if self.in_master && not_on_a_master(command) {
+            return Some("A master holds only text, shapes and pictures. Click Done to go back.");
+        }
         match command {
+            MasterDone => Some("No master is being edited."),
             RegionDelete | EditDuplicate | ClipboardCut | ClipboardCopy | RegionLock
             | RegionTag | FormatBorder | ArrangeToFront | ArrangeForward | ArrangeBackward
             | ArrangeToBack => Some("Select a region first."),
@@ -164,6 +173,7 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
             | DocPageUp
             | DocPageDown
             | DocPageRemove
+            | MasterDone
             | ViewNavigation
             | ViewRender
             | ViewWarnings
@@ -217,6 +227,34 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
         && (ctx.page.0 > 1 || command != DocPageUp)
         && (ctx.page.0 < ctx.page.1 || command != DocPageDown)
         && (ctx.page.1 > 1 || command != DocPageRemove)
+        && (ctx.in_master || command != MasterDone)
+        && !(ctx.in_master && not_on_a_master(command))
+}
+
+/// Commands with nothing to do while a page master is edited: a master holds no
+/// calculation, and the pages are not shown.
+fn not_on_a_master(command: CommandId) -> bool {
+    use CommandId::*;
+    matches!(
+        command,
+        InsertMath
+            | InsertArea
+            | InsertPlot
+            | InsertTable
+            | InsertMatrix
+            | InsertRange
+            | InsertSolveBlock
+            | InsertProgram
+            | ClipboardPaste
+            | DocPageAdd
+            | DocPageUp
+            | DocPageDown
+            | DocPageRemove
+            | CalcAll
+            | CalcCheck
+            | EditFind
+            | EditReplace
+    )
 }
 
 impl CommandSource for Registry {
@@ -259,6 +297,7 @@ mod tests {
             can_redo,
             editing_math: has_sheet,
             page: (2, 3),
+            in_master: false,
         }
     }
 
@@ -289,9 +328,29 @@ mod tests {
     fn unimplemented_commands_are_never_enabled() {
         let r = Registry::new(&ctx(true, true, true, true), &[]);
         for c in CommandId::ALL {
-            assert_eq!(r.allows(*c), c.is_implemented(), "{}", c.name());
+            // Done is for a master being edited: see the next test.
+            if *c != CommandId::MasterDone {
+                assert_eq!(r.allows(*c), c.is_implemented(), "{}", c.name());
+            }
         }
         assert!(r.allows(CommandId::InsertSymbol('x')));
+    }
+
+    #[test]
+    fn editing_a_master_has_done_and_no_calculations_and_the_reason_is_given() {
+        let mut c = ctx(true, true, true, true);
+        let outside = Registry::new(&c, &[]);
+        assert!(!outside.allows(CommandId::MasterDone));
+        assert!(outside.allows(CommandId::InsertMath));
+        c.in_master = true;
+        let inside = Registry::new(&c, &[]);
+        assert!(inside.allows(CommandId::MasterDone));
+        assert!(inside.allows(CommandId::InsertText));
+        assert!(!inside.allows(CommandId::InsertMath));
+        assert!(inside
+            .why_not(CommandId::InsertMath)
+            .unwrap()
+            .contains("master"));
     }
 
     #[test]

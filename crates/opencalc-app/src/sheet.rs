@@ -4,12 +4,15 @@
 //! view and the undo history live here, beside the document and not in it
 //! (rule R2).
 
+mod masters;
 mod selection;
+
+pub use masters::shown;
 
 use std::path::{Path, PathBuf};
 
 use eframe::egui::{Pos2, Rect};
-use opencalc_core::document::{PlotSpec, Point, RegionId, RegionKind, Size, Worksheet};
+use opencalc_core::document::{MasterId, PlotSpec, Point, RegionId, RegionKind, Size, Worksheet};
 use opencalc_core::edit::{Edit, EditError, History};
 
 use crate::canvas::adapt::{point, rect_of};
@@ -39,6 +42,11 @@ pub struct OpenSheet {
     /// The `eval_revision` of the document when its results were last asked for.
     /// With manual calculation, results are out of date when this differs.
     pub calculated: Option<u64>,
+    /// The page master being edited, if any. While it is set the canvas shows that master
+    /// (one page, none of the document's own blocks) and every block command acts on it.
+    pub master_view: Option<MasterId>,
+    /// Where the document was scrolled to before a master was opened.
+    saved_view: Option<CanvasView>,
 }
 
 static NEXT_KEY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
@@ -66,6 +74,8 @@ impl OpenSheet {
             adopted_recovery: None,
             autosaved: None,
             calculated: None,
+            master_view: None,
+            saved_view: None,
         }
     }
 
@@ -177,10 +187,28 @@ impl OpenSheet {
     /// A rejected edit means the caller built it from stale state, which is a bug
     /// in the UI: it is loud in debug builds and harmless in release builds.
     pub fn edit(&mut self, edit: Edit) -> bool {
+        // While a master is edited, adding and deleting blocks is on the master.
+        let edit = match (self.master_view, edit) {
+            (Some(m), Edit::DeleteRegions { ids }) => {
+                match self.doc.remove_from_master_edit(m, &ids) {
+                    Ok(edit) => edit,
+                    Err(_) => return false,
+                }
+            }
+            (Some(m), Edit::InsertRegions { regions }) => {
+                let blocks = regions.into_iter().map(|(_, r)| r).collect();
+                match self.doc.add_to_master_edit(m, blocks) {
+                    Ok(edit) => edit,
+                    Err(_) => return false,
+                }
+            }
+            (_, edit) => edit,
+        };
         match self.history.apply(&mut self.doc, edit) {
             Ok(changed) => {
                 if changed {
-                    self.canvas.retain_existing(self.doc.regions());
+                    self.canvas
+                        .retain_existing(shown(&self.doc, self.master_view));
                 }
                 changed
             }
@@ -229,7 +257,8 @@ impl OpenSheet {
         match done {
             Ok(true) => {
                 self.canvas.cancel_gesture();
-                self.canvas.retain_existing(self.doc.regions());
+                self.canvas
+                    .retain_existing(shown(&self.doc, self.master_view));
                 true
             }
             Ok(false) => false,
@@ -245,10 +274,7 @@ impl OpenSheet {
         self.history.seal();
         let region = self.doc.new_region(kind, pos);
         let id = region.id;
-        let index = self.doc.regions().len();
-        self.edit(Edit::InsertRegions {
-            regions: vec![(index, region)],
-        });
+        self.put(vec![region]);
         self.history.seal();
         id
     }
@@ -280,10 +306,7 @@ impl OpenSheet {
         let mut region = self.doc.new_region(kind, pos);
         region.size = size;
         let id = region.id;
-        let index = self.doc.regions().len();
-        self.edit(Edit::InsertRegions {
-            regions: vec![(index, region)],
-        });
+        self.put(vec![region]);
         self.history.seal();
         self.canvas.selection = vec![id];
         self.canvas.editing = None;
@@ -305,15 +328,20 @@ impl OpenSheet {
             return false;
         }
         self.history.seal();
-        let changed = self.edit(Edit::DeleteRegions { ids });
+        let changed = match self.master_view {
+            Some(m) => match self.doc.remove_from_master_edit(m, &ids) {
+                Ok(edit) => self.edit(edit),
+                Err(_) => false,
+            },
+            None => self.edit(Edit::DeleteRegions { ids }),
+        };
         self.history.seal();
         changed
     }
 
     /// Bounding box of every region in document space, using measured sizes.
     pub fn bounds(&self) -> Option<Rect> {
-        self.doc
-            .regions()
+        self.shown_regions()
             .iter()
             .map(|r| rect_of(r, &self.canvas.sizes))
             .reduce(|a, b| a.union(b))

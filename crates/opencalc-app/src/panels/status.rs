@@ -45,8 +45,12 @@ pub fn show(ui: &mut Ui, state: &AppState, out: &mut Commands) {
         ui.spacing_mut().item_spacing = Vec2::new(10.0, 0.0);
         if state.active.is_some() {
             let (page, pages) = state.page;
+            let editing = state.active_sheet().and_then(|s| {
+                let id = s.master_view?;
+                Some(format!("Editing master \"{}\"", s.doc.master(id)?.name))
+            });
             ui.label(
-                RichText::new(format!("Page {page} of {pages}"))
+                RichText::new(editing.unwrap_or_else(|| format!("Page {page} of {pages}")))
                     .color(theme.text_weak)
                     .size(type_size::BODY),
             );

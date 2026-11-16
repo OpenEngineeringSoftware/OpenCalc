@@ -228,6 +228,7 @@ pub fn apply_canvas(state: &mut AppState, sheet: usize, cmds: Vec<CanvasCmd>) ->
                 state.sheets[sheet].edit(edit);
             }
             CanvasCmd::Seal => state.sheets[sheet].seal(),
+            CanvasCmd::OpenMaster(id) => state.sheets[sheet].enter_master(id),
             CanvasCmd::TextCaret(id, at) => {
                 let canvas = &mut state.sheets[sheet].canvas;
                 canvas.text_caret = Some((id, at));
@@ -248,8 +249,16 @@ pub fn apply_canvas(state: &mut AppState, sheet: usize, cmds: Vec<CanvasCmd>) ->
             }
             CanvasCmd::TypeAhead(text) => {
                 let s = &mut state.sheets[sheet];
-                let id = s.insert(RegionKind::math(""));
-                s.edit(Edit::SetMathSource { id, source: text });
+                if s.master_view.is_some() {
+                    // A master holds no calculation: what is typed there is text.
+                    let id = s.insert(RegionKind::Text {
+                        text: String::new(),
+                    });
+                    s.edit(Edit::SetText { id, text });
+                } else {
+                    let id = s.insert(RegionKind::math(""));
+                    s.edit(Edit::SetMathSource { id, source: text });
+                }
             }
         }
     }

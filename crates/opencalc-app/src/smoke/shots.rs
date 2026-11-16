@@ -310,5 +310,13 @@ fn master_pictures() {
     let edit = doc.assign_master_edit(0, Some(id)).unwrap();
     doc.apply(edit).unwrap();
     h.app.state.sheets[0].view.zoom = 0.6;
+    h.app.state.dock_open = true;
     save(&dir, "50-master", &capture(&mut h));
+    // The same master opened for editing: only its blocks, a banner, the panel's note.
+    crate::app::dispatch::apply_canvas(
+        &mut h.app.state,
+        0,
+        vec![crate::canvas::CanvasCmd::OpenMaster(id)],
+    );
+    save(&dir, "51-master-editing", &capture(&mut h));
 }

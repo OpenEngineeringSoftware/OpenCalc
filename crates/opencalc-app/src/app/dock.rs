@@ -63,6 +63,11 @@ pub fn dispatch_dock(state: &mut AppState, command: CommandId) -> Option<Vec<Eff
             }
         }
         CommandId::GoToPage(k) => go_to_page(state, usize::from(k)),
+        CommandId::MasterDone => {
+            if let Some(i) = state.active {
+                state.sheets[i].leave_master();
+            }
+        }
         _ => return None,
     }
     Some(Vec::new())

@@ -11,9 +11,11 @@ pub mod adapt;
 pub mod align;
 mod chrome;
 mod editor;
+mod env;
 mod errors;
 mod feedback;
 pub mod fields;
+pub use env::Env;
 mod grid;
 pub mod grip;
 pub mod hit;
@@ -38,59 +40,12 @@ pub(crate) mod unit_slot;
 pub mod view;
 
 use eframe::egui::{self, Pos2, Rect, Sense, Stroke, Ui};
-use opencalc_core::document::{PageSetup, Point, Region, RegionId, ShapeKind, Size};
+use opencalc_core::document::{Point, Region, RegionId, ShapeKind, Size};
 use opencalc_core::edit::Edit;
-use opencalc_core::eval::Output;
-use opencalc_core::registry::UnitSystem;
 
-use crate::theme::Theme;
 use adapt::{rect_of, Sizes};
 use pointer::drag::Drag;
 pub use view::CanvasView;
-
-/// Read-only inputs the canvas needs besides the document.
-pub struct Env<'a> {
-    /// The window theme: the desk, selection and overlays.
-    pub theme: &'a Theme,
-    /// The palette of what is drawn on a page (see `Theme::paper`).
-    pub paper: &'a Theme,
-    pub page: PageSetup,
-    /// Header and footer text, and the title its `{title}` field shows.
-    pub headers: &'a opencalc_core::document::HeaderFooter,
-    pub title: &'a str,
-    /// The least number of pages the worksheet keeps.
-    pub min_pages: usize,
-    /// Who reads what, for the reference marks; `None` when nothing is selected.
-    pub refs: Option<&'a opencalc_core::eval::References>,
-    pub output: &'a Output,
-    /// Manual calculation and the results are out of date: draw them dimmed.
-    pub stale: bool,
-    pub units: UnitSystem,
-    pub show_grid: bool,
-    pub snap: bool,
-    /// A text box elsewhere in the window (the Functions search) holds the keyboard.
-    pub text_box_focus: bool,
-    /// Render View: only what the export prints. No grid, margin box, labels,
-    /// warnings, selection or insertion point, and nothing can be edited.
-    pub render: bool,
-    /// How results are shown unless a block sets its own: the worksheet's default.
-    pub defaults: &'a opencalc_core::document::ResultFormat,
-    /// Draft view marks blocks that have problems.
-    pub show_warnings: bool,
-    /// A block the Check window is pointing at, to be outlined.
-    pub highlight: Option<RegionId>,
-    /// Regions that hold matches for the open Find window.
-    pub found: &'a crate::app::finding::Found,
-    /// The page masters, and the one each page uses (see `PAGE_MASTERS.md`).
-    pub masters: &'a [opencalc_core::document::Master],
-    pub page_masters: &'a [Option<opencalc_core::document::MasterId>],
-    /// How many pages there are, for `{pages}` and for the page a block is on. Set by
-    /// whoever paints, once the count is known.
-    pub page_count: std::cell::Cell<usize>,
-    /// While a master is painted onto a page: that page's number from 1. A block of a page
-    /// is on the page its top is on instead.
-    pub on_page: std::cell::Cell<Option<usize>>,
-}
 
 /// What the canvas asks the app to do after the frame.
 #[derive(Debug, PartialEq)]
@@ -103,6 +58,8 @@ pub enum CanvasCmd {
     /// Put the remembered caret of a text region at this character, forgetting what was
     /// marked: after something was inserted from outside the page.
     TextCaret(RegionId, usize),
+    /// Open this page master for editing (after the edit that made it, when it is new).
+    OpenMaster(opencalc_core::document::MasterId),
     /// Typing on the blank page: make a math region at the insertion point holding
     /// this text, and open it for editing.
     TypeAhead(String),
@@ -267,13 +224,7 @@ pub fn show(
         view.offset.x += (rect.width() - st.last_width) / 2.0;
     }
     st.last_width = rect.width();
-    // Pages exist as far down as content reaches, and as far as the worksheet's own count.
-    let pages = page::pages_needed(
-        &env.page,
-        page::content_bottom(regions, &st.sizes),
-        env.min_pages,
-    );
-    env.page_count.set(pages);
+    let pages = masters::count_pages(env, regions, &st.sizes);
     pointer::navigate(ui, &resp, origin, view);
     st.snapper = view::Snapper::new(st.grid.step(), &env.page);
 
@@ -285,12 +236,7 @@ pub fn show(
         }
     }
 
-    for k in 0..pages {
-        let page = view.rect_to_screen(page::page_rect(&env.page, k), origin);
-        if page.intersects(rect) {
-            masters::paint_page(ui, &painter, env, k, (page, view.zoom));
-        }
-    }
+    masters::paint_all(ui, &painter, env, (view, origin, rect), pages);
 
     for r in hit::back_to_front(regions) {
         let screen = view.rect_to_screen(rect_of(r, &st.sizes), origin);

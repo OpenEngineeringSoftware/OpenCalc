@@ -37,7 +37,7 @@ pub(super) fn separate_regions(state: &mut AppState) {
     let Some(i) = state.active else { return };
     let sheet = &mut state.sheets[i];
     match crate::canvas::separate::separate(
-        sheet.doc.regions(),
+        sheet.shown_regions(),
         &sheet.canvas.sizes,
         sheet.canvas.grid.step(),
     ) {

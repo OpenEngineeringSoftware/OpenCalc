@@ -54,9 +54,23 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
 |---|---|---|
 | 1 | Core model, edits, page operations, file format, tests | **Done** (2026-11-16) |
 | 2 | Draw masters: behind each page in Draft and Render view and in PNG and PDF export; `{page}`, `{pages}`, `{title}` in text; the page's number reaches the painter | **Done** (2026-11-16). The old header and footer still draw too, until stage 4. A master cannot be edited from the app yet (stage 3). |
-| 3 | Pages panel: a Master drop-down per page; a Masters list with add, rename, delete; Edit master switches the canvas to the master with a clear banner | Not done |
+| 3 | Pages panel: a Master drop-down per page; a Masters list with add, rename, delete; Edit master switches the canvas to the master with a clear banner | **Done** (2026-11-16). Paste is switched off while a master is open. |
 | 4 | Retire headers and footers: remove `HeaderFooter`, `SetHeaders`, the header editor and the Page setup controls; a worksheet starts with a "Standard" master holding a page-number footer | Not done |
 | 5 | `.ocalct` carries its masters; File > New from template | Not done |
+
+## 4a. Editing a master (built, stage 3)
+
+- **Edit** on a master in the Pages tab (or New master) switches the whole canvas to that
+  master: one page, none of the document's own blocks, no other masters, no old header or footer.
+  A coloured strip says "Editing master ..." with a Done button, the Pages tab and the status bar
+  say so too. Done goes back to where the document was scrolled to. [decision: a view switch,
+  not a separate tab]
+- Block commands act on the master: Insert Text, Picture and shapes, Delete, Duplicate, Select all,
+  align and draw order, moving and typing. Typing on the blank page makes text. They are the
+  ordinary edits (`Edit::SetMasters` for adding and removing), so undo and redo work in either view.
+- Switched off, with the reason on hover: Math, Area, Plot, Table, Matrix, Range, Solve block and
+  Program, Paste, the page commands, Recalculate, Check, Find and Replace.
+- Not done: copy, cut and paste of master blocks; Find and Replace do not look at masters.
 
 ## 5. Open points
 

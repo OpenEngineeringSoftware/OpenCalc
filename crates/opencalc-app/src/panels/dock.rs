@@ -36,7 +36,7 @@ pub fn show(
             tabs(ui, state, cmds);
             ui.add_space(6.0);
             match state.dock_tab {
-                DockTab::Pages => page_list::body(ui, state, cmds),
+                DockTab::Pages => page_list::body(ui, state, cmds, out),
                 DockTab::Find => find::body(ui, state, cmds, typed),
                 DockTab::Functions => functions::show(ui, state, out),
             }

@@ -145,6 +145,11 @@ impl App {
     }
 
     fn show_canvas(&mut self, ui: &mut egui::Ui, sheet: usize, ctx: &egui::Context) {
+        if let Some(id) = self.state.sheets[sheet].master_view {
+            if panels::masters::banner(ui, &self.state, sheet, id) {
+                self.state.sheets[sheet].leave_master();
+            }
+        }
         let found = self.state.found();
         let state = &mut self.state;
         let paper = crate::theme::Theme::paper();
@@ -179,6 +184,7 @@ impl App {
             found: &found,
             masters: &masters,
             page_masters: &page_masters,
+            master_view: state.sheets[sheet].master_view.is_some(),
             page_count: std::cell::Cell::new(1),
             on_page: std::cell::Cell::new(None),
         };
@@ -186,7 +192,7 @@ impl App {
         let out = canvas::show(
             ui,
             &env,
-            open.doc.regions(),
+            crate::sheet::shown(&open.doc, open.master_view),
             &mut open.view,
             &mut open.canvas,
         );

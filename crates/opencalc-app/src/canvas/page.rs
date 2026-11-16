@@ -228,7 +228,9 @@ pub fn paint(
         };
         painter.add(shadow.as_shape(screen, 0.0));
         paint_paper(painter, screen, view.zoom, setup, false);
-        header_footer(painter, screen, view.zoom, setup, env, k, count);
+        if !env.master_view {
+            header_footer(painter, screen, view.zoom, setup, env, k, count);
+        }
         let inner = view.rect_to_screen(margin_box(page_rect(setup, k), setup.margin()), origin);
         if !env.render {
             // The margin box, dashed, so the text area is plain to see.

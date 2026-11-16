@@ -17,6 +17,7 @@ pub mod header_editor;
 pub mod home;
 pub mod label;
 pub mod labels;
+pub mod masters;
 pub mod math_panel;
 pub mod matrix;
 pub mod options;

@@ -2,7 +2,6 @@
 //! regions, Duplicate.
 
 use opencalc_core::document::{Point, Region, RegionId};
-use opencalc_core::edit::Edit;
 
 use super::OpenSheet;
 
@@ -14,8 +13,7 @@ impl OpenSheet {
     pub fn duplicate_selection(&mut self) -> bool {
         let step = self.canvas.grid.step();
         let originals: Vec<_> = self
-            .doc
-            .regions()
+            .shown_regions()
             .iter()
             .filter(|r| self.canvas.selection.contains(&r.id))
             .cloned()
@@ -23,11 +21,9 @@ impl OpenSheet {
         if originals.is_empty() {
             return false;
         }
-        let base = self.doc.regions().len();
-        let copies: Vec<(usize, Region)> = originals
+        let copies: Vec<Region> = originals
             .into_iter()
-            .enumerate()
-            .map(|(n, original)| {
+            .map(|original| {
                 let pos = Point::new(original.pos.x + step, original.pos.y + step);
                 let mut copy = self.doc.new_region(original.kind, pos);
                 copy.size = original.size;
@@ -35,12 +31,12 @@ impl OpenSheet {
                 copy.runs = original.runs;
                 copy.border = original.border;
                 copy.fill = original.fill;
-                (base + n, copy)
+                copy
             })
             .collect();
-        let ids: Vec<RegionId> = copies.iter().map(|(_, r)| r.id).collect();
+        let ids: Vec<RegionId> = copies.iter().map(|r| r.id).collect();
         self.history.seal();
-        self.edit(Edit::InsertRegions { regions: copies });
+        self.put(copies);
         self.history.seal();
         self.canvas.selection = ids;
         self.canvas.editing = None;
@@ -57,8 +53,7 @@ impl OpenSheet {
         viewport: eframe::egui::Vec2,
     ) -> Option<RegionId> {
         let mut order: Vec<(f32, f32, RegionId)> = self
-            .doc
-            .regions()
+            .shown_regions()
             .iter()
             .map(|r| (r.pos.y, r.pos.x, r.id))
             .collect();
@@ -90,7 +85,7 @@ impl OpenSheet {
 
     /// Select every region (and stop editing, so the arrow keys move them).
     pub fn select_all(&mut self) {
-        self.canvas.selection = self.doc.regions().iter().map(|r| r.id).collect();
+        self.canvas.selection = self.shown_regions().iter().map(|r| r.id).collect();
         self.canvas.editing = None;
         self.canvas.field = None;
     }

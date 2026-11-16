@@ -38,6 +38,7 @@ mod headers;
 mod insert;
 mod instance;
 mod label;
+mod masters;
 mod nudge;
 mod options;
 mod pages;

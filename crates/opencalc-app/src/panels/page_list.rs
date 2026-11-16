@@ -3,16 +3,17 @@
 
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 
-use super::Commands;
+use super::{masters, Commands};
 use crate::app::AppState;
 use crate::canvas::page_marks::page_label;
+use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
 use crate::theme::type_size;
 
 /// The widest a picture is drawn, whatever the panel's width.
 const MAX_WIDTH: f32 = 220.0;
 
-pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands) {
+pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands, out: &mut Vec<CanvasCmd>) {
     let Some(sheet) = state.active_sheet() else {
         return;
     };
@@ -21,7 +22,13 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Commands) {
     let (current, pages) = state.page;
     let pages = pages.max(1);
     let (page_w, page_h) = sheet.doc.page().size();
+    if let Some(id) = sheet.master_view {
+        editing_note(ui, state, id, cmds);
+        return;
+    }
     buttons(ui, state, cmds);
+    ui.add_space(6.0);
+    masters::choice(ui, state, current.saturating_sub(1), out);
     ui.add_space(6.0);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -90,4 +97,27 @@ fn paint_page(
         Stroke::new(1.0_f32, theme.border)
     };
     painter.rect_stroke(rect, 0.0, outline, StrokeKind::Outside);
+}
+
+/// What the Pages tab says while a master is being edited.
+fn editing_note(
+    ui: &mut Ui,
+    state: &AppState,
+    id: opencalc_core::document::MasterId,
+    cmds: &mut Commands,
+) {
+    let name = state
+        .active_sheet()
+        .and_then(|s| s.doc.master(id))
+        .map_or("", |m| m.name.as_str());
+    ui.label(RichText::new(format!("Editing master \"{name}\"")).strong());
+    ui.label(
+        RichText::new("What you place here shows behind every page that uses this master.")
+            .size(type_size::SMALL)
+            .color(state.theme.text_weak),
+    );
+    ui.add_space(6.0);
+    if ui.button("Done").clicked() {
+        cmds.push(CommandId::MasterDone);
+    }
 }
