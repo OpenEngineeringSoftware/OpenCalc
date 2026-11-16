@@ -5,7 +5,7 @@
 //! count, and content reaching further down makes more pages than that.
 
 use super::{Edit, EditError};
-use crate::document::{page_of, Point, RegionId, Worksheet, MAX_PAGES, PAGE_GAP};
+use crate::document::{page_of, MasterId, Point, RegionId, Worksheet, MAX_PAGES, PAGE_GAP};
 
 impl Worksheet {
     /// The edit that puts a blank page at position `at` (from 0; `total` puts it last):
@@ -18,7 +18,17 @@ impl Worksheet {
             return Err(EditError::TooManyPages);
         }
         let moves = self.page_moves(total, |p| if p >= at { p + 1 } else { p });
-        Ok(batch(None, moves, total + 1))
+        // The new page uses the master of the page before it.
+        let before = at
+            .checked_sub(1)
+            .and_then(|p| self.page_masters.get(p).copied().flatten());
+        let masters = self.masters_after(
+            total,
+            total + 1,
+            |p| Some(if p >= at { p + 1 } else { p }),
+            |q| if q == at { before } else { None },
+        );
+        Ok(batch(None, moves, total + 1, masters))
     }
 
     /// The edit that takes page `at` away with everything on it. The pages after it move
@@ -51,7 +61,17 @@ impl Worksheet {
             .filter(|(id, _)| !on_it.contains(id))
             .collect();
         let delete = (!on_it.is_empty()).then_some(Edit::DeleteRegions { ids: on_it });
-        Ok(batch(delete, moves, total - 1))
+        let masters = self.masters_after(
+            total,
+            total - 1,
+            |p| match p.cmp(&at) {
+                std::cmp::Ordering::Less => Some(p),
+                std::cmp::Ordering::Equal => None,
+                std::cmp::Ordering::Greater => Some(p - 1),
+            },
+            |_| None,
+        );
+        Ok(batch(delete, moves, total - 1, masters))
     }
 
     /// The edit that moves page `from` to position `to`, with what is on it. The pages
@@ -73,7 +93,8 @@ impl Worksheet {
                 p
             }
         };
-        Ok(batch(None, self.page_moves(total, place), total))
+        let masters = self.masters_after(total, total, |p| Some(place(p)), |_| None);
+        Ok(batch(None, self.page_moves(total, place), total, masters))
     }
 
     /// New positions for the blocks whose page changes under `place`. Each keeps its
@@ -95,11 +116,17 @@ impl Worksheet {
     }
 }
 
-fn batch(delete: Option<Edit>, moves: Vec<(RegionId, Point)>, pages: usize) -> Edit {
+fn batch(
+    delete: Option<Edit>,
+    moves: Vec<(RegionId, Point)>,
+    pages: usize,
+    masters: Vec<Option<MasterId>>,
+) -> Edit {
     let mut edits: Vec<Edit> = delete.into_iter().collect();
     if !moves.is_empty() {
         edits.push(Edit::ShiftRegions { moves });
     }
     edits.push(Edit::SetPages(pages));
+    edits.push(Edit::SetPageMasters(masters));
     Edit::Batch(edits)
 }

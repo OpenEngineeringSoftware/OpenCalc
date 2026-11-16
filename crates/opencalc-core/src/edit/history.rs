@@ -66,6 +66,8 @@ impl RunKey {
             | Edit::SetFontStyle { .. }
             | Edit::SetLocked { .. }
             | Edit::SetPages(_)
+            | Edit::SetMasters(_)
+            | Edit::SetPageMasters(_)
             | Edit::SetUnitSystem(_)
             | Edit::SetCustomUnits(_)
             | Edit::SetTitle(_)

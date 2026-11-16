@@ -9,9 +9,11 @@ use std::fmt;
 
 use super::LoadError;
 use crate::document::{
-    MathRegion, PlotSpec, Point, Region, RegionId, RegionKind, Size, Worksheet, MAX_SERIES,
+    Master, MathRegion, PlotSpec, Point, Region, RegionId, RegionKind, Size, Worksheet, MAX_SERIES,
     PALETTE_SIZE,
 };
+
+use crate::document::MAX_MASTERS;
 
 pub const MAX_REGIONS: usize = 50_000;
 pub const MAX_CUSTOM_UNITS: usize = 1_000;
@@ -43,6 +45,8 @@ pub enum Repair {
     TableFixed(RegionId),
     /// A shape had a number out of range or a colour that is not in the palette.
     ShapeFixed(RegionId),
+    /// A page named a master the file does not have; it uses none.
+    PageMasterDropped(usize),
 }
 
 impl fmt::Display for Repair {
@@ -59,6 +63,9 @@ impl fmt::Display for Repair {
             Repair::RunsFixed(id) => write!(f, "text region {} had styling that did not fit", id.0),
             Repair::TableFixed(id) => write!(f, "table {} had an unusable shape", id.0),
             Repair::ShapeFixed(id) => write!(f, "shape {} had a setting out of range", id.0),
+            Repair::PageMasterDropped(page) => {
+                write!(f, "page {} named a master that does not exist", page + 1)
+            }
         }
     }
 }
@@ -172,6 +179,49 @@ fn check_plot(id: RegionId, p: &mut PlotSpec) -> Result<Option<Repair>, LoadErro
     Ok(repaired.then_some(Repair::StylesFixed(id)))
 }
 
+/// What can be repaired in one block, whether it is on a page or on a master.
+fn repair_region(r: &mut Region, repairs: &mut Vec<Repair>) -> Result<(), LoadError> {
+    repairs.extend(fix_geometry(r));
+    let id = r.id;
+    if let RegionKind::Plot(p) = &mut r.kind {
+        repairs.extend(check_plot(id, p)?);
+    }
+    if let RegionKind::Text { text } = &r.kind {
+        let fitted = crate::document::normalise_runs(&r.runs, text.chars().count());
+        if fitted != r.runs {
+            r.runs = fitted;
+            repairs.push(Repair::RunsFixed(id));
+        }
+    }
+    if let RegionKind::Shape(s) = &mut r.kind {
+        if !s.is_valid() {
+            **s = std::mem::take(&mut **s).repaired();
+            repairs.push(Repair::ShapeFixed(id));
+        }
+    }
+    if let RegionKind::Table(t) = &mut r.kind {
+        if !t.is_valid() {
+            **t = std::mem::take(&mut **t).repaired();
+            repairs.push(Repair::TableFixed(id));
+        }
+    }
+    Ok(())
+}
+
+/// A page that names a master the file lacks uses none.
+fn drop_unknown_page_masters(ws: &mut Worksheet, repairs: &mut Vec<Repair>) {
+    let known: Vec<_> = ws.masters.iter().map(|m| m.id).collect();
+    for (page, choice) in ws.page_masters.iter_mut().enumerate() {
+        if choice.is_some_and(|id| !known.contains(&id)) {
+            *choice = None;
+            repairs.push(Repair::PageMasterDropped(page));
+        }
+    }
+    while ws.page_masters.last().is_some_and(Option::is_none) {
+        ws.page_masters.pop();
+    }
+}
+
 /// Check `ws`, repairing what can be repaired. Returns the repairs made.
 pub fn check(ws: &mut Worksheet) -> Result<Vec<Repair>, LoadError> {
     if ws.regions.len() > MAX_REGIONS {
@@ -209,9 +259,35 @@ pub fn check(ws: &mut Worksheet) -> Result<Vec<Repair>, LoadError> {
         }
     }
     ws.pages = ws.pages();
+    if ws.masters.len() > MAX_MASTERS {
+        return Err(LoadError::TooMany {
+            what: "masters",
+            limit: MAX_MASTERS,
+        });
+    }
+    let mut master_ids = HashSet::new();
+    for m in &ws.masters {
+        too_long("a master name", &m.name)?;
+        if !master_ids.insert(m.id) {
+            return Err(LoadError::BadWorksheet(format!(
+                "two masters have the number {}",
+                m.id.0
+            )));
+        }
+        if let Some(r) = m.regions.iter().find(|r| !Master::allows(&r.kind)) {
+            return Err(LoadError::BadWorksheet(format!(
+                "block {} is on a master but is not text, a shape or a picture",
+                r.id.0
+            )));
+        }
+    }
     let mut ids = HashSet::with_capacity(ws.regions.len());
     let mut highest = 0;
-    for r in &ws.regions {
+    for r in ws
+        .regions
+        .iter()
+        .chain(ws.masters.iter().flat_map(|m| &m.regions))
+    {
         if !ids.insert(r.id) {
             return Err(LoadError::DuplicateId(r.id));
         }
@@ -233,31 +309,61 @@ pub fn check(ws: &mut Worksheet) -> Result<Vec<Repair>, LoadError> {
         ws.page = page;
         repairs.push(Repair::MarginFixed);
     }
-    for r in &mut ws.regions {
-        repairs.extend(fix_geometry(r));
-        let id = r.id;
-        if let RegionKind::Plot(p) = &mut r.kind {
-            repairs.extend(check_plot(id, p)?);
-        }
-        if let RegionKind::Text { text } = &r.kind {
-            let fitted = crate::document::normalise_runs(&r.runs, text.chars().count());
-            if fitted != r.runs {
-                r.runs = fitted;
-                repairs.push(Repair::RunsFixed(id));
-            }
-        }
-        if let RegionKind::Shape(s) = &mut r.kind {
-            if !s.is_valid() {
-                **s = std::mem::take(&mut **s).repaired();
-                repairs.push(Repair::ShapeFixed(id));
-            }
-        }
-        if let RegionKind::Table(t) = &mut r.kind {
-            if !t.is_valid() {
-                **t = std::mem::take(&mut **t).repaired();
-                repairs.push(Repair::TableFixed(id));
-            }
-        }
+    for r in ws
+        .regions
+        .iter_mut()
+        .chain(ws.masters.iter_mut().flat_map(|m| m.regions.iter_mut()))
+    {
+        repair_region(r, &mut repairs)?;
     }
+    drop_unknown_page_masters(ws, &mut repairs);
     Ok(repairs)
+}
+
+#[cfg(test)]
+mod master_tests {
+    use super::*;
+
+    fn sheet(json: &str) -> Worksheet {
+        serde_json::from_str(json).expect("a worksheet")
+    }
+
+    const TEXT: &str =
+        r#"{"id":5,"pos":{"x":0,"y":0},"size":{"w":50,"h":20},"kind":{"Text":{"text":"{page}"}}}"#;
+
+    #[test]
+    fn a_page_naming_a_master_the_file_lacks_uses_none_and_the_number_stays_ahead() {
+        let mut w = sheet(&format!(
+            r#"{{"title":"t","regions":[],"next_id":1,
+                "masters":[{{"id":1,"name":"A","regions":[{TEXT}]}}],
+                "page_masters":[1,7,null,7]}}"#
+        ));
+        let repairs = check(&mut w).unwrap();
+        assert!(repairs.contains(&Repair::PageMasterDropped(1)));
+        assert!(repairs.contains(&Repair::PageMasterDropped(3)));
+        assert_eq!(
+            w.page_masters().len(),
+            1,
+            "pages at the end with none are dropped"
+        );
+        assert!(w.next_id > 5, "a block on a master counts when numbering");
+    }
+
+    #[test]
+    fn a_calculation_on_a_master_or_a_repeated_number_refuses_the_file() {
+        let math = r#"{"id":5,"pos":{"x":0,"y":0},"size":{"w":50,"h":20},"kind":{"Math":{"source":"a := 1"}}}"#;
+        let mut w = sheet(&format!(
+            r#"{{"title":"t","regions":[],"next_id":9,"masters":[{{"id":1,"name":"A","regions":[{math}]}}]}}"#
+        ));
+        assert!(matches!(check(&mut w), Err(LoadError::BadWorksheet(_))));
+        let mut w = sheet(&format!(
+            r#"{{"title":"t","regions":[],"next_id":9,
+                "masters":[{{"id":1,"name":"A","regions":[{TEXT}]}},{{"id":2,"name":"B","regions":[{TEXT}]}}]}}"#
+        ));
+        assert!(matches!(check(&mut w), Err(LoadError::DuplicateId(_))));
+        let mut w = sheet(
+            r#"{"title":"t","regions":[],"next_id":9,"masters":[{"id":1,"name":"A"},{"id":1,"name":"B"}]}"#,
+        );
+        assert!(matches!(check(&mut w), Err(LoadError::BadWorksheet(_))));
+    }
 }

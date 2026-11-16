@@ -7,6 +7,7 @@ mod colour;
 mod field;
 mod geometry;
 mod header;
+mod master;
 mod order;
 mod page;
 mod pages;
@@ -28,6 +29,7 @@ pub use colour::{
 pub use field::{fields as text_fields, Field};
 pub use geometry::{Point, Size};
 pub use header::{expand as expand_page_text, HeaderFooter, PageText, MAX_HEADER_CHARS};
+pub use master::{clean_name as clean_master_name, Master, MasterId, MAX_MASTERS, MAX_MASTER_NAME};
 pub use order::Arrange;
 pub use page::{
     Background, PageSetup, PaperSize, Tint, MARGIN_RANGE_MM, PATTERN_SPACING, UNITS_PER_MM,
@@ -84,6 +86,12 @@ pub struct Worksheet {
     /// Text printed in the top and bottom margins of each page.
     #[serde(default, skip_serializing_if = "HeaderFooter::is_default")]
     pub(crate) headers: HeaderFooter,
+    /// The page masters, in the order the person keeps them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) masters: Vec<Master>,
+    /// The master each page uses, by page number from 0; pages past the end use none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) page_masters: Vec<Option<MasterId>>,
     /// The least number of pages: blank pages stay. Content that reaches further down
     /// makes more. 0 means 1 (a file that never set it).
     #[serde(default, skip_serializing_if = "is_one_page")]
@@ -110,6 +118,8 @@ impl PartialEq for Worksheet {
             && self.unit_system == other.unit_system
             && self.page == other.page
             && self.headers == other.headers
+            && self.masters == other.masters
+            && self.page_masters == other.page_masters
             && self.results == other.results
             && self.pages() == other.pages()
             && self.custom_units == other.custom_units
@@ -126,6 +136,8 @@ impl Worksheet {
             custom_units: Vec::new(),
             page: PageSetup::default(),
             headers: HeaderFooter::default(),
+            masters: Vec::new(),
+            page_masters: Vec::new(),
             pages: 1,
             results: ResultFormat::default(),
             revision: 0,
@@ -173,8 +185,39 @@ impl Worksheet {
         &self.regions
     }
 
+    /// A block by number, whether it is on a page or on a master.
     pub fn region(&self, id: RegionId) -> Option<&Region> {
-        self.regions.iter().find(|r| r.id == id)
+        self.regions
+            .iter()
+            .chain(self.masters.iter().flat_map(|m| &m.regions))
+            .find(|r| r.id == id)
+    }
+
+    pub fn masters(&self) -> &[Master] {
+        &self.masters
+    }
+
+    pub fn master(&self, id: MasterId) -> Option<&Master> {
+        self.masters.iter().find(|m| m.id == id)
+    }
+
+    /// The master a block is on, if it is on one.
+    pub fn master_of_region(&self, id: RegionId) -> Option<MasterId> {
+        self.masters
+            .iter()
+            .find(|m| m.regions.iter().any(|r| r.id == id))
+            .map(|m| m.id)
+    }
+
+    /// The master page `page` (from 0) uses, if any.
+    pub fn master_of_page(&self, page: usize) -> Option<&Master> {
+        let id = self.page_masters.get(page).copied().flatten()?;
+        self.master(id)
+    }
+
+    /// The masters of the pages, by page number; pages past the end have none.
+    pub fn page_masters(&self) -> &[Option<MasterId>] {
+        &self.page_masters
     }
 
     pub fn index_of(&self, id: RegionId) -> Option<usize> {

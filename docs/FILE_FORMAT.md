@@ -296,6 +296,17 @@ blocks further down make more. Adding, moving and removing a page changes the bl
 `pos.y` by whole pages and sets `pages`; there is no other record of it. A file with no
 `pages`, or with 0, has one. At most 1000.
 
+### 6c. Page masters
+
+`masters` is a list of `{ "id": 1, "name": "Standard", "regions": [ ... ] }` (omitted when
+empty), and `page_masters` a list with one entry per page from the first: a master's `id`, or
+`null` for none (omitted when empty; pages past the end use none). A master's `regions` are
+ordinary blocks, but only text, shapes and pictures; their positions are measured from the page's
+top left corner. Block numbers are shared with the pages' own, so a number is never used twice. At
+most 64 masters. A master with a calculation on it, a repeated number, or too many masters
+refuses the file; a page that names a master the file lacks uses none and is reported. See
+`PAGE_MASTERS.md`.
+
 ## 7. Limits and repairs
 
 A reader treats a file as untrusted. OpenCalc enforces:

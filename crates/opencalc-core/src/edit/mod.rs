@@ -11,11 +11,14 @@
 mod content;
 mod history;
 mod layout;
+mod masters;
 mod pages;
+mod regions;
 
 use crate::document::{
-    Colour, FontStyle, HeaderFooter, PageSetup, PictureSpec, PlotSpec, Point, Region, RegionId,
-    RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
+    Colour, FontStyle, HeaderFooter, Master, MasterId, PageSetup, PictureSpec, PlotSpec, Point,
+    Region, RegionId, RegionKind, ResultFormat, Run, ShapeSpec, Size, TableSpec, Worksheet,
+    MAX_MASTERS,
 };
 use crate::registry::{RegistryError, UnitRegistry, UnitSystem};
 use crate::units::UnitDef;
@@ -148,6 +151,11 @@ pub enum Edit {
     SetCustomUnits(Vec<UnitDef>),
     /// Rename the worksheet.
     SetTitle(String),
+    /// Replace the page masters, with every block on them. Adding a master, renaming it and
+    /// adding a block to it are all this edit, so each undoes by putting the old ones back.
+    SetMasters(Vec<Master>),
+    /// The master of each page, by page number (pages past the end have none).
+    SetPageMasters(Vec<Option<MasterId>>),
     /// Several edits as one: they apply in order, all or nothing, and undo as one.
     Batch(Vec<Edit>),
 }
@@ -172,6 +180,14 @@ pub enum EditError {
     LastPage,
     #[error("the worksheet already has the most pages it may have")]
     TooManyPages,
+    #[error("there is no master with number {0:?}")]
+    NoSuchMaster(MasterId),
+    #[error("a master may only hold text, shapes and pictures (block {0:?})")]
+    NotForAMaster(RegionId),
+    #[error("a worksheet may have at most {MAX_MASTERS} masters")]
+    TooManyMasters,
+    #[error("master {0:?} is mentioned twice")]
+    DuplicateMaster(MasterId),
     #[error("invalid unit definitions: {0}")]
     BadUnits(#[from] RegistryError),
 }
@@ -254,6 +270,8 @@ impl Worksheet {
             Edit::SetLineEnds { id, from, to } => self.set_line_ends(*id, *from, *to),
             Edit::SetRegionSize { id, size } => self.set_region_size(*id, *size),
             Edit::SetRegionBox { id, pos, size } => self.set_region_box(*id, *pos, *size),
+            Edit::SetMasters(masters) => self.set_masters(masters),
+            Edit::SetPageMasters(assigned) => self.set_page_masters(assigned),
             Edit::SetHeaders(h) => Ok(Edit::SetHeaders(Box::new(std::mem::replace(
                 &mut self.headers,
                 h.sanitised(),
@@ -321,53 +339,9 @@ impl Worksheet {
     pub(super) fn region_mut(&mut self, id: RegionId) -> Result<&mut Region, EditError> {
         self.regions
             .iter_mut()
+            .chain(self.masters.iter_mut().flat_map(|m| m.regions.iter_mut()))
             .find(|r| r.id == id)
             .ok_or(EditError::NoSuchRegion(id))
-    }
-
-    fn insert(&mut self, regions: &[(usize, Region)]) -> Result<Edit, EditError> {
-        // Validate everything first so a bad edit changes nothing.
-        let mut seen: Vec<RegionId> = Vec::new();
-        let mut previous: Option<usize> = None;
-        for (k, (index, region)) in regions.iter().enumerate() {
-            if self.region(region.id).is_some() || seen.contains(&region.id) {
-                return Err(EditError::Duplicate(region.id));
-            }
-            if previous.is_some_and(|p| *index <= p) {
-                return Err(EditError::UnorderedIndices);
-            }
-            let len = self.regions.len() + k;
-            if *index > len {
-                return Err(EditError::BadIndex { index: *index, len });
-            }
-            seen.push(region.id);
-            previous = Some(*index);
-        }
-        for (index, region) in regions {
-            self.regions.insert(*index, region.clone());
-        }
-        Ok(Edit::DeleteRegions { ids: seen })
-    }
-
-    fn delete(&mut self, ids: &[RegionId]) -> Result<Edit, EditError> {
-        for (k, id) in ids.iter().enumerate() {
-            self.unlocked(*id)?;
-            if ids[..k].contains(id) {
-                return Err(EditError::Duplicate(*id));
-            }
-            if self.region(*id).is_none() {
-                return Err(EditError::NoSuchRegion(*id));
-            }
-        }
-        // Remember each region with its position so the inverse can restore it.
-        let mut removed: Vec<(usize, Region)> = Vec::new();
-        for (index, r) in self.regions.iter().enumerate() {
-            if ids.contains(&r.id) {
-                removed.push((index, r.clone()));
-            }
-        }
-        self.regions.retain(|r| !ids.contains(&r.id));
-        Ok(Edit::InsertRegions { regions: removed })
     }
 
     fn set_z(&mut self, moves: &[(RegionId, i32)]) -> Result<Edit, EditError> {
