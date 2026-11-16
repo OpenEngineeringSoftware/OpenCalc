@@ -43,6 +43,10 @@ pub fn resolve(env: &Env, r: &Region, text: &str) -> Option<Shown> {
         shown.push_str(&before);
         let value = builtin(env, r, &f.name).or_else(|| {
             let v = env.output.values.get(env.output.defined.get(&f.name)?)?;
+            // A piece of text (a revision, a project number) is shown as it is, without quotes.
+            if let Ok(opencalc_core::value::Value::Text(text)) = v {
+                return Some(text.clone());
+            }
             let format = ResultFormat::default()
                 .with_decimals(f.decimals)
                 .with_custom_unit(f.unit.clone())

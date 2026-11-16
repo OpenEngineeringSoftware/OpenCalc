@@ -602,4 +602,11 @@ mod fields {
         assert!(pages[0].contains("Page 1 of 2"), "{}", pages[0]);
         assert!(pages[1].contains("Page 2 of 2"), "{}", pages[1]);
     }
+
+    #[test]
+    fn a_text_value_is_shown_without_its_quotes() {
+        let doc = sheet(&[("rev := \"P01\"", false), ("Revision {rev}.", true)]);
+        let text = printed(&doc);
+        assert!(text.contains("Revision P01."), "{text}");
+    }
 }
