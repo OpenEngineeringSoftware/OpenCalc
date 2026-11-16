@@ -94,6 +94,7 @@ pub(super) fn edit_overlay(
                             super::paint::TEXT_SIZE * zoom,
                             style,
                         ))
+                        .horizontal_align(super::text_style::halign(style.align))
                         .layouter(&mut layouter)
                         .frame(false)
                         .margin(eframe::egui::Margin::ZERO)

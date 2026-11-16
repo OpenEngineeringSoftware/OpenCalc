@@ -50,7 +50,7 @@ pub use property::{
     MAX_PROPERTIES, MAX_PROPERTY_CHARS,
 };
 pub use region::{
-    clean_label, FontStyle, MathRegion, Region, RegionId, RegionKind, MAX_LABEL_CHARS,
+    clean_label, FontStyle, MathRegion, Region, RegionId, RegionKind, TextAlign, MAX_LABEL_CHARS,
 };
 pub use result_format::{DisplayUnit, Notation, ResultFormat, MAX_DECIMALS};
 pub use rich::{

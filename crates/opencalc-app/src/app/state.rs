@@ -177,12 +177,31 @@ impl AppState {
     /// A new, empty worksheet with the unit system and page from the settings.
     /// Not modified, and nothing to undo: these are where it starts.
     pub fn blank_sheet(&self, title: &str) -> OpenSheet {
+        self.new_sheet(
+            title,
+            opencalc_core::document::Worksheet::add_standard_master,
+        )
+    }
+
+    /// A new worksheet that is a calculation note (a banner and footer master, the title-block data and a Project Details section).
+    pub fn note_sheet(&self, title: &str) -> OpenSheet {
+        self.new_sheet(
+            title,
+            opencalc_core::document::Worksheet::add_calculation_note,
+        )
+    }
+
+    fn new_sheet(
+        &self,
+        title: &str,
+        start: fn(&mut opencalc_core::document::Worksheet),
+    ) -> OpenSheet {
         let s = &self.settings;
         let mut doc = opencalc_core::document::Worksheet::new(title);
         // A setting the worksheet already has is not an edit; the rest cannot fail.
         let _ = doc.apply(opencalc_core::edit::Edit::SetUnitSystem(s.units));
         let _ = doc.apply(opencalc_core::edit::Edit::SetPageSetup(s.page));
-        doc.add_standard_master();
+        start(&mut doc);
         let mut sheet = OpenSheet::from_doc(doc);
         sheet.set_grid(s.grid);
         sheet

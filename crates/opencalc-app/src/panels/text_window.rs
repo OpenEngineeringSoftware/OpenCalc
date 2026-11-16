@@ -65,6 +65,8 @@ pub fn body(ui: &mut Ui, state: &AppState, cmds: &mut Vec<CommandId>, out: &mut 
         }
     });
     ui.add_space(4.0);
+    align_control(ui, state, target.id, out);
+    ui.add_space(4.0);
     size_control(ui, state, &target, out);
     ui.add_space(4.0);
     ui.label(
@@ -281,6 +283,33 @@ fn insert_value(
     out.push(CanvasCmd::Seal);
     // The next insertion goes after this one.
     out.push(CanvasCmd::TextCaret(id, from + field.chars().count()));
+}
+
+/// Left, centre or right: where the lines of the whole block sit.
+fn align_control(ui: &mut Ui, state: &AppState, id: RegionId, out: &mut Vec<CanvasCmd>) {
+    let Some(region) = state.active_sheet().and_then(|s| s.doc.region(id)) else {
+        return;
+    };
+    small_label(ui, state, "Alignment");
+    ui.horizontal(|ui| {
+        for align in opencalc_core::document::TextAlign::ALL {
+            let on = region.style.align == align;
+            if ui
+                .add(egui::Button::new(align.label()).selected(on))
+                .clicked()
+                && !on
+            {
+                out.push(CanvasCmd::Edit(Edit::SetFontStyle {
+                    id,
+                    style: opencalc_core::document::FontStyle {
+                        align,
+                        ..region.style
+                    },
+                }));
+                out.push(CanvasCmd::Seal);
+            }
+        }
+    });
 }
 
 #[cfg(test)]

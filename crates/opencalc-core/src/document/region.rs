@@ -172,13 +172,41 @@ impl RegionKind {
     }
 }
 
-/// Bold and italic for a text region (the whole region, not parts of it).
+/// Where the lines of a text region sit between its left and right edges.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Centre,
+    Right,
+}
+
+impl TextAlign {
+    pub const ALL: [TextAlign; 3] = [TextAlign::Left, TextAlign::Centre, TextAlign::Right];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TextAlign::Left => "Left",
+            TextAlign::Centre => "Centre",
+            TextAlign::Right => "Right",
+        }
+    }
+}
+
+/// Bold and italic for a text region (the whole region, not parts of it), and where its
+/// lines sit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FontStyle {
     #[serde(default)]
     pub bold: bool,
     #[serde(default)]
     pub italic: bool,
+    #[serde(default, skip_serializing_if = "is_left")]
+    pub align: TextAlign,
+}
+
+fn is_left(align: &TextAlign) -> bool {
+    *align == TextAlign::Left
 }
 
 impl FontStyle {

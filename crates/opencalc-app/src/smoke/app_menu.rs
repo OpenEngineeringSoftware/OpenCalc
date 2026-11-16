@@ -72,6 +72,7 @@ fn right_enters_the_pane_of_choices_under_new() {
     h.key(Key::F, Modifiers::ALT);
     h.key(Key::ArrowDown, Modifiers::NONE); // New
     h.key(Key::ArrowRight, Modifiers::NONE); // New worksheet
+    h.key(Key::ArrowDown, Modifiers::NONE); // New calculation note
     h.key(Key::ArrowDown, Modifiers::NONE); // New from template
     h.key(Key::ArrowDown, Modifiers::NONE); // Open example
     h.key(Key::Enter, Modifiers::NONE);

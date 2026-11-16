@@ -363,6 +363,7 @@ fn the_style_is_saved_copied_and_drawn() {
         let style = opencalc_core::document::FontStyle {
             bold,
             italic: false,
+            ..Default::default()
         };
         ctx.fonts(|f| {
             f.layout_job(crate::canvas::text_style::job_runs(

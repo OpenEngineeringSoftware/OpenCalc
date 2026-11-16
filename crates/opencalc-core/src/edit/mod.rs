@@ -14,6 +14,7 @@ mod layout;
 mod masters;
 mod pages;
 mod regions;
+mod starter;
 
 use crate::document::{
     Colour, FontStyle, Master, MasterId, PageSetup, PictureSpec, PlotSpec, Point, Property, Region,
@@ -539,6 +540,7 @@ mod tests {
                 style: FontStyle {
                     bold: true,
                     italic: false,
+                    ..FontStyle::default()
                 },
             },
         ];
@@ -604,6 +606,7 @@ mod tests {
             style: FontStyle {
                 bold: true,
                 italic: false,
+                ..FontStyle::default()
             },
         });
         round_trips(Edit::SetResultFormat {

@@ -349,3 +349,37 @@ fn document_data_pictures() {
     h.command(CommandId::DocPageSetup);
     save(&dir, "70-document-data", &capture(&mut h));
 }
+
+/// A new calculation note, Draft view.
+#[test]
+#[ignore]
+fn calculation_note_pictures() {
+    let Some(dir) = std::env::var_os("OPENCALC_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let mut h = Harness::new();
+    crate::fonts::install(&h.ctx);
+    h.settle();
+    h.command(CommandId::FileNewNote);
+    h.app.state.dock_open = true;
+    h.app.state.sheets[1].view.zoom = 0.62;
+    h.app.state.sheets[1].view.offset = egui::vec2(60.0, 20.0);
+    save(&dir, "80-note-draft", &capture(&mut h));
+    let mut data = h.app.state.sheets[1].doc.properties().to_vec();
+    for (p, v) in data.iter_mut().zip([
+        "UK0029939.1410",
+        "QEHKL AGI Relocation",
+        "UK0029939.1410-WSP-KL-02-CA-ME-0002",
+        "Preheat Requirement Calculations",
+        "P01",
+        "SD",
+        "JH",
+        "14/08/2026",
+    ]) {
+        p.value = v.into();
+    }
+    h.app.state.sheets[1].edit(opencalc_core::edit::Edit::SetProperties(data));
+    h.command(CommandId::ViewRender);
+    save(&dir, "81-note-filled-render", &capture(&mut h));
+}

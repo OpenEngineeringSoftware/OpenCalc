@@ -88,6 +88,10 @@ const NEW: &[Choice] = &[
         detail: "Start with an empty page",
     },
     Choice {
+        command: CommandId::FileNewNote,
+        detail: "A title block, banner and footer ready to fill in",
+    },
+    Choice {
         command: CommandId::FileNewFromTemplate,
         detail: "Start from a saved template",
     },

@@ -227,3 +227,23 @@ fn a_fill_is_an_undoable_display_edit_only_for_text_and_is_saved() {
     w.apply(Edit::SetLocked { id, locked: true }).unwrap();
     assert!(w.apply(Edit::SetFill { id, fill: red }).is_err());
 }
+
+#[test]
+fn alignment_is_undoable_saved_and_left_alone_when_left() {
+    use opencalc_core::document::{FontStyle, TextAlign};
+    let (mut w, id) = sheet("Page 1");
+    let mut h = History::default();
+    let style = FontStyle {
+        align: TextAlign::Centre,
+        ..FontStyle::default()
+    };
+    h.apply(&mut w, Edit::SetFontStyle { id, style }).unwrap();
+    assert_eq!(w.region(id).unwrap().style.align, TextAlign::Centre);
+    let back = load_bytes(&save_bytes(&w).unwrap()).unwrap().worksheet;
+    assert_eq!(back.region(id).unwrap().style.align, TextAlign::Centre);
+    assert!(h.undo(&mut w).unwrap());
+    assert_eq!(w.region(id).unwrap().style.align, TextAlign::Left);
+    // a left aligned block adds nothing to the file
+    let json = String::from_utf8_lossy(&save_bytes(&w).unwrap()).into_owned();
+    assert!(!json.contains("align"));
+}

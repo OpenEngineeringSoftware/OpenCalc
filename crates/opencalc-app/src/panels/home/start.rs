@@ -13,8 +13,9 @@ const TILE_H: f32 = 62.0;
 
 /// The tiles, left to right: the command, and a line saying what it does. The first
 /// is the main one.
-const TILES: [(CommandId, &str); 4] = [
+const TILES: [(CommandId, &str); 5] = [
     (CommandId::FileNew, "A blank worksheet"),
+    (CommandId::FileNewNote, "With a title block and footer"),
     (CommandId::FileOpen, "An .ocalc worksheet"),
     (CommandId::FileNewFromTemplate, "Start from a template"),
     (CommandId::FileExample, "A worked example"),

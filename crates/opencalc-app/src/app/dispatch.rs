@@ -112,13 +112,7 @@ pub fn dispatch(state: &mut AppState, command: CommandId) -> Option<Vec<Effect>>
     }
     let mut fx = Vec::new();
     match command {
-        FileNew => {
-            state.untitled += 1;
-            let title = format!("Untitled {}", state.untitled);
-            let sheet = state.blank_sheet(&title);
-            add_sheet(state, sheet);
-            fx.push(Effect::Recalculate);
-        }
+        FileNew | FileNewNote => new_untitled(state, &mut fx, command == FileNewNote),
         FileNewFromTemplate => fx.push(Effect::NewFromTemplate),
         FileSaveAsTemplate => fx.push(Effect::SaveAsTemplate),
         FileExample => {
@@ -268,6 +262,19 @@ pub fn apply_canvas(state: &mut AppState, sheet: usize, cmds: Vec<CanvasCmd>) ->
     } else {
         Vec::new()
     }
+}
+
+/// A new untitled worksheet: blank, or a calculation note.
+fn new_untitled(state: &mut AppState, fx: &mut Vec<Effect>, note: bool) {
+    state.untitled += 1;
+    let title = format!("Untitled {}", state.untitled);
+    let sheet = if note {
+        state.note_sheet(&title)
+    } else {
+        state.blank_sheet(&title)
+    };
+    add_sheet(state, sheet);
+    fx.push(Effect::Recalculate);
 }
 
 pub(super) fn add_sheet(state: &mut AppState, mut sheet: OpenSheet) {

@@ -182,6 +182,7 @@ commands! {
     DialogExportAnyway: "dialog.export_anyway", "Export anyway", icons::FILE_OUTPUT;
     DialogRecalculate: "dialog.recalculate", "Recalculate", icons::REFRESH;
     FileClose: "file.close", "Close worksheet", icons::FILE_CLOSE;
+    FileNewNote: "file.new_note", "New calculation note", icons::FILE_NEW;
     FileNewFromTemplate: "file.new_from_template", "New from template...", icons::TEMPLATE;
     FileSaveAsTemplate: "file.save_as_template", "Save as template...", icons::TEMPLATE;
     FileExample: "file.example", "Open example", icons::BOOK;
@@ -316,26 +317,28 @@ impl CommandId {
             | FormatScientific | FormatEngineering | ClipboardPaste | ClipboardCut
             | ClipboardCopy | ArrangeSeparate | FileExportPdf | FileExportPng | EditFind
             | EditReplace | FindNext | FindPrev | FindReplaceOne | FindReplaceAll | FindClose
-            | UnitsDefine | UnitsManage | UnitsClose | FileNew | FileNewFromTemplate
-            | FileSaveAsTemplate | FileOpen | FileSave | FileSaveAs | DialogSave
-            | DialogDiscard | DialogCancel | DialogOk | DialogRestore | DialogDropRecovery
-            | DialogExportAnyway | DialogRecalculate | OpenRecent(_) | PinRecent(_)
-            | ForgetRecent(_) | UnitsShowIn(_) | GoToFinding(_) | InsertMatrixSize(..)
-            | MatrixClose | InsertMatrix | InsertRange | InsertSolveBlock | InsertProgram
-            | CalcCheck | WarnNext | WarnPrev | FileClose | FileExample | AppQuit | AppMenu
-            | AppMenuClose | TabHome | EditUndo | EditRedo | EditSelectAll | EditDuplicate
-            | RegionDelete | InsertMath | InsertText | InsertArea | InsertPlot | InsertTable
-            | PictureChoose | TableImportCsv | TableExportCsv | InsertPicture | CalcAll
-            | ViewZoomIn | ViewZoomOut | ViewZoomFit | ViewZoom100 | ViewGrid | ViewSnap
-            | CalcAuto | ViewFunctions | ViewResetLayout | AppOptions | AppOptionsClose
-            | AppOptionsDefaults | FileClearRecent | ThemeNeutral | ThemeSlate | UnitsSi
-            | UnitsUscs | UnitsCgs | HelpAbout | HelpAboutClose | SelectSheet(_)
-            | CloseSheet(_) | ZoomTo(_) | PagePaper(_) | PageLandscape(_) | PageMarginMm(_)
-            | DocPageSetup | ViewProperties | ViewNavigation | DocPageAdd | DocPageUp
-            | DocPageDown | DocPageRemove | ViewRender | ViewWarnings | ViewReferences
-            | InsertGreek | InsertSymbol(_) | InsertRectangle | InsertEllipse | InsertLine
-            | InsertTriangle | InsertDiamond | InsertPolygon | ArrangeToFront | ArrangeForward
-            | ArrangeBackward | ArrangeToBack => true,
+            | UnitsDefine | UnitsManage | UnitsClose | FileNew | FileNewNote
+            | FileNewFromTemplate | FileSaveAsTemplate | FileOpen | FileSave | FileSaveAs
+            | DialogSave | DialogDiscard | DialogCancel | DialogOk | DialogRestore
+            | DialogDropRecovery | DialogExportAnyway | DialogRecalculate | OpenRecent(_)
+            | PinRecent(_) | ForgetRecent(_) | UnitsShowIn(_) | GoToFinding(_)
+            | InsertMatrixSize(..) | MatrixClose | InsertMatrix | InsertRange
+            | InsertSolveBlock | InsertProgram | CalcCheck | WarnNext | WarnPrev | FileClose
+            | FileExample | AppQuit | AppMenu | AppMenuClose | TabHome | EditUndo | EditRedo
+            | EditSelectAll | EditDuplicate | RegionDelete | InsertMath | InsertText
+            | InsertArea | InsertPlot | InsertTable | PictureChoose | TableImportCsv
+            | TableExportCsv | InsertPicture | CalcAll | ViewZoomIn | ViewZoomOut | ViewZoomFit
+            | ViewZoom100 | ViewGrid | ViewSnap | CalcAuto | ViewFunctions | ViewResetLayout
+            | AppOptions | AppOptionsClose | AppOptionsDefaults | FileClearRecent
+            | ThemeNeutral | ThemeSlate | UnitsSi | UnitsUscs | UnitsCgs | HelpAbout
+            | HelpAboutClose | SelectSheet(_) | CloseSheet(_) | ZoomTo(_) | PagePaper(_)
+            | PageLandscape(_) | PageMarginMm(_) | DocPageSetup | ViewProperties
+            | ViewNavigation | DocPageAdd | DocPageUp | DocPageDown | DocPageRemove
+            | ViewRender | ViewWarnings | ViewReferences | InsertGreek | InsertSymbol(_)
+            | InsertRectangle | InsertEllipse | InsertLine | InsertTriangle | InsertDiamond
+            | InsertPolygon | ArrangeToFront | ArrangeForward | ArrangeBackward | ArrangeToBack => {
+                true
+            }
             HelpGuide => false,
         }
     }

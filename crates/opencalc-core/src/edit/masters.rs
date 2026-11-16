@@ -187,24 +187,23 @@ impl Worksheet {
     /// a small grey "Page 1 of 3" centred in the bottom margin. Its position follows the page
     /// setup as it is now.
     pub fn add_standard_master(&mut self) {
-        const WIDTH: f32 = 110.0;
         let text = "Page {page} of {pages}";
         let (page_w, page_h) = self.page.size();
         let Ok((edit, id)) = self.add_master_edit("Standard") else {
             return;
         };
         let _ = self.apply(edit);
-        let at = Point::new(
-            (page_w - WIDTH) / 2.0,
-            page_h - self.page.margin() / 2.0 - 8.0,
-        );
+        let margin = self.page.margin();
+        let width = page_w - 2.0 * margin;
+        let at = Point::new(margin, page_h - margin / 2.0 - 8.0);
         let mut footer = self.new_region(
             RegionKind::Text {
                 text: text.to_owned(),
             },
             at,
         );
-        footer.size.w = WIDTH;
+        footer.size.w = width;
+        footer.style.align = crate::document::TextAlign::Centre;
         footer.runs = vec![Run {
             len: text.chars().count() as u32,
             style: RunStyle {

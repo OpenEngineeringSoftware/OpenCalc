@@ -199,7 +199,11 @@ fn italic_is_a_real_face_and_differs_from_regular_and_slanted_regular() {
         ctx.fonts(|f| {
             f.layout_job(crate::canvas::text_style::job_runs(
                 "Institutional wiggle",
-                opencalc_core::document::FontStyle { bold, italic },
+                opencalc_core::document::FontStyle {
+                    bold,
+                    italic,
+                    ..Default::default()
+                },
                 &[],
                 20.0,
                 1.0,

@@ -19,6 +19,28 @@ pub const COLOURS: [(&str, Color32); TEXT_COLOURS as usize] = [
     ("White", Color32::WHITE),
 ];
 
+/// egui's name for where lines sit.
+pub fn halign(align: opencalc_core::document::TextAlign) -> eframe::egui::Align {
+    use opencalc_core::document::TextAlign;
+    match align {
+        TextAlign::Left => eframe::egui::Align::LEFT,
+        TextAlign::Centre => eframe::egui::Align::Center,
+        TextAlign::Right => eframe::egui::Align::RIGHT,
+    }
+}
+
+/// How far across a text area of width `wrap` the lines are drawn from: egui lays aligned
+/// lines out about the point they are drawn at, so centred text is drawn from the middle
+/// and right text from the right edge.
+pub fn across(align: opencalc_core::document::TextAlign, wrap: f32) -> f32 {
+    use opencalc_core::document::TextAlign;
+    match align {
+        TextAlign::Left => 0.0,
+        TextAlign::Centre => wrap / 2.0,
+        TextAlign::Right => wrap,
+    }
+}
+
 /// The font at `size` points in the given weight and slant.
 pub fn font_for(size: f32, bold: bool, italic: bool) -> FontId {
     let family = match (bold, italic) {
@@ -145,6 +167,7 @@ pub fn job_runs(
         );
     }
     job.wrap.max_width = wrap;
+    job.halign = halign(style.align);
     job
 }
 

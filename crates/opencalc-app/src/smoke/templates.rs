@@ -118,3 +118,42 @@ fn a_template_opened_for_editing_is_saved_back_as_a_template() {
     assert!(back.is_template, "still a template after Save");
     assert_eq!(back.worksheet.regions().len(), 2);
 }
+
+#[test]
+fn a_calculation_note_template_carries_its_master_and_document_data() {
+    let mut t = rig("tpl_note");
+    t.run(CommandId::FileNewNote);
+    assert_eq!(t.state().sheets.len(), 2, "the note is a new worksheet");
+    let note = t.state().active.unwrap();
+    {
+        let doc = &t.state().sheets[note].doc;
+        assert_eq!(doc.master_of_page(0).unwrap().name, "Calculation note");
+        assert_eq!(doc.properties().len(), 8);
+    }
+    // fill in the revision, save as a template and start another worksheet from it
+    let mut data = t.state().sheets[note].doc.properties().to_vec();
+    data.iter_mut().find(|p| p.name == "rev").unwrap().value = "P01".into();
+    t.h.app.state.sheets[note].edit(opencalc_core::edit::Edit::SetProperties(data));
+    t.answer_template_save(Some(t.dir.join("note.ocalct")));
+    t.run(CommandId::FileSaveAsTemplate);
+    t.run(CommandId::DialogOk);
+    t.answer_template_open(Some(t.dir.join("note.ocalct")));
+    t.run(CommandId::FileNewFromTemplate);
+    let (from, copy) = (&t.state().sheets[note].doc, &t.state().sheets[2].doc);
+    assert_eq!(copy.masters(), from.masters());
+    assert_eq!(copy.page_masters(), from.page_masters());
+    assert_eq!(copy.properties(), from.properties());
+    assert_eq!(copy.property("rev"), Some("P01"));
+    assert_eq!(copy.regions().len(), from.regions().len());
+    assert!(copy.master_of_page(4).is_some(), "on every page");
+}
+
+#[test]
+fn a_new_calculation_note_is_not_modified_and_has_nothing_to_undo() {
+    let mut t = rig("tpl_note_clean");
+    t.run(CommandId::FileNewNote);
+    let sheet = &t.state().sheets[t.state().active.unwrap()];
+    assert!(!sheet.dirty());
+    assert!(!sheet.can_undo());
+    assert!(sheet.title().starts_with("Untitled"));
+}

@@ -59,7 +59,7 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
 | 2 | Draw masters: behind each page in Draft and Render view and in PNG and PDF export; `{page}`, `{pages}`, `{title}` in text; the page's number reaches the painter | **Done** (2026-11-16). The old header and footer still draw too, until stage 4. A master cannot be edited from the app yet (stage 3). |
 | 3 | Pages panel: a Master drop-down per page; a Masters list with add, rename, delete; Edit master switches the canvas to the master with a clear banner | **Done** (2026-11-16). Paste is switched off while a master is open. |
 | 4 | Retire headers and footers: remove `HeaderFooter`, `SetHeaders`, the header editor and the Page setup controls; a worksheet starts with a "Standard" master holding a page-number footer | **Done** (2026-11-16). New blank worksheets start with Standard ("Page n of m", small and grey, centred in the bottom margin) on every page. Opened files are not given one. |
-| 5 | `.ocalct` carries its masters; File > New from template | Not done |
+| 5 | `.ocalct` carries its masters; File > New from template | **Done** (2026-11-16). A template is a worksheet file, so it already carried masters, their choices and the document data (now tested). File > New > **New calculation note** is a built-in starting point: a banner and footer master, the title-block data, a Project Details form and Calculations and Conclusion headings. |
 
 ## 4a. Editing a master (built, stage 3)
 
@@ -74,6 +74,19 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
 - Switched off, with the reason on hover: Math, Area, Plot, Table, Matrix, Range, Solve block and
   Program, Paste, the page commands, Recalculate, Check, Find and Replace.
 - Not done: copy, cut and paste of master blocks; Find and Replace do not look at masters.
+
+## 4b. Document data and the calculation note (built)
+
+- **Document data** is the answer to decision 3: a list of named text values kept in the worksheet
+  (`properties`), edited as a form at the top of the Worksheet tab, read anywhere with `{name}`. It
+  beats a variable of the same name; an empty one is blank in a print and flagged in Draft. Insert value
+  lists it first. (Decision 3 said "ordinary variables"; a form is easier and keeps the
+  title block off the page, so the form replaced that for title-block data. Variables still work
+  for anything that is calculated.)
+- **New calculation note** (File > New and the Home page) makes a worksheet with the data, the
+  master and a first page laid out from the page setup.
+- **Text alignment** (left, centre, right, in the Text panel) was added so the footer can be
+  centred across the page; it is part of a text block's style.
 
 ## 5. Open points
 

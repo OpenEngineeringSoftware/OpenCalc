@@ -661,3 +661,59 @@ mod document_data {
         assert!(pages[0].contains("Prepared by P02"));
     }
 }
+
+mod alignment {
+    use super::*;
+    use opencalc_core::document::{FontStyle, TextAlign, Worksheet};
+
+    /// Where "Hi" is printed (its left edge and width) in a 400 wide block of the alignment.
+    fn printed_at(align: TextAlign) -> (f32, f32) {
+        let mut doc = Worksheet::new("t");
+        let mut block = doc.new_region(
+            RegionKind::Text { text: "Hi".into() },
+            Point::new(100.0, 100.0),
+        );
+        block.size.w = 400.0;
+        block.style = FontStyle {
+            align,
+            ..FontStyle::default()
+        };
+        doc.apply(Edit::InsertRegions {
+            regions: vec![(0, block)],
+        })
+        .unwrap();
+        let output = evaluate_all(
+            &doc.math_regions(),
+            &doc.plot_inputs(),
+            &doc.units().unwrap(),
+        );
+        let theme = Theme::palette(PaletteKey::Neutral);
+        let source = Source {
+            doc: &doc,
+            output: &output,
+            theme: &theme,
+        };
+        let mut found = (0.0, 0.0);
+        render_pages(&source, 1.0, |_, _, runs| {
+            let run = runs.iter().find(|r| r.text == "Hi").expect("the text");
+            found = (run.x, run.width);
+            Ok(())
+        })
+        .unwrap();
+        found
+    }
+
+    #[test]
+    fn text_sits_at_the_left_the_middle_or_the_right_of_its_block() {
+        let (left, width) = printed_at(TextAlign::Left);
+        let (centre, _) = printed_at(TextAlign::Centre);
+        let (right, _) = printed_at(TextAlign::Right);
+        // the block spans x = 100 to 500, with 6 of padding each side
+        assert!((left - 106.0).abs() < 1.5, "{left}");
+        assert!(
+            (centre + width / 2.0 - 300.0).abs() < 2.0,
+            "{centre} {width}"
+        );
+        assert!((right + width - 494.0).abs() < 2.0, "{right} {width}");
+    }
+}

@@ -343,7 +343,8 @@ fn text(painter: &Painter, env: &Env, r: &Region, text: &str, place: Place) -> V
     }
     let galley = painter.layout_job(job);
     if !skip_content {
-        painter.galley(top_left + Vec2::splat(pad), galley.clone(), colour);
+        let at = top_left + Vec2::new(pad + super::text_style::across(r.style.align, wrap), pad);
+        painter.galley(at, galley.clone(), colour);
     }
     Vec2::new(r.size.w, galley.size().y / zoom + 2.0 * PAD)
 }

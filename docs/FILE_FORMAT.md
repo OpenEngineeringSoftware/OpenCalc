@@ -72,8 +72,8 @@ suit version control. A reader must not rely on that.
 
 A region has an `id` (unique whole number), a `pos` (top-left corner) and a `size`,
 both in **document units of 1/96 inch**, and a `kind`. A text region may also have
-a `style`, `{ "bold": true, "italic": false }` (both default to false; omitted
-when plain). Any region may be `"locked": true` (default false, omitted when
+a `style`, `{ "bold": true, "italic": false, "align": "Centre" }` (bold and italic default to false
+and `align` to `"Left"`, the others being `"Centre"` and `"Right"`; omitted when plain). Any region may be `"locked": true` (default false, omitted when
 unlocked): it cannot be moved, edited or deleted until unlocked. Any region may
 have `"border": true` (default false, omitted when off): a thin line is drawn round
 it on the page and in exports. A text region may have a `"fill"` (a colour as in
