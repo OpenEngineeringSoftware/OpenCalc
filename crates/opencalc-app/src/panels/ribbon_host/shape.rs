@@ -90,14 +90,14 @@ pub fn kind(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCm
         let mut next = spec.clone();
         let r = if polygon {
             let drag = egui::DragValue::new(&mut next.sides).range(MIN_SIDES..=MAX_SIDES);
-            kit::number(ui, theme, drag, "", 72.0)
+            kit::number(ui, theme, drag, "", ui.available_width() - 4.0)
         } else {
             ui.add_enabled_ui(spec.kind == ShapeKind::Rectangle, |ui| {
                 let drag = egui::DragValue::new(&mut next.corner_radius)
                     .range(0.0..=MAX_RADIUS)
                     .speed(0.5)
                     .max_decimals(1);
-                kit::number(ui, theme, drag, "px", 72.0)
+                kit::number(ui, theme, drag, "px", ui.available_width() - 4.0)
             })
             .inner
             .on_disabled_hover_text("Only a rectangle has rounded corners")
@@ -113,7 +113,9 @@ pub fn style(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasC
     let Some((id, spec)) = selected_shape(state) else {
         return;
     };
-    let colour_w = 112.0;
+    // The outline well leaves room for the line width after it; the fill well matches it,
+    // so the two swatches line up, and the dash list below fills the row.
+    let colour_w = ui.available_width() - 46.0 - 4.0 - 66.0 - 4.0;
     kit::row(ui, |ui| {
         kit::caption(ui, theme, "Fill", 46.0);
         let a = theme.accent.to_srgba_unmultiplied();
@@ -187,7 +189,7 @@ pub fn arrows(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
         };
         let label = if start { "Start" } else { "End" };
         let picked = kit::labelled(ui, theme, label, 40.0, |ui| {
-            ui.add_enabled_ui(line, |ui| {
+            let r = ui.add_enabled_ui(line, |ui| {
                 kit::choose(
                     ui,
                     theme,
@@ -196,8 +198,10 @@ pub fn arrows(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
                     &Arrowhead::ALL,
                     &|a| a.label().to_owned(),
                 )
-            })
-            .inner
+            });
+            r.response
+                .on_disabled_hover_text("Only a line has arrowheads");
+            r.inner
         });
         if let Some(head) = picked {
             let mut next = spec.clone();
@@ -208,9 +212,6 @@ pub fn arrows(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
             }
             send(out, id, spec, next, true);
         }
-    }
-    if !line {
-        kit::note(ui, theme, "Only a line has arrowheads");
     }
 }
 

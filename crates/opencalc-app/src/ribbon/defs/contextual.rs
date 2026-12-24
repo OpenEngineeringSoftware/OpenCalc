@@ -1,7 +1,7 @@
 //! The contextual tabs: one per kind of selected block, and one for the page master being
 //! edited. Each holds everything that kind has, so its settings are found in one place.
 
-use super::{greek, large, menu, order, panel, stack, Column, Context, Custom, Panel, Tab};
+use super::{greek, large, order, panel, stack, Column, Context, Custom, Panel, Tab};
 use crate::commands::CommandId;
 
 fn contextual(context: Context, title: &'static str, panels: Vec<Panel>) -> Tab {
@@ -29,7 +29,8 @@ pub(super) fn tabs() -> Vec<Tab> {
     ]
 }
 
-/// How a result is shown, its unit, symbols to type, and functions.
+/// How a result is shown (notation, decimals, unit), symbols to type, functions, and the
+/// region's border, lock and tag.
 fn math() -> Tab {
     contextual(
         Context::Math,
@@ -42,20 +43,20 @@ fn math() -> Tab {
                     stack(&[CommandId::FormatDecimalsMore, CommandId::FormatDecimalsLess]),
                 ],
             ),
-            panel(
-                "Unit",
-                vec![menu(
-                    CommandId::UnitsShowInMenu,
-                    CommandId::UnitsDisplayReset,
-                )],
-            ),
             Panel {
                 title: "Symbols",
                 columns: vec![large(CommandId::InsertGreek)],
                 extra: greek(),
             },
             panel("Functions", vec![large(CommandId::ViewFunctions)]),
-            panel("Region", vec![large(CommandId::FormatBorder)]),
+            panel(
+                "Region",
+                vec![stack(&[
+                    CommandId::FormatBorder,
+                    CommandId::RegionLock,
+                    CommandId::RegionTag,
+                ])],
+            ),
         ],
     )
 }
@@ -74,7 +75,7 @@ fn text() -> Tab {
                     large(CommandId::FormatBorder),
                 ],
             ),
-            custom("Insert", Custom::TextValue),
+            custom("Field", Custom::TextValue),
         ],
     )
 }

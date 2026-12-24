@@ -12,7 +12,7 @@ use super::errors;
 use super::result::{self, Beside};
 use super::Env;
 use crate::format::format_value_with;
-use crate::layout::{Layout, Op, Typesetter};
+use crate::layout::{scale, Layout, Op, Typesetter};
 use crate::theme::{metrics, type_size, Theme};
 use opencalc_core::document::{MathRegion, Region, RegionKind};
 
@@ -150,6 +150,71 @@ fn math(ui: &Ui, painter: &Painter, env: &Env, r: &Region, m: &MathRegion, place
         zoom,
         skip_content,
     } = place;
+    let theme = env.paper;
+    let size = MATH_SIZE * zoom;
+    // A unit being typed into the result's slot (read outside `fonts`, which
+    // holds the context).
+    let typing = super::unit_slot::typing(ui.ctx(), r.id);
+    // Typeset at the reference zoom and drawn scaled to this one, so the pieces of a
+    // formula keep their places as the page is zoomed (see `text_zoom`).
+    let (lay, res, bands, slot) = ui.ctx().fonts(|f| {
+        let rz = crate::text_zoom::reference_zoom(f);
+        let (lay, res, bands, slot) = typeset(f, env, r, m, typing.as_deref(), rz);
+        let k = zoom / rz;
+        (
+            lay.scaled(f, k),
+            res.map(|l| l.scaled(f, k)),
+            bands
+                .into_iter()
+                .map(|b| scale::rect(b, k))
+                .collect::<Vec<_>>(),
+            slot.map(|(x, w, unit)| (x * k, w * k, unit)),
+        )
+    });
+    let pad = PAD * zoom;
+    let gap = if res.is_some() {
+        RESULT_GAP * zoom
+    } else {
+        0.0
+    };
+    let res_w = res.as_ref().map_or(0.0, |l| l.w);
+    let res_h = res.as_ref().map_or(0.0, |l| l.h);
+    let content_w = lay.w + gap + res_w;
+    let content_h = lay.h.max(res_h);
+    if skip_content {
+        super::unit_slot::forget(ui.ctx(), r.id);
+    } else {
+        let origin = top_left + Vec2::splat(pad);
+        lay.paint(painter, origin, theme.text);
+        errors::paint(painter, &bands, origin, theme.error, zoom);
+        match res {
+            Some(res) => {
+                let at = origin + Vec2::new(lay.w + gap, lay.baseline - res.baseline);
+                res.paint(painter, at, theme.text);
+                match slot {
+                    Some((x, w, label)) => {
+                        let rect = Rect::from_min_size(at + Vec2::new(x, 0.0), Vec2::new(w, res.h));
+                        super::unit_slot::paint(ui, painter, env, r, rect, label, size);
+                    }
+                    None => super::unit_slot::forget(ui.ctx(), r.id),
+                }
+            }
+            None => super::unit_slot::forget(ui.ctx(), r.id),
+        }
+    }
+    Vec2::new(content_w + 2.0 * pad, content_h + 2.0 * pad) / zoom
+}
+
+/// A math region typeset at `zoom`: the expression, what is shown beside it (an answer or a
+/// message), the bands to underline as an error, and where the answer's unit sits.
+fn typeset(
+    f: &eframe::egui::epaint::text::Fonts,
+    env: &Env,
+    r: &Region,
+    m: &MathRegion,
+    typing: Option<&str>,
+    zoom: f32,
+) -> (Layout, Option<Layout>, Vec<Rect>, Option<UnitSlot>) {
     let (source, expr) = (m.source(), m.expr());
     let theme = env.paper;
     let size = MATH_SIZE * zoom;
@@ -160,10 +225,7 @@ fn math(ui: &Ui, painter: &Painter, env: &Env, r: &Region, m: &MathRegion, place
     let right = (env.page.size().0 - env.page.margin() - r.pos.x) * zoom;
     let room =
         |used: f32| (right - 2.0 * PAD * zoom - RESULT_GAP * zoom - used).max(MIN_MESSAGE * zoom);
-    // A unit being typed into the result's slot (read outside `fonts`, which
-    // holds the context).
-    let typing = super::unit_slot::typing(ui.ctx(), r.id);
-    let (lay, res, bands, slot) = ui.ctx().fonts(|f| {
+    {
         let t = Typesetter::new(f, theme.text);
         let warn = |message: String, used: f32| {
             wrapped(
@@ -206,46 +268,14 @@ fn math(ui: &Ui, painter: &Painter, env: &Env, r: &Region, m: &MathRegion, place
             Beside::Nothing => None,
             Beside::Pending => Some(plain(f, "= \u{2026}", theme.text_weak, size)),
             Beside::Value(v) => {
-                let (answer, unit_slot) = answer_beside(f, env, m, v, typing.as_deref(), size);
+                let (answer, unit_slot) = answer_beside(f, env, m, v, typing, size);
                 slot = unit_slot;
                 Some(answer)
             }
             Beside::Failed(e) => Some(warn(e.to_string(), typed.w)),
         };
         (typed, after, bands, slot)
-    });
-    let pad = PAD * zoom;
-    let gap = if res.is_some() {
-        RESULT_GAP * zoom
-    } else {
-        0.0
-    };
-    let res_w = res.as_ref().map_or(0.0, |l| l.w);
-    let res_h = res.as_ref().map_or(0.0, |l| l.h);
-    let content_w = lay.w + gap + res_w;
-    let content_h = lay.h.max(res_h);
-    if skip_content {
-        super::unit_slot::forget(ui.ctx(), r.id);
-    } else {
-        let origin = top_left + Vec2::splat(pad);
-        lay.paint(painter, origin, theme.text);
-        errors::paint(painter, &bands, origin, theme.error, zoom);
-        match res {
-            Some(res) => {
-                let at = origin + Vec2::new(lay.w + gap, lay.baseline - res.baseline);
-                res.paint(painter, at, theme.text);
-                match slot {
-                    Some((x, w, label)) => {
-                        let rect = Rect::from_min_size(at + Vec2::new(x, 0.0), Vec2::new(w, res.h));
-                        super::unit_slot::paint(ui, painter, env, r, rect, label, size);
-                    }
-                    None => super::unit_slot::forget(ui.ctx(), r.id),
-                }
-            }
-            None => super::unit_slot::forget(ui.ctx(), r.id),
-        }
     }
-    Vec2::new(content_w + 2.0 * pad, content_h + 2.0 * pad) / zoom
 }
 
 /// Where the unit of a result sits beside it: the offset of the unit in the answer,

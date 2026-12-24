@@ -19,6 +19,11 @@ pub fn selected_picture(state: &AppState) -> Option<(RegionId, &PictureSpec)> {
     })
 }
 
+/// The one selected picture has no image yet (so there is nothing to remove).
+pub fn selected_is_empty(state: &AppState) -> bool {
+    selected_picture(state).is_some_and(|(_, p)| p.is_empty())
+}
+
 pub fn alt(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCmd>) {
     let Some((id, spec)) = selected_picture(state) else {
         return;
@@ -31,6 +36,7 @@ pub fn alt(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCmd
         .font(egui::FontId::proportional(type_size::RIBBON_LABEL + 0.5))
         .margin(Margin::symmetric(6, 3))
         .desired_width(width)
+        .desired_rows(2)
         .char_limit(MAX_PICTURE_TEXT);
     // Two rows high, in a child of its own, so a long description scrolls inside the box
     // instead of making the ribbon taller.
@@ -38,6 +44,8 @@ pub fn alt(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCmd
         ui.allocate_exact_size(egui::vec2(width, 2.0 * kit::ROW_H), egui::Sense::hover());
     let mut child =
         ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(0.0, 1.0))));
+    // Nothing of the box may spill onto the note row under it.
+    child.set_clip_rect(rect.intersect(child.clip_rect()));
     let r = widgets::well(&mut child, theme, |ui| {
         egui::ScrollArea::vertical()
             .max_height(rect.height() - 2.0)

@@ -1,13 +1,13 @@
 //! The OpenCalc ribbon as data (`docs/RIBBON_MAP.md`, `docs/UI_STRUCTURE.md`).
 //!
 //! Items name a command only; their label and icon come from the command table.
-//! The ordinary tabs are organised by task (Home, Insert, Draw, Page, Worksheet, View,
+//! The ordinary tabs are organised by task (Home, Insert, Draw, Calculate, Page, View,
 //! Help). The contextual tabs hold everything one kind of selected block has, and show
 //! only while it is selected; the grouping is our own.
 
 use crate::commands::{greek_symbols, CommandId};
 
-use super::{Cell, Column, Context, Custom, Item, Panel, Ribbon, Split, Tab};
+use super::{Column, Context, Custom, Item, Panel, Ribbon, Tab};
 
 mod contextual;
 
@@ -27,6 +27,10 @@ fn stack(commands: &[CommandId]) -> Column {
     Column::Stack(commands.iter().map(|c| it(*c)).collect())
 }
 
+fn checks(commands: &[CommandId]) -> Column {
+    Column::Checks(commands.iter().map(|c| it(*c)).collect())
+}
+
 fn large(command: CommandId) -> Column {
     Column::Large(it(command))
 }
@@ -44,8 +48,8 @@ pub fn opencalc_ribbon() -> Ribbon {
         home(),
         insert(),
         draw(),
+        calculate(),
         page(),
-        worksheet(),
         view(),
         help(),
     ];
@@ -53,8 +57,16 @@ pub fn opencalc_ribbon() -> Ribbon {
     Ribbon { tabs }
 }
 
-/// Everyday work: the clipboard, new blocks, finding, block housekeeping and
-/// calculating. Nothing here is rare, so it is the tab the program opens on.
+/// The two everyday blocks: on Home, and first on Insert.
+fn regions() -> Panel {
+    panel(
+        "Regions",
+        vec![large(CommandId::InsertMath), large(CommandId::InsertText)],
+    )
+}
+
+/// Everyday work: the clipboard, new blocks, finding, and arranging and looking after
+/// blocks. Nothing here is rare, so it is the tab the program opens on.
 fn home() -> Tab {
     tab(
         "Home",
@@ -70,10 +82,7 @@ fn home() -> Tab {
                     ]),
                 ],
             ),
-            panel(
-                "Regions",
-                vec![large(CommandId::InsertMath), large(CommandId::InsertText)],
-            ),
+            regions(),
             panel(
                 "Edit",
                 vec![stack(&[
@@ -83,34 +92,31 @@ fn home() -> Tab {
                 ])],
             ),
             panel(
-                "Region",
-                vec![stack(&[
-                    CommandId::RegionDelete,
-                    CommandId::RegionLock,
-                    CommandId::RegionTag,
-                ])],
-            ),
-            panel(
-                "Calculate",
-                vec![large(CommandId::CalcAll), stack(&[CommandId::CalcAuto])],
-            ),
-            panel(
-                "Check",
+                "Arrange",
                 vec![
-                    large(CommandId::CalcCheck),
-                    stack(&[CommandId::WarnNext, CommandId::WarnPrev]),
+                    stack(&[
+                        CommandId::ArrangeAlignH,
+                        CommandId::ArrangeAlignV,
+                        CommandId::ArrangeSeparate,
+                    ]),
+                    stack(&[
+                        CommandId::RegionLock,
+                        CommandId::RegionTag,
+                        CommandId::RegionDelete,
+                    ]),
                 ],
             ),
         ],
     )
 }
 
-/// Things that are added to a worksheet besides plain maths and text: data,
-/// graphics, programs and functions.
+/// Everything that can be added to a worksheet besides shapes: maths and text, data,
+/// graphics and the calculation blocks.
 fn insert() -> Tab {
     tab(
         "Insert",
         vec![
+            regions(),
             panel(
                 "Data",
                 vec![
@@ -124,24 +130,23 @@ fn insert() -> Tab {
                 vec![
                     large(CommandId::InsertPlot),
                     large(CommandId::InsertPicture),
-                    large(CommandId::InsertArea),
                     large(CommandId::InsertDataBox),
+                    large(CommandId::InsertArea),
                 ],
             ),
             panel(
-                "Programming",
+                "Calculation",
                 vec![
                     large(CommandId::InsertSolveBlock),
                     large(CommandId::InsertProgram),
+                    large(CommandId::ViewFunctions),
                 ],
             ),
-            panel("Functions", vec![large(CommandId::ViewFunctions)]),
         ],
     )
 }
 
-/// Drawing and laying out: shapes, the order they are painted in, and aligning
-/// regions.
+/// Drawing: the shapes, picked from a compact grid, and the order they are painted in.
 fn draw() -> Tab {
     tab(
         "Draw",
@@ -149,23 +154,19 @@ fn draw() -> Tab {
             panel(
                 "Shapes",
                 vec![
-                    large(CommandId::InsertRectangle),
-                    large(CommandId::InsertEllipse),
-                    large(CommandId::InsertLine),
-                    large(CommandId::InsertTriangle),
-                    large(CommandId::InsertDiamond),
-                    large(CommandId::InsertPolygon),
+                    stack(&[
+                        CommandId::InsertRectangle,
+                        CommandId::InsertEllipse,
+                        CommandId::InsertLine,
+                    ]),
+                    stack(&[
+                        CommandId::InsertTriangle,
+                        CommandId::InsertDiamond,
+                        CommandId::InsertPolygon,
+                    ]),
                 ],
             ),
             order(),
-            panel(
-                "Align",
-                vec![stack(&[
-                    CommandId::ArrangeAlignH,
-                    CommandId::ArrangeAlignV,
-                    CommandId::ArrangeSeparate,
-                ])],
-            ),
         ],
     )
 }
@@ -181,7 +182,31 @@ fn order() -> Panel {
     )
 }
 
-/// The printed page: paper, background, the pages themselves and their masters.
+/// The worksheet as a calculation: when it runs, whether it is right, its units, and how
+/// results are shown unless a block says otherwise.
+fn calculate() -> Tab {
+    tab(
+        "Calculate",
+        vec![
+            panel(
+                "Calculation",
+                vec![large(CommandId::CalcAll), stack(&[CommandId::CalcAuto])],
+            ),
+            panel(
+                "Check",
+                vec![
+                    large(CommandId::CalcCheck),
+                    stack(&[CommandId::WarnNext, CommandId::WarnPrev]),
+                ],
+            ),
+            panel("Units", vec![Column::Custom(Custom::WorksheetUnits)]),
+            panel("Results", vec![Column::Custom(Custom::WorksheetResults)]),
+        ],
+    )
+}
+
+/// The printed page: paper, background, the pages themselves, their masters, and the
+/// document data that fills the masters' title blocks.
 fn page() -> Tab {
     tab(
         "Page",
@@ -204,41 +229,14 @@ fn page() -> Tab {
                 vec![
                     Column::Custom(Custom::PageMaster),
                     large(CommandId::PageEditMaster),
-                    stack(&[CommandId::PageNewMaster, CommandId::PageMasterToAll]),
                 ],
-            ),
-        ],
-    )
-}
-
-/// The worksheet as a calculation: its units, how results are shown unless a block says
-/// otherwise, its own units, and the data that describes the document.
-fn worksheet() -> Tab {
-    tab(
-        "Worksheet",
-        vec![
-            panel(
-                "Unit system",
-                vec![Column::LargeSplit(Split {
-                    label: None,
-                    items: vec![
-                        it(CommandId::UnitsSi),
-                        it(CommandId::UnitsUscs),
-                        it(CommandId::UnitsCgs),
-                    ],
-                })],
-            ),
-            panel("Results", vec![Column::Custom(Custom::WorksheetResults)]),
-            panel(
-                "Custom units",
-                vec![stack(&[CommandId::UnitsDefine, CommandId::UnitsManage])],
             ),
             panel("Document", vec![large(CommandId::DocumentData)]),
         ],
     )
 }
 
-/// How the worksheet is shown: zoom, Draft or Print view, guides and panes.
+/// How the worksheet is shown: zoom, what is drawn on it, and the panes.
 fn view() -> Tab {
     tab(
         "View",
@@ -246,24 +244,23 @@ fn view() -> Tab {
             panel(
                 "Zoom",
                 vec![
-                    stack(&[
-                        CommandId::ViewZoomIn,
-                        CommandId::ViewZoomOut,
-                        CommandId::ViewZoomFit,
-                    ]),
-                    stack(&[CommandId::ViewZoom100]),
+                    stack(&[CommandId::ViewZoomIn, CommandId::ViewZoomOut]),
+                    stack(&[CommandId::ViewZoomFit, CommandId::ViewZoom100]),
                 ],
             ),
-            panel("Mode", vec![large(CommandId::ViewRender)]),
             panel(
                 "Show",
                 vec![
-                    stack(&[
+                    checks(&[
+                        CommandId::ViewRender,
                         CommandId::ViewGrid,
                         CommandId::ViewSnap,
-                        CommandId::ViewLabels,
                     ]),
-                    stack(&[CommandId::ViewWarnings, CommandId::ViewReferences]),
+                    checks(&[
+                        CommandId::ViewLabels,
+                        CommandId::ViewWarnings,
+                        CommandId::ViewReferences,
+                    ]),
                 ],
             ),
             panel(
@@ -271,7 +268,7 @@ fn view() -> Tab {
                 vec![
                     large(CommandId::ViewNavigation),
                     large(CommandId::ViewProblems),
-                    large(CommandId::ViewResetLayout),
+                    stack(&[CommandId::ViewResetLayout]),
                 ],
             ),
         ],
@@ -293,14 +290,6 @@ fn greek() -> Vec<Item> {
     greek_symbols()
         .map(|c| it(CommandId::InsertSymbol(c)))
         .collect()
-}
-
-/// A Rows column with one run-time menu.
-fn menu(menu: CommandId, first: CommandId) -> Column {
-    Column::Rows(vec![vec![Cell::Menu {
-        menu: it(menu),
-        first: it(first),
-    }]])
 }
 
 #[cfg(test)]

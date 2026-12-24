@@ -155,6 +155,25 @@ impl SourceLayout {
         }
     }
 
+    /// This layout `f` times as large (see `Layout::scaled`), its carets with it.
+    pub fn scaled(&self, fonts: &Fonts, f: f32) -> SourceLayout {
+        let carets = self
+            .carets
+            .iter()
+            .map(|c| Stop {
+                offset: c.offset,
+                x: c.x * f,
+                top: c.top * f,
+                bottom: c.bottom * f,
+            })
+            .collect();
+        SourceLayout {
+            layout: self.layout.scaled(fonts, f),
+            carets,
+            spans: self.spans.clone(),
+        }
+    }
+
     /// The number of characters of the source.
     pub fn chars(&self) -> usize {
         self.carets.len() - 1

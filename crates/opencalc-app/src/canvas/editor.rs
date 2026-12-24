@@ -48,7 +48,7 @@ pub(super) fn math(
     };
     let (env, view) = (cx.env, cx.view);
     let zoom = view.zoom;
-    let (pad, size) = (PAD * zoom, MATH_SIZE * zoom);
+    let pad = PAD * zoom;
     let paper = env.paper;
     let screen_min = view
         .rect_to_screen(super::adapt::rect_of(r, &st.sizes), cx.origin)
@@ -68,9 +68,13 @@ pub(super) fn math(
         return;
     };
     let defined = complete::defined_names(cx.regions);
+    // Typeset as the region is at rest: at the reference zoom, scaled (see `text_zoom`), so
+    // nothing moves when editing starts or as the page is zoomed.
     let layout_of = |ui: &Ui, text: &str| {
-        ui.ctx()
-            .fonts(|f| SourceLayout::new(f, paper.text, text, size))
+        ui.ctx().fonts(|f| {
+            let rz = crate::text_zoom::reference_zoom(f);
+            SourceLayout::new(f, paper.text, text, MATH_SIZE * rz).scaled(f, zoom / rz)
+        })
     };
     let mut lay = layout_of(ui, &field.text());
 

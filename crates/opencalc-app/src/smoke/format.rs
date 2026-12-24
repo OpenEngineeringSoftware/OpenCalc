@@ -8,7 +8,6 @@ use opencalc_core::persist::{load_bytes, save_bytes};
 use super::Harness;
 use crate::commands::CommandId;
 use crate::format::format_value_with;
-use crate::ribbon::CommandSource;
 
 /// A worksheet with `x := 1234.5678` and the evaluation `x =`.
 fn setup() -> (Harness, RegionId, RegionId) {
@@ -201,25 +200,15 @@ fn setup_units() -> (Harness, RegionId, RegionId) {
 fn the_result_unit_menu_offers_units_of_the_selected_results_kind() {
     let (mut h, length, force) = setup_units();
     select(&mut h, &[]);
-    assert!(h
-        .app
-        .registry()
-        .menu(CommandId::UnitsShowInMenu)
-        .0
-        .is_empty());
+    assert!(crate::app::formatting::unit_menu(&h.app.state).0.is_empty());
     select(&mut h, &[length]);
-    let (choices, face) = h.app.registry().menu(CommandId::UnitsShowInMenu);
+    let (choices, face) = crate::app::formatting::unit_menu(&h.app.state);
     assert_eq!(face.as_deref(), Some("m"));
     assert!(choices.contains(&CommandId::UnitsShowIn("mm")));
     assert!(!choices.contains(&CommandId::UnitsShowIn("kN")));
     // A length and a force together have no unit in common.
     select(&mut h, &[length, force]);
-    assert!(h
-        .app
-        .registry()
-        .menu(CommandId::UnitsShowInMenu)
-        .0
-        .is_empty());
+    assert!(crate::app::formatting::unit_menu(&h.app.state).0.is_empty());
 }
 
 #[test]
@@ -228,7 +217,7 @@ fn choosing_a_unit_shows_the_result_in_it_and_automatic_puts_it_back() {
     select(&mut h, &[length]);
     h.command(CommandId::UnitsShowIn("mm"));
     assert_eq!(result(&h, length), "2000 mm");
-    let (_, face) = h.app.registry().menu(CommandId::UnitsShowInMenu);
+    let (_, face) = crate::app::formatting::unit_menu(&h.app.state);
     assert_eq!(
         face.as_deref(),
         Some("mm"),

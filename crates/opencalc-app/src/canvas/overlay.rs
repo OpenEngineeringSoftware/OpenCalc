@@ -90,9 +90,15 @@ fn text_editor(
     let id = r.id;
     let widget_id = Id::new(("region", id.0));
     let mut buf = text.to_owned();
+    // Inside the block's padding, where its text is drawn at rest, so it does not move or
+    // wrap differently when editing starts.
+    let pad = super::paint::PAD * zoom;
     let rect = Rect::from_min_size(
-        screen.min,
-        Vec2::new(r.size.w * zoom, screen.height().max(40.0 * zoom)),
+        screen.min + Vec2::splat(pad),
+        Vec2::new(
+            (r.size.w * zoom - 2.0 * pad).max(10.0),
+            screen.height().max(40.0 * zoom) - 2.0 * pad,
+        ),
     );
     let focused = ui.memory(|m| m.has_focus(widget_id)) && !st.focus_edit;
     // Ctrl+Enter ends the text and readies the next input, as Enter does in
@@ -127,16 +133,20 @@ fn text_editor(
                 let colour = ui.visuals().text_color();
                 // The text may have just changed: the styling follows it.
                 let runs = opencalc_core::document::adjust_runs(&r.runs, text, shown);
-                let job = super::text_style::job_runs(
-                    shown,
-                    style,
-                    &runs,
-                    super::paint::TEXT_SIZE * zoom,
-                    zoom,
-                    colour,
-                    wrap,
-                );
-                ui.fonts(|f| f.layout_job(job))
+                // Broken into lines as the block is at rest, at every zoom.
+                ui.fonts(|f| {
+                    crate::text_zoom::wrapped(f, zoom, wrap, |scale, width| {
+                        super::text_style::job_runs(
+                            shown,
+                            style,
+                            &runs,
+                            super::paint::TEXT_SIZE * zoom * scale,
+                            zoom * scale,
+                            colour,
+                            width,
+                        )
+                    })
+                })
             };
             TextEdit::multiline(&mut buf)
                 .id(widget_id)

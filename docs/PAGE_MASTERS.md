@@ -80,7 +80,7 @@ two work together. The word "template" stays with `.ocalct`; this feature is the
 ## 4b. Document data and the calculation note (built)
 
 - **Document data** is the answer to decision 3: a list of named text values kept in the worksheet
-  (`properties`), edited in the Document data window (Worksheet > Document data), read anywhere with `{name}`. It
+  (`properties`), edited in the Document data window (Page > Document data), read anywhere with `{name}`. It
   beats a variable of the same name; an empty one is blank in a print and flagged in Draft. Insert value
   lists it first. (Decision 3 said "ordinary variables"; a form is easier and keeps the
   title block off the page, so the form replaced that for title-block data. Variables still work

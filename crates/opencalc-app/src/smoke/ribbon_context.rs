@@ -96,7 +96,7 @@ fn every_tab_draws_its_controls_with_its_kind_selected() {
     let mut h = Harness::new();
     h.settle();
     // The ordinary tabs with controls of their own.
-    for title in ["Page", "Worksheet", "View"] {
+    for title in ["Page", "Calculate", "View"] {
         let i = h.app.ribbon.tab_titled(title).unwrap();
         h.app.ribbon.pick(&mut h.app.ribbon_state, i);
         h.frame();

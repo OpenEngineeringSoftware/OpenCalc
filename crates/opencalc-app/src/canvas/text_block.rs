@@ -36,7 +36,7 @@ pub(super) fn paint(painter: &Painter, env: &Env, r: &Region, text: &str, place:
             .filter_map(|(a, b, m)| super::fields::tint(env, *m).map(|c| (*a, *b, c)))
             .collect()
     });
-    let galley = super::text_style::lay_out(painter, r.style, wrap, |scale, width| {
+    let galley = super::text_style::lay_out(painter, r.style, zoom, wrap, |scale, width| {
         let size = TEXT_SIZE * zoom * scale;
         let mut job =
             super::text_style::job_runs(shown, r.style, runs, size, zoom * scale, colour, width);

@@ -816,9 +816,12 @@ mod worksheet_units {
             .unwrap();
         }
         let page = &per_page(&doc)[0];
-        // (the default box wraps the sentence, so the two halves are checked apart)
-        assert!(page.contains("Flow 5390 scmh, or 5390 m^3/hr,"), "{page}");
-        assert!(page.contains("or 1 m^3/s."), "{page}");
+        // (the default box wraps the sentence: it is read with its lines joined)
+        let words = page.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            words.contains("Flow 5390 scmh, or 5390 m^3/hr, or 1 m^3/s."),
+            "{page}"
+        );
     }
 }
 

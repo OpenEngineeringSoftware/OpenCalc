@@ -20,6 +20,7 @@ mod settings;
 mod sheet;
 #[cfg(test)]
 mod smoke;
+mod text_zoom;
 mod theme;
 mod widgets;
 

@@ -2,7 +2,7 @@
 //! unit of one column. The cells are typed on the page (`canvas::table_edit`); the column
 //! here is the one being typed in, or the one picked in the group.
 
-use eframe::egui::{Id, Ui};
+use eframe::egui::{self, Id, Ui};
 use opencalc_core::document::{RegionId, RegionKind, TableSpec, MAX_TABLE_TEXT};
 use opencalc_core::edit::Edit;
 
@@ -19,6 +19,13 @@ pub fn selected_table(state: &AppState) -> Option<(RegionId, &TableSpec)> {
         RegionKind::Table(spec) => Some(&**spec),
         _ => None,
     })
+}
+
+/// A cell of a table is being typed in (Edit cells shows lit).
+pub fn typing(state: &AppState) -> bool {
+    state
+        .active_sheet()
+        .is_some_and(|s| s.canvas.table_cell.is_some())
 }
 
 /// The column the Column group shows: the one whose cell is being typed in, else the one
@@ -46,7 +53,7 @@ fn entry(
     id: RegionId,
     (salt, now, hint): (&str, &str, &str),
     make: &dyn Fn(&str) -> TableSpec,
-) {
+) -> egui::Response {
     let mut buffer = now.to_owned();
     let r = kit::field(ui, theme, (salt, id.0), &mut buffer, hint, MAX_TABLE_TEXT);
     if r.changed() {
@@ -58,6 +65,7 @@ fn entry(
     if r.lost_focus() {
         out.push(CanvasCmd::Seal);
     }
+    r
 }
 
 /// The name the table defines, and its size.
@@ -73,9 +81,9 @@ pub fn name(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCm
             id,
             ("table-name", &spec.name, "e.g. loads"),
             &|t| spec.clone().with_name(t),
-        );
+        )
+        .on_hover_text("The name the table defines: use it in calculations, as loads[1, 2]");
     });
-    kit::note(ui, theme, "The table defines this name");
     let size = format!("{} rows, {} columns", spec.row_count(), spec.cols());
     kit::note(ui, theme, &size);
 }
@@ -105,12 +113,12 @@ pub fn column(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
         let salt = format!("table-heading-{j}");
         entry(ui, theme, out, id, (&salt, &c.header, "heading"), &|t| {
             spec.clone().with_header(j, t)
-        });
+        })
     });
     kit::labelled(ui, theme, "Unit", LABEL_W, |ui| {
         let salt = format!("table-unit-{j}");
         entry(ui, theme, out, id, (&salt, &c.unit, "e.g. kN"), &|t| {
             spec.clone().with_unit(j, t)
-        });
+        })
     });
 }

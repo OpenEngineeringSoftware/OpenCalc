@@ -1,6 +1,6 @@
-//! How results are shown: the Math tab's Result group (an override per block) and the
-//! Worksheet tab's Results group (the worksheet's default, which a block left at "Same as
-//! worksheet" follows).
+//! How results are shown: the Math tab's Result group (an override per block, and the unit)
+//! and the Worksheet tab's Results group (the worksheet's default, which a block left at
+//! "Worksheet (...)" follows).
 
 use eframe::egui::Ui;
 use opencalc_core::document::{Notation, ResultFormat, MAX_DECIMALS};
@@ -9,6 +9,8 @@ use opencalc_core::edit::Edit;
 use super::kit;
 use crate::app::{formatting, AppState};
 use crate::canvas::CanvasCmd;
+use crate::commands::CommandId;
+use crate::ribbon::CommandSource;
 use crate::theme::Theme;
 
 const LABEL_W: f32 = 58.0;
@@ -67,9 +69,15 @@ pub fn notation_edit(state: &AppState, n: Option<Notation>) -> Vec<CanvasCmd> {
     out
 }
 
-/// Notation and decimals of the selected results, each "Same as worksheet" or its own, and
-/// a way back to the worksheet's.
-pub fn result(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCmd>) {
+/// Notation and decimals of the selected results, each "Worksheet (...)" or its own, and the
+/// unit they are shown in.
+pub fn result(
+    ui: &mut Ui,
+    state: &AppState,
+    theme: &Theme,
+    cmds: &mut Vec<CommandId>,
+    out: &mut Vec<CanvasCmd>,
+) {
     let Some(sheet) = state.active_sheet() else {
         return;
     };
@@ -120,24 +128,47 @@ pub fn result(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
     if let Some(d) = picked {
         apply(out, state, |f| f.with_decimals(d));
     }
-    let overridden = formats.iter().any(|(_, f)| !f.is_default());
-    kit::row(ui, |ui| {
-        ui.add_space(LABEL_W + 4.0);
-        let tip = "Show the result as the worksheet says (Worksheet > Results)";
-        if kit::button(
-            ui,
-            theme,
-            crate::icons::RESET,
-            "Same as worksheet",
-            overridden,
-            tip,
-        )
-        .clicked()
-            && overridden
-        {
-            apply(out, state, |_| ResultFormat::default());
-        }
+    kit::labelled(ui, theme, "Unit", LABEL_W, |ui| {
+        unit(ui, state, theme, &first, cmds)
     });
+}
+
+/// The unit the selected results are shown in: "Automatic (kN)" while the result picks its
+/// own, else the unit chosen; the list offers Automatic and then the units of its kind.
+fn unit(
+    ui: &mut Ui,
+    state: &AppState,
+    theme: &Theme,
+    first: &ResultFormat,
+    cmds: &mut Vec<CommandId>,
+) {
+    let (choices, shown) = formatting::unit_menu(state);
+    let automatic = first.unit().is_none() && first.custom_unit().is_none();
+    let face = match (&shown, automatic) {
+        (Some(u), true) => format!("Automatic ({u})"),
+        (Some(u), false) => u.clone(),
+        (None, _) => "Automatic".to_owned(),
+    };
+    let mut chosen = None;
+    let tip = "The unit the result is shown in. Automatic picks a readable one.";
+    let enabled = !choices.is_empty() || shown.is_some();
+    ui.add_enabled_ui(enabled, |ui| {
+        kit::dropdown(ui, theme, "math-unit", &face, |ui| {
+            if ui.selectable_label(automatic, "Automatic").clicked() {
+                chosen = Some(CommandId::UnitsDisplayReset);
+            }
+            for c in &choices {
+                let on = !automatic && shown.as_deref() == Some(c.label());
+                if ui.selectable_label(on, c.label()).clicked() {
+                    chosen = Some(*c);
+                }
+            }
+        })
+        .on_hover_text(tip);
+    })
+    .response
+    .on_disabled_hover_text("This result has no unit to choose");
+    cmds.extend(chosen);
 }
 
 /// The worksheet's default notation and decimals.
@@ -181,5 +212,30 @@ pub fn worksheet(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Can
     if let Some(d) = picked {
         set(now.clone().with_decimals(d));
     }
-    kit::note(ui, theme, "A math region can set its own.");
+}
+
+/// The unit system results are worked out in, and the worksheet's own units.
+pub fn units(
+    ui: &mut Ui,
+    state: &AppState,
+    theme: &Theme,
+    registry: &dyn CommandSource,
+    cmds: &mut Vec<CommandId>,
+) {
+    let Some(now) = state.unit_system_command() else {
+        return;
+    };
+    let systems = [
+        CommandId::UnitsSi,
+        CommandId::UnitsUscs,
+        CommandId::UnitsCgs,
+    ];
+    let picked = kit::labelled(ui, theme, "System", 48.0, |ui| {
+        kit::choose(ui, theme, "worksheet-units", now, &systems, &|c| {
+            c.label().to_owned()
+        })
+    });
+    cmds.extend(picked);
+    kit::command(ui, theme, registry, CommandId::UnitsDefine, cmds);
+    kit::command(ui, theme, registry, CommandId::UnitsManage, cmds);
 }

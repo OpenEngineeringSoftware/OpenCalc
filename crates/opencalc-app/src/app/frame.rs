@@ -69,6 +69,7 @@ impl App {
                 chrome(ui);
                 let mut host = panels::ribbon_host::Host {
                     state: &self.state,
+                    registry: &registry,
                     cmds: &mut cmds,
                     out: &mut panel_edits,
                 };

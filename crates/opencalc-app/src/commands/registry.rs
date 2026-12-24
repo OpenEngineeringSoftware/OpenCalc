@@ -29,19 +29,21 @@ pub struct CommandContext {
     pub in_master: bool,
     /// The kind of block selected, when the selection is one kind with settings of its own.
     pub selected: Option<Context>,
+    /// The one selected picture has no image yet (there is nothing to remove).
+    pub picture_empty: bool,
 }
 
 pub struct Registry {
     /// A worksheet (not the Home page) is showing.
     has_sheet: bool,
     in_master: bool,
+    picture_empty: bool,
     enabled: HashSet<CommandId>,
     active: HashSet<CommandId>,
     /// Whether a symbol can be inserted: a math region is being edited.
     symbols: bool,
-    /// The units the selected results can be shown in, and the unit they show.
+    /// The units the selected results can be shown in (the Result group's Unit list).
     unit_choices: Vec<CommandId>,
-    unit_face: Option<String>,
 }
 
 impl Registry {
@@ -50,6 +52,7 @@ impl Registry {
         Registry {
             has_sheet: ctx.has_sheet,
             in_master: ctx.in_master,
+            picture_empty: ctx.picture_empty,
             enabled: CommandId::ALL
                 .iter()
                 .copied()
@@ -58,14 +61,12 @@ impl Registry {
             active: active.iter().copied().collect(),
             symbols: ctx.editing_math,
             unit_choices: Vec::new(),
-            unit_face: None,
         }
     }
 
-    /// The Result unit menu: the units on offer and the one the selection shows.
-    pub fn with_unit_menu(mut self, choices: Vec<CommandId>, face: Option<String>) -> Registry {
+    /// The units the selected results can be shown in: only these can be chosen.
+    pub fn with_unit_choices(mut self, choices: Vec<CommandId>) -> Registry {
         self.unit_choices = choices;
-        self.unit_face = face;
         self
     }
 
@@ -83,6 +84,7 @@ impl Registry {
         }
         match command {
             MasterDone | MasterDelete => Some("No master is being edited."),
+            PictureRemove if self.picture_empty => Some("The picture has no image yet."),
             PictureChoose | PictureRemove => Some("Select a picture first."),
             TableRowAdd | TableRowRemove | TableColumnAdd | TableColumnRemove | TableEditCells
             | TableImportCsv | TableExportCsv => Some("Select a table first."),
@@ -90,7 +92,7 @@ impl Registry {
             RegionDelete | EditDuplicate | ClipboardCut | ClipboardCopy | RegionLock
             | RegionTag | FormatBorder | ArrangeToFront | ArrangeForward | ArrangeBackward
             | ArrangeToBack => Some("Select a region first."),
-            FormatDecimalsMore | FormatDecimalsLess | UnitsDisplayReset | UnitsShowInMenu => {
+            FormatDecimalsMore | FormatDecimalsLess | UnitsDisplayReset => {
                 Some("Select a math region first.")
             }
             ArrangeAlignH | ArrangeAlignV => Some("Select two or more regions."),
@@ -224,7 +226,7 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
         && (ctx.selects_math
             || !matches!(
                 command,
-                FormatDecimalsMore | FormatDecimalsLess | UnitsDisplayReset | UnitsShowInMenu
+                FormatDecimalsMore | FormatDecimalsLess | UnitsDisplayReset
             ))
         && (ctx.selects_several || !matches!(command, ArrangeAlignH | ArrangeAlignV))
         && (ctx.selects_text || !matches!(command, FormatBold | FormatItalic | FormatUnderline))
@@ -237,6 +239,7 @@ fn available(command: CommandId, ctx: &CommandContext) -> bool {
         && (ctx.in_master || !matches!(command, MasterDone | MasterDelete))
         && !(ctx.in_master && not_on_a_master(command))
         && needs_kind(command).is_none_or(|kind| ctx.selected == Some(kind))
+        && !(ctx.picture_empty && command == PictureRemove)
 }
 
 /// The kind of block a command acts on, for the commands of one contextual tab.
@@ -293,13 +296,6 @@ impl CommandSource for Registry {
     fn why_disabled(&self, command: CommandId) -> Option<&'static str> {
         self.why_not(command)
     }
-
-    fn menu(&self, menu: CommandId) -> (Vec<CommandId>, Option<String>) {
-        match menu {
-            CommandId::UnitsShowInMenu => (self.unit_choices.clone(), self.unit_face.clone()),
-            _ => (Vec::new(), None),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -319,6 +315,7 @@ mod tests {
             page: (2, 3),
             in_master: false,
             selected: None,
+            picture_empty: false,
         }
     }
 

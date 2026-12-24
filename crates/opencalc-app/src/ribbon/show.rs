@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, Align2, CornerRadius, FontId, Sense, Ui, Vec2};
 
-use super::cells::{large_split, rows_ui, small_item};
+use super::cells::{check_item, check_width, small_item};
 use super::widgets::{self as w, Look};
 use super::{Column, CommandSource, ControlHost, Item, Panel, Ribbon, RibbonOutput, RibbonState};
 use crate::commands::CommandId;
@@ -120,7 +120,10 @@ impl Ribbon {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             for (pi, panel) in tab.panels.iter().enumerate() {
+                // A little room inside each group, so its controls do not touch the rules.
+                ui.add_space(GROUP_PAD);
                 panel_ui(ui, &mut cx, panel, (tab_index, pi));
+                ui.add_space(GROUP_PAD);
                 let (rect, _) =
                     ui.allocate_exact_size(Vec2::new(1.0, w::LARGE_H + 16.0), Sense::hover());
                 ui.painter().rect_filled(rect, 0.0, theme.base);
@@ -139,12 +142,12 @@ fn panel_ui(ui: &mut Ui, cx: &mut Cx, panel: &Panel, key: (usize, usize)) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
         let body = ui.horizontal_top(|ui| {
-            for (ci, col) in panel.columns.iter().enumerate() {
+            for col in &panel.columns {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
                     ui.set_min_height(w::LARGE_H);
                     ui.set_max_height(w::LARGE_H);
-                    column_ui(ui, cx, col, (key, ci));
+                    column_ui(ui, cx, col);
                 });
             }
         });
@@ -160,6 +163,9 @@ fn panel_ui(ui: &mut Ui, cx: &mut Cx, panel: &Panel, key: (usize, usize)) {
         title_row(ui, cx, panel, key, body.response.rect.width());
     });
 }
+
+/// Extra space inside each group, either side, besides the spacing between items.
+const GROUP_PAD: f32 = 2.0;
 
 /// Height of a panel's title row: the same on every panel.
 pub const TITLE_H: f32 = 16.0;
@@ -196,7 +202,7 @@ fn title_row(ui: &mut Ui, cx: &mut Cx, panel: &Panel, key: (usize, usize), width
     });
 }
 
-fn column_ui(ui: &mut Ui, cx: &mut Cx, col: &Column, id: ((usize, usize), usize)) {
+fn column_ui(ui: &mut Ui, cx: &mut Cx, col: &Column) {
     match col {
         Column::Large(item) => {
             let look = cx.look(item.command);
@@ -206,7 +212,6 @@ fn column_ui(ui: &mut Ui, cx: &mut Cx, col: &Column, id: ((usize, usize), usize)
                 cx.press(item, look);
             }
         }
-        Column::LargeSplit(split) => large_split(ui, cx, split, id),
         Column::Stack(items) => {
             let width = items
                 .iter()
@@ -216,7 +221,12 @@ fn column_ui(ui: &mut Ui, cx: &mut Cx, col: &Column, id: ((usize, usize), usize)
                 small_item(ui, cx, item, Some(item.label), width);
             }
         }
-        Column::Rows(rows) => rows_ui(ui, cx, rows),
+        Column::Checks(items) => {
+            let width = items.iter().map(|i| check_width(ui, i)).fold(0.0, f32::max);
+            for item in items {
+                check_item(ui, cx, item, width);
+            }
+        }
         Column::Custom(which) => {
             let layout = egui::Layout::top_down(egui::Align::Min);
             ui.allocate_ui_with_layout(Vec2::new(which.width(), w::LARGE_H), layout, |ui| {

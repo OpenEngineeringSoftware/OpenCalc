@@ -189,8 +189,8 @@ commands! {
     ClipboardCopy: "clipboard.copy", "Copy", icons::COPY;
     EditUndo: "edit.undo", "Undo", icons::UNDO;
     EditRedo: "edit.redo", "Redo", icons::REDO;
-    EditSelectAll: "edit.select_all", "Select all", icons::LIST;
-    EditDuplicate: "edit.duplicate", "Duplicate", icons::COPY;
+    EditSelectAll: "edit.select_all", "Select all", icons::SELECT_ALL;
+    EditDuplicate: "edit.duplicate", "Duplicate", icons::DUPLICATE;
     EditFind: "edit.find", "Find", icons::FIND;
     EditReplace: "edit.replace", "Replace", icons::REPLACE;
     FindNext: "find.next", "Find next", icons::FIND;
@@ -227,13 +227,13 @@ commands! {
     InsertDiamond: "insert.diamond", "Diamond", icons::DIAMOND;
     InsertPolygon: "insert.polygon", "Polygon", icons::POLYGON;
     InsertGreek: "insert.greek", "Greek letters", icons::GREEK;
-    InsertMatrix: "insert.matrix", "Matrix", icons::TABLE;
-    InsertRange: "insert.range", "Range", icons::LIST;
-    InsertSolveBlock: "insert.solve_block", "Solve block", icons::ENGINEERING;
-    InsertProgram: "insert.program", "Program", icons::PROPERTIES;
+    InsertMatrix: "insert.matrix", "Matrix", icons::MATRIX;
+    InsertRange: "insert.range", "Range", icons::RANGE;
+    InsertSolveBlock: "insert.solve_block", "Solve block", icons::SOLVE;
+    InsertProgram: "insert.program", "Program", icons::PROGRAM;
     MatrixClose: "insert.matrix_close", "Close Matrix", icons::CLOSE;
     // Format.
-    FormatBorder: "format.border", "Border", icons::AREA;
+    FormatBorder: "format.border", "Border", icons::BORDER;
     FormatBold: "format.bold", "Bold", icons::BOLD;
     FormatUnderline: "format.underline", "Underline", icons::UNDERLINE;
     FormatItalic: "format.italic", "Italic", icons::ITALIC;
@@ -250,41 +250,40 @@ commands! {
     UnitsSi: "units.si", "SI", icons::RULER;
     UnitsUscs: "units.uscs", "USCS", icons::RULER;
     UnitsCgs: "units.cgs", "CGS", icons::RULER;
-    UnitsShowInMenu: "units.show_in_menu", "Result unit", icons::CONVERT;
     UnitsDisplayReset: "units.display_reset", "Automatic", icons::RESET;
-    UnitsDefine: "units.define", "Define unit", icons::PLUS;
+    UnitsDefine: "units.define", "Define unit", icons::UNIT_NEW;
     UnitsManage: "units.manage", "Manage units", icons::LIST;
     UnitsClose: "units.close", "Close Units", icons::CLOSE;
     // Calculate.
-    CalcAll: "calc.all", "Recalculate all", icons::REFRESH;
+    CalcAll: "calc.all", "Recalculate", icons::REFRESH;
     CalcAuto: "calc.auto", "Automatic calculation", icons::ZAP;
     CalcCheck: "calc.check", "Run checks", icons::CHECK;
-    WarnNext: "warn.next", "Next", icons::ARROW_DOWN;
-    WarnPrev: "warn.prev", "Previous", icons::ARROW_UP;
+    WarnNext: "warn.next", "Next problem", icons::ARROW_DOWN;
+    WarnPrev: "warn.prev", "Previous problem", icons::ARROW_UP;
     // View.
     ViewZoomIn: "view.zoom_in", "Zoom in", icons::ZOOM_IN;
     ViewZoomOut: "view.zoom_out", "Zoom out", icons::ZOOM_OUT;
-    ViewZoomFit: "view.zoom_fit", "Fit", icons::FIT;
-    ViewZoom100: "view.zoom_100", "100%", icons::ZOOM_100;
+    ViewZoomFit: "view.zoom_fit", "Fit", icons::FIT_ALL;
+    ViewZoom100: "view.zoom_100", "100%", icons::ZOOM_ACTUAL;
     ViewGrid: "view.grid", "Grid", icons::GRID;
     ViewSnap: "view.snap", "Snap", icons::SNAP;
-    ViewProblems: "view.problems", "Problems pane", icons::WARNING;
+    ViewProblems: "view.problems", "Problems pane", icons::PANEL_RIGHT;
     ViewNavigation: "view.navigation", "Navigation pane", icons::PANEL_LEFT;
-    DocPageAdd: "doc.page_add", "Add Page", icons::FILE_NEW;
-    DocPageUp: "doc.page_up", "Move Page Up", icons::ARROW_UP;
-    DocPageDown: "doc.page_down", "Move Page Down", icons::ARROW_DOWN;
-    DocPageRemove: "doc.page_remove", "Remove Page", icons::DELETE;
+    DocPageAdd: "doc.page_add", "Add page", icons::FILE_NEW;
+    DocPageUp: "doc.page_up", "Move page up", icons::ARROW_UP;
+    DocPageDown: "doc.page_down", "Move page down", icons::ARROW_DOWN;
+    DocPageRemove: "doc.page_remove", "Remove page", icons::DELETE;
     MasterDone: "pages.master_done", "Close master", icons::CLOSE;
     MasterDelete: "pages.master_delete", "Delete master", icons::DELETE;
     PageEditMaster: "pages.edit_master", "Edit master", icons::EDIT;
-    PageNewMaster: "pages.new_master", "New master", icons::PLUS;
+    PageNewMaster: "pages.new_master", "New master", icons::PAGE_MASTER_NEW;
     PageMasterToAll: "pages.master_to_all", "Use on all pages", icons::LAYERS;
     DocumentData: "doc.data", "Document data", icons::DOCUMENT_DATA;
     DocumentDataClose: "doc.data_close", "Close Document data", icons::CLOSE;
-    ViewRender: "view.render", "Print view", icons::PICTURE;
+    ViewRender: "view.render", "Print view", icons::PRINT_VIEW;
     ViewWarnings: "view.warnings", "Warnings", icons::WARNING;
     ViewReferences: "view.references", "References", icons::CONVERT;
-    ViewFunctions: "view.functions", "Functions", icons::NAMES;
+    ViewFunctions: "view.functions", "Functions", icons::FUNCTION;
     ViewLabels: "view.labels", "Labels", icons::TAG;
     LabelsClose: "view.labels_close", "Close Labels", icons::CLOSE;
     ViewResetLayout: "view.reset_layout", "Reset layout", icons::RESET;
@@ -311,11 +310,11 @@ impl CommandId {
             | PageMasterToAll | DocumentData | DocumentDataClose | GoToPage(_) | MasterDone
             | FileTypeRegister | FileTypeRemove | HelpShortcuts | HelpShortcutsClose
             | RegionTag | LabelClose | RegionLock | ArrangeAlignH | ArrangeAlignV | FormatBold
-            | FormatItalic | FormatUnderline | FormatBorder | UnitsShowInMenu
-            | UnitsDisplayReset | FormatDecimalsMore | FormatDecimalsLess | ClipboardPaste
-            | ClipboardCut | ClipboardCopy | ArrangeSeparate | FileExportPdf | FileExportPng
-            | EditFind | EditReplace | FindNext | FindPrev | FindReplaceOne | FindReplaceAll
-            | FindClose | UnitsDefine | UnitsManage | UnitsClose | FileNew | FileNewNote
+            | FormatItalic | FormatUnderline | FormatBorder | UnitsDisplayReset
+            | FormatDecimalsMore | FormatDecimalsLess | ClipboardPaste | ClipboardCut
+            | ClipboardCopy | ArrangeSeparate | FileExportPdf | FileExportPng | EditFind
+            | EditReplace | FindNext | FindPrev | FindReplaceOne | FindReplaceAll | FindClose
+            | UnitsDefine | UnitsManage | UnitsClose | FileNew | FileNewNote
             | FileNewFromTemplate | FileSaveAsTemplate | FileOpen | FileSave | FileSaveAs
             | DialogSave | DialogDiscard | DialogCancel | DialogOk | DialogRestore
             | DialogDropRecovery | DialogExportAnyway | DialogRecalculate | OpenRecent(_)

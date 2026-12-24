@@ -35,7 +35,7 @@ fn ribbon_pictures() {
     h.app.state.default_layout();
     h.settle();
     save(&dir, "r00-home", &capture(&mut h));
-    for (n, title) in ["Insert", "Draw", "Page", "Worksheet", "View"]
+    for (n, title) in ["Insert", "Draw", "Calculate", "Page", "View", "Help"]
         .into_iter()
         .enumerate()
     {

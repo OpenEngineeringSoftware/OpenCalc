@@ -198,7 +198,6 @@ pub fn dispatch(state: &mut AppState, command: CommandId) -> Option<Vec<Effect>>
             }
         }
         // The ribbon opens the Result unit list itself; its face runs nothing.
-        UnitsShowInMenu => {}
         PagePaper(paper) => set_page(state, true, |p| p.paper = paper),
         PageLandscape(landscape) => set_page(state, true, |p| p.landscape = landscape),
         // A drag over the margin box is one undo step (the run merges).

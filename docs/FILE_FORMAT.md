@@ -315,7 +315,7 @@ blocks further down make more. Adding, moving and removing a page changes the bl
 ### 6d. Document data
 
 `properties` is a list of `{ "name": "rev", "value": "P01" }` (omitted when empty): named text that
-describes the document, edited in the Document data window (Worksheet > Document data). A name is letters, digits and
+describes the document, edited in the Document data window (Page > Document data). A name is letters, digits and
 underscores, starting with a letter or an underscore, is used once, and is not `page`, `pages` or
 `title`; a value is one line of at most 256 characters; at most 64. A field `{rev}` shows the value,
 and wins over a variable of the same name (after the three built-in names). An empty value is blank in

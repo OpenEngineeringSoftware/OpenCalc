@@ -10,6 +10,7 @@ use super::kit;
 use crate::app::AppState;
 use crate::canvas::CanvasCmd;
 use crate::commands::CommandId;
+use crate::ribbon::CommandSource;
 use crate::theme::Theme;
 
 const LABEL_W: f32 = 72.0;
@@ -45,9 +46,13 @@ pub fn setup(ui: &mut Ui, state: &AppState, theme: &Theme, cmds: &mut Vec<Comman
     kit::labelled(ui, theme, "Margins", LABEL_W, |ui| {
         let mut mm = page.margin_mm.round();
         let (lo, hi) = MARGIN_RANGE_MM;
-        let drag = egui::DragValue::new(&mut mm).range(lo..=hi).speed(0.25);
+        let drag = egui::DragValue::new(&mut mm)
+            .range(lo..=hi)
+            .speed(0.25)
+            .max_decimals(0);
+        let width = ui.available_width() - 4.0;
         let r =
-            kit::number(ui, theme, drag, "mm", 80.0).on_hover_text("The same on all four sides");
+            kit::number(ui, theme, drag, "mm", width).on_hover_text("The same on all four sides");
         if r.changed() {
             cmds.push(CommandId::PageMarginMm(mm.round() as u8));
         }
@@ -97,20 +102,29 @@ pub fn background(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Ca
     });
 }
 
-/// The master of the page in view.
-pub fn master(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCmd>) {
+/// The master of the page in view, and making a new one or using it on every page.
+pub fn master(
+    ui: &mut Ui,
+    state: &AppState,
+    theme: &Theme,
+    registry: &dyn CommandSource,
+    (cmds, out): (&mut Vec<CommandId>, &mut Vec<CanvasCmd>),
+) {
     let Some(sheet) = state.active_sheet() else {
         return;
     };
     let doc = &sheet.doc;
     let page = state.page.0.saturating_sub(1);
-    kit::note(ui, theme, &format!("Page {} uses", page + 1));
     let current = doc.master_of_page(page).map(|m| m.id);
     let shown = current
         .and_then(|id| doc.master(id))
         .map_or(NONE, |m| m.name.as_str());
     let mut picked: Option<Option<MasterId>> = None;
-    kit::row(ui, |ui| {
+    let tip = format!(
+        "The master drawn behind page {}: a banner, a title block, a page number",
+        page + 1
+    );
+    kit::labelled(ui, theme, "Master", 48.0, |ui| {
         kit::dropdown(ui, theme, "page-master", shown, |ui| {
             if ui.selectable_label(current.is_none(), NONE).clicked() {
                 picked = Some(None);
@@ -124,7 +138,7 @@ pub fn master(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
                 }
             }
         })
-        .on_hover_text("The master drawn behind this page: a banner, a title block, a page number");
+        .on_hover_text(tip);
     });
     if let Some(choice) = picked {
         if let Ok(edit) = doc.assign_master_edit(page, choice) {
@@ -132,13 +146,8 @@ pub fn master(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
             out.push(CanvasCmd::Seal);
         }
     }
-    let count = doc.masters().len();
-    let note = match count {
-        0 => "No masters yet".to_owned(),
-        1 => "1 master in all".to_owned(),
-        n => format!("{n} masters in all"),
-    };
-    kit::note(ui, theme, &note);
+    kit::command(ui, theme, registry, CommandId::PageNewMaster, cmds);
+    kit::command(ui, theme, registry, CommandId::PageMasterToAll, cmds);
 }
 
 /// The name of the master being edited, and how many pages use it.
@@ -183,5 +192,4 @@ pub fn master_name(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<C
         n => format!("Used by {n} pages"),
     };
     kit::note(ui, theme, &used);
-    kit::note(ui, theme, "Drawn behind those pages");
 }

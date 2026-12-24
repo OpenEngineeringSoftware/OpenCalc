@@ -80,7 +80,7 @@ pub(super) fn paint(
         None if env.render => (String::new(), theme.text),
         None => (placeholder(spec), theme.text_disabled),
     };
-    let value = super::text_style::lay_out(painter, r.style, wrap, |scale, width| {
+    let value = super::text_style::lay_out(painter, r.style, zoom, wrap, |scale, width| {
         job_runs(
             &shown,
             r.style,
@@ -92,15 +92,18 @@ pub(super) fn paint(
         )
     });
     let label = (!spec.label.is_empty()).then(|| {
-        painter.layout_job(job_runs(
-            &spec.label,
-            FontStyle::default(),
-            &[],
-            TEXT_SIZE * zoom,
-            zoom,
-            theme.text,
-            (label_w - pad).max(10.0),
-        ))
+        let style = FontStyle::default();
+        super::text_style::lay_out(painter, style, zoom, (label_w - pad).max(10.0), |s, w| {
+            job_runs(
+                &spec.label,
+                style,
+                &[],
+                TEXT_SIZE * zoom * s,
+                zoom * s,
+                theme.text,
+                w,
+            )
+        })
     });
     let own = value
         .size()
@@ -157,8 +160,31 @@ pub(super) fn edit(
         wrap: true,
         ..r.style
     };
+    // Laid out as at rest: at the reference zoom and scaled (see `text_zoom`), so the value does
+    // not move when editing starts or as the page is zoomed. One line, from the left: the text
+    // box itself places it across and scrolls it.
+    let one_line = FontStyle {
+        align: opencalc_core::document::TextAlign::Left,
+        ..style
+    };
+    let mut layouter = |ui: &eframe::egui::Ui, shown: &str, _wrap: f32| {
+        let colour = ui.visuals().text_color();
+        ui.fonts(|f| {
+            crate::text_zoom::wrapped(f, zoom, f32::INFINITY, |s, w| {
+                job_runs(
+                    shown,
+                    one_line,
+                    &[],
+                    TEXT_SIZE * zoom * s,
+                    zoom * s,
+                    colour,
+                    w,
+                )
+            })
+        })
+    };
     // The text sits where it does at rest: lower in a taller box set to the middle or bottom.
-    let line = ui.fonts(|f| f.row_height(&super::text_style::font_id(TEXT_SIZE * zoom, style)));
+    let line = layouter(ui, "", f32::INFINITY).size().y;
     let down = (frame.height() - line - 2.0 * pad).max(0.0) * r.style.valign.share();
     let mut room = frame.shrink(pad);
     room.min.y += down;
@@ -172,6 +198,7 @@ pub(super) fn edit(
             TextEdit::singleline(&mut buf)
                 .id(Id::new(("region", r.id.0)))
                 .font(super::text_style::font_id(TEXT_SIZE * zoom, style))
+                .layouter(&mut layouter)
                 .horizontal_align(super::text_style::halign(style.align))
                 .frame(false)
                 .margin(Margin::ZERO)

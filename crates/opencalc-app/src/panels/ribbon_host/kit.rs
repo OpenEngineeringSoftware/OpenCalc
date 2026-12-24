@@ -5,12 +5,18 @@
 
 use eframe::egui::{self, Align, Layout, Margin, Response, RichText, Ui, Vec2};
 
+use crate::commands::CommandId;
 use crate::ribbon::widgets::{self as w, Look, SMALL_H};
+use crate::ribbon::CommandSource;
 use crate::theme::{type_size, Theme};
 use crate::widgets;
 
 /// The height of one row.
 pub const ROW_H: f32 = SMALL_H;
+
+/// The height of a field, list or colour well in a row: a little less than the row, so wells
+/// stacked in one group have a clear gap between their borders.
+pub const WELL_H: f32 = ROW_H - 2.0;
 
 /// The size of the text in a row's fields and lists: a step above the ribbon's labels.
 const FONT: f32 = type_size::RIBBON_LABEL + 0.5;
@@ -29,7 +35,7 @@ pub fn row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     );
     row.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
     row.style_mut().override_font_id = Some(egui::FontId::proportional(FONT));
-    row.spacing_mut().interact_size.y = ROW_H;
+    row.spacing_mut().interact_size.y = WELL_H;
     row.spacing_mut().button_padding = egui::vec2(6.0, 1.0);
     add(&mut row)
 }
@@ -121,14 +127,24 @@ pub fn field(
     limit: usize,
 ) -> Response {
     let width = (ui.available_width() - 2.0).max(40.0);
+    let font = egui::FontId::proportional(FONT);
+    // The text sits in the middle of the row, level with the captions and the drop-downs.
+    let line = ui.fonts(|f| f.row_height(&font));
+    let pad = ((WELL_H - line) / 2.0).round().clamp(1.0, 8.0) as i8;
     let edit = egui::TextEdit::singleline(text)
         .id_salt(id)
         .hint_text(hint)
         .char_limit(limit)
-        .font(egui::FontId::proportional(FONT))
-        .margin(Margin::symmetric(6, 2))
+        .font(font)
+        // One pixel lower than the true middle, level with the captions' text.
+        .margin(Margin {
+            left: 6,
+            right: 6,
+            top: pad + 1,
+            bottom: (pad - 1).max(0),
+        })
         .desired_width(width);
-    widgets::well(ui, theme, |ui| ui.add_sized([width, ROW_H], edit))
+    widgets::well(ui, theme, |ui| ui.add_sized([width, WELL_H], edit))
 }
 
 /// A number to drag or type, `width` wide, with its unit after it.
@@ -181,6 +197,36 @@ pub fn button(
     };
     let width = w::small_width(ui, true, Some(label));
     w::small_button(ui, theme, look, Some(icon), Some(label), width).on_hover_text(tip)
+}
+
+/// A ribbon command on its own row inside a hosted group: the same button, label, icon,
+/// lit state and tooltip (with its shortcut, or why it cannot run) as a stacked item.
+pub fn command(
+    ui: &mut Ui,
+    theme: &Theme,
+    source: &dyn CommandSource,
+    command: CommandId,
+    cmds: &mut Vec<CommandId>,
+) {
+    let look = Look {
+        enabled: source.is_enabled(command),
+        active: source.is_active(command),
+    };
+    let label = command.label();
+    let mut tip = match source.shortcut_text(command) {
+        Some(keys) => format!("{label} ({keys})"),
+        None => label.to_owned(),
+    };
+    if let Some(why) = source.why_disabled(command).filter(|_| !look.enabled) {
+        tip = format!("{tip}\n{why}");
+    }
+    row(ui, |ui| {
+        let width = w::small_width(ui, true, Some(label));
+        let resp = w::small_button(ui, theme, look, Some(command.icon()), Some(label), width);
+        if resp.on_hover_text(tip).clicked() && look.enabled {
+            cmds.push(command);
+        }
+    });
 }
 
 /// A checkbox on one row.
@@ -253,6 +299,40 @@ pub fn popover(
             ui.set_min_width(220.0);
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
             add(ui);
+        },
+    );
+}
+
+/// A large button with a chevron that opens a list under it: a command that needs one
+/// choice (which value to insert), drawn like the ribbon's other large buttons.
+pub fn large_menu(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: egui::Id,
+    (icon, label, tip): (char, &str, &str),
+    add: impl FnOnce(&mut Ui),
+) {
+    let open = ui.memory(|m| m.is_popup_open(id));
+    let look = Look {
+        enabled: true,
+        active: open,
+    };
+    let size = Vec2::new(ui.available_width(), w::LARGE_H);
+    let (rect, resp) = ui.allocate_exact_size(size, look.sense());
+    w::paint_state(ui, rect, &resp, theme, look);
+    w::paint_large(ui, rect, theme, look, icon, label, true);
+    let resp = resp.on_hover_text(tip);
+    if resp.clicked() {
+        ui.memory_mut(|m| m.toggle_popup(id));
+    }
+    egui::popup::popup_below_widget(
+        ui,
+        id,
+        &resp,
+        egui::PopupCloseBehavior::CloseOnClick,
+        |ui| {
+            ui.set_min_width(240.0);
+            egui::ScrollArea::vertical().max_height(360.0).show(ui, add);
         },
     );
 }

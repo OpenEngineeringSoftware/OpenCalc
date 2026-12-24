@@ -19,8 +19,6 @@ pub mod widgets;
 
 pub mod defs;
 
-use std::collections::HashMap;
-
 use crate::commands::CommandId;
 
 pub struct Item {
@@ -41,27 +39,13 @@ impl Item {
     }
 }
 
-pub struct Split {
-    /// A fixed label overrides the label of the last pick.
-    pub label: Option<&'static str>,
-    pub items: Vec<Item>,
-}
-
-pub enum Cell {
-    /// A drop-down whose items come from the command source when it opens; the
-    /// face reads what is chosen now. `first` is always listed first.
-    Menu { menu: Item, first: Item },
-}
-
 pub enum Column {
     /// Big icon over a two-line label.
     Large(Item),
-    /// The icon runs the last pick; the label opens the list.
-    LargeSplit(Split),
     /// Up to three small icon and label rows.
     Stack(Vec<Item>),
-    /// Up to three rows of small cells.
-    Rows(Vec<Vec<Cell>>),
+    /// Up to three on/off options, each a checkbox ticked while its command is active.
+    Checks(Vec<Item>),
     /// Controls that hold a value, drawn by the [`ControlHost`] in a fixed width.
     Custom(Custom),
 }
@@ -71,15 +55,15 @@ pub enum Column {
 /// ribbon's height, so the ribbon does not shift as the selection changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Custom {
-    /// Notation, decimals: how the selected results are shown.
+    /// Notation, decimals and unit: how the selected results are shown.
     MathResult,
     /// Size, bold, italic, underline, colour.
     TextFont,
-    /// Alignment across and down, and what a long line does.
+    /// Alignment across the block, wrapping, and what a long line does.
     TextParagraph,
-    /// Fill, and a set height.
+    /// Fill, height (automatic or set) and where the text sits down a set height.
     TextBlock,
-    /// Put a calculated value or a piece of document data into the text.
+    /// Put a calculated value or a piece of document data into the text: a large menu.
     TextValue,
     /// The kind of shape, and its corners or sides.
     ShapeKind,
@@ -111,8 +95,10 @@ pub enum Custom {
     PageSetup,
     /// Background pattern, paper colour, printing it.
     PageBackground,
-    /// Which master the page in view uses.
+    /// Which master the page in view uses, and making or sharing one.
     PageMaster,
+    /// The unit system, and the worksheet's own units.
+    WorksheetUnits,
     /// The worksheet's default notation and decimals.
     WorksheetResults,
     /// The name of the master being edited, and how many pages use it.
@@ -125,9 +111,9 @@ impl Custom {
         match self {
             Custom::MathResult => 240.0,
             Custom::TextFont => 150.0,
-            Custom::TextParagraph => 164.0,
-            Custom::TextBlock => 150.0,
-            Custom::TextValue => 150.0,
+            Custom::TextParagraph => 150.0,
+            Custom::TextBlock => 170.0,
+            Custom::TextValue => 78.0,
             Custom::ShapeKind => 150.0,
             Custom::ShapeStyle => 236.0,
             Custom::ShapeArrows => 150.0,
@@ -135,7 +121,7 @@ impl Custom {
             Custom::PlotSeries => 180.0,
             Custom::PlotStyle => 170.0,
             Custom::PlotAxes => 150.0,
-            Custom::PlotShow => 110.0,
+            Custom::PlotShow => 140.0,
             Custom::TableName => 180.0,
             Custom::TableColumn => 180.0,
             Custom::PictureAlt => 260.0,
@@ -143,7 +129,8 @@ impl Custom {
             Custom::DataBoxLabel => 170.0,
             Custom::PageSetup => 160.0,
             Custom::PageBackground => 176.0,
-            Custom::PageMaster => 136.0,
+            Custom::PageMaster => 180.0,
+            Custom::WorksheetUnits => 150.0,
             Custom::WorksheetResults => 176.0,
             Custom::MasterName => 190.0,
         }
@@ -205,8 +192,6 @@ pub struct RibbonState {
     pub active_tab: usize,
     /// (tab, panel) of the open flyout.
     pub open_panel: Option<(usize, usize)>,
-    /// Last item picked from each split, by the split's first command.
-    pub split_picks: HashMap<CommandId, CommandId>,
     /// The contexts that are current: their tabs show.
     pub contexts: Vec<Context>,
     /// The ordinary tab to go back to when the contextual tabs go away.
@@ -224,11 +209,6 @@ pub trait CommandSource {
     /// Why a command that is not enabled cannot run now, for its tooltip.
     fn why_disabled(&self, _command: CommandId) -> Option<&'static str> {
         None
-    }
-    /// A menu filled at run time: its items, and the text on its face (else its
-    /// own label).
-    fn menu(&self, _menu: CommandId) -> (Vec<CommandId>, Option<String>) {
-        (Vec::new(), None)
     }
 }
 

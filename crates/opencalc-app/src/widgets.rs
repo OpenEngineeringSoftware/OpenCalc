@@ -114,7 +114,9 @@ pub fn number_field(
     suffix: &str,
 ) -> Response {
     well(ui, theme, |ui| {
-        ui.spacing_mut().interact_size.x = metrics::SPACING * 8.0;
+        // At least 64 wide, or the width the caller set, so a number can fill a row.
+        let wide = ui.spacing().interact_size.x.max(metrics::SPACING * 8.0);
+        ui.spacing_mut().interact_size.x = wide;
         let drag = if suffix.is_empty() {
             drag
         } else {
@@ -135,7 +137,16 @@ pub fn dropdown(
     add_items: impl FnOnce(&mut Ui),
 ) -> Response {
     well(ui, theme, |ui| {
-        ui.spacing_mut().button_padding = egui::vec2(metrics::SPACING, 4.0);
+        // As tall as the controls around it (a ribbon row is shorter than a dialog's), with
+        // at most 4 px above and below the text.
+        let font = ui
+            .style()
+            .override_font_id
+            .clone()
+            .unwrap_or_else(|| egui::TextStyle::Button.resolve(ui.style()));
+        let line = ui.fonts(|f| f.row_height(&font));
+        let pad = ((ui.spacing().interact_size.y - line) / 2.0).clamp(1.0, 4.0);
+        ui.spacing_mut().button_padding = egui::vec2(metrics::SPACING, pad);
         egui::ComboBox::from_id_salt(id_salt)
             .selected_text(selected)
             .width(width)
@@ -202,7 +213,11 @@ pub fn checkbox(ui: &mut Ui, theme: &Theme, value: &mut bool, label: &str) -> Re
         response.mark_changed();
     }
     let first_line = galley.rows.first().map_or(height, |r| r.height());
-    let top = rect.top() + (first_line.max(BOX) - BOX) / 2.0;
+    // A label shorter than the row sits in its middle, level with the controls beside it;
+    // a wrapped label starts at the top. The box is centred on the first line either way.
+    let drop = ((height - galley.size().y.max(BOX)) / 2.0).max(0.0);
+    let line_top = rect.top() + drop + ((BOX - first_line) / 2.0).max(0.0);
+    let top = rect.top() + drop + (first_line.max(BOX) - BOX) / 2.0;
     let box_rect = Rect::from_min_size(egui::pos2(rect.left(), top), egui::vec2(BOX, BOX));
     let radius = CornerRadius::same(3);
     let (fill, border) = match (*value, enabled) {
@@ -236,7 +251,7 @@ pub fn checkbox(ui: &mut Ui, theme: &Theme, value: &mut bool, label: &str) -> Re
         ));
     }
     ui.painter().galley(
-        egui::pos2(rect.left() + BOX + GAP, rect.top()),
+        egui::pos2(rect.left() + BOX + GAP, line_top),
         galley,
         colour,
     );

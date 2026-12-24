@@ -16,18 +16,7 @@ fn items_of(tabs: Vec<&Tab>) -> Vec<&Item> {
         for c in &p.columns {
             match c {
                 Column::Large(i) => v.push(i),
-                Column::LargeSplit(s) => v.extend(s.items.iter()),
-                Column::Stack(is) => v.extend(is.iter()),
-                Column::Rows(rows) => {
-                    for cell in rows.iter().flatten() {
-                        match cell {
-                            Cell::Menu { menu, first } => {
-                                v.push(menu);
-                                v.push(first);
-                            }
-                        }
-                    }
-                }
+                Column::Stack(is) | Column::Checks(is) => v.extend(is.iter()),
                 Column::Custom(_) => {}
             }
         }
@@ -51,8 +40,8 @@ fn the_tabs_are_organised_by_task_and_the_contextual_ones_by_kind() {
             "Home",
             "Insert",
             "Draw",
+            "Calculate",
             "Page",
-            "Worksheet",
             "View",
             "Help"
         ]
@@ -77,37 +66,30 @@ fn the_tabs_are_organised_by_task_and_the_contextual_ones_by_kind() {
 fn the_panels_are_as_documented_in_the_ribbon_map() {
     assert_eq!(
         panel_titles("Home"),
-        [
-            "Clipboard",
-            "Regions",
-            "Edit",
-            "Region",
-            "Calculate",
-            "Check"
-        ]
+        ["Clipboard", "Regions", "Edit", "Arrange"]
     );
     assert_eq!(
         panel_titles("Insert"),
-        ["Data", "Objects", "Programming", "Functions"]
+        ["Regions", "Data", "Objects", "Calculation"]
     );
-    assert_eq!(panel_titles("Draw"), ["Shapes", "Order", "Align"]);
+    assert_eq!(panel_titles("Draw"), ["Shapes", "Order"]);
+    assert_eq!(
+        panel_titles("Calculate"),
+        ["Calculation", "Check", "Units", "Results"]
+    );
     assert_eq!(
         panel_titles("Page"),
-        ["Page setup", "Background", "Pages", "Master"]
+        ["Page setup", "Background", "Pages", "Master", "Document"]
     );
-    assert_eq!(
-        panel_titles("Worksheet"),
-        ["Unit system", "Results", "Custom units", "Document"]
-    );
-    assert_eq!(panel_titles("View"), ["Zoom", "Mode", "Show", "Panes"]);
+    assert_eq!(panel_titles("View"), ["Zoom", "Show", "Panes"]);
     assert_eq!(panel_titles("Help"), ["Help"]);
     assert_eq!(
         panel_titles("Math"),
-        ["Result", "Unit", "Symbols", "Functions", "Region"]
+        ["Result", "Symbols", "Functions", "Region"]
     );
     assert_eq!(
         panel_titles("Text"),
-        ["Font", "Paragraph", "Region", "Insert"]
+        ["Font", "Paragraph", "Region", "Field"]
     );
     assert_eq!(
         panel_titles("Plot"),
@@ -185,12 +167,17 @@ fn every_tab_fits_the_smallest_window() {
 }
 
 /// A command sits on one ordinary tab at most; a contextual tab may repeat one that the
-/// selection needs close at hand (the draw order on the Shape tab).
+/// selection needs close at hand (the draw order on the Shape tab). The one exception: Insert
+/// lists every kind of block, so it repeats Math region and Text region from Home.
 #[test]
 fn a_command_sits_on_one_ordinary_tab_at_most() {
     let r = opencalc_ribbon();
     let mut seen = HashSet::new();
+    let on_home_and_insert = [CommandId::InsertMath, CommandId::InsertText];
     for i in items_of(ordinary(&r)) {
+        if on_home_and_insert.contains(&i.command) {
+            continue;
+        }
         assert!(
             seen.insert(i.command),
             "duplicate command id {:?}",
@@ -242,6 +229,14 @@ fn every_command_can_be_reached_from_somewhere() {
         CommandId::FormatBold,         // the Text tab's Font group (a host control), Ctrl+B
         CommandId::FormatItalic,       // the Text tab's Font group, Ctrl+I
         CommandId::FormatUnderline,    // the Text tab's Font group, Ctrl+U
+        CommandId::UnitsSi,            // Calculate > Units, the System list (a host control)
+        CommandId::UnitsUscs,          // Calculate > Units, the System list
+        CommandId::UnitsCgs,           // Calculate > Units, the System list
+        CommandId::UnitsDefine,        // Calculate > Units (a host control)
+        CommandId::UnitsManage,        // Calculate > Units (a host control)
+        CommandId::UnitsDisplayReset,  // Math > Result, the Unit list's Automatic
+        CommandId::PageNewMaster,      // Page > Master (a host control)
+        CommandId::PageMasterToAll,    // Page > Master (a host control)
         CommandId::DialogOk,           // the message dialog
         CommandId::DialogRestore,      // the recovery dialog
         CommandId::DialogDropRecovery, // the recovery dialog
@@ -258,8 +253,9 @@ fn stacks_and_rows_hold_at_most_three_rows() {
     for p in opencalc_ribbon().tabs.iter().flat_map(|t| &t.panels) {
         for c in &p.columns {
             match c {
-                Column::Stack(v) => assert!(v.len() <= 3, "{}", p.title),
-                Column::Rows(v) => assert!(v.len() <= 3, "{}", p.title),
+                Column::Stack(v) | Column::Checks(v) => {
+                    assert!(v.len() <= 3, "{}", p.title)
+                }
                 _ => {}
             }
         }

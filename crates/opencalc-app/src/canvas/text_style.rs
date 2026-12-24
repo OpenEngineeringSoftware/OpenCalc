@@ -8,23 +8,51 @@ use opencalc_core::document::{FontStyle, Run, RunStyle};
 /// The smallest a shrinking line becomes, as a fraction of its size.
 pub const MIN_SHRINK: f32 = 0.5;
 
-/// Lay out a block's text for `wrap` points of width. `build` makes the job for a scale (of the
-/// text's size) and a width. A line that does not wrap and is set to shrink is made smaller
-/// until it fits, down to [`MIN_SHRINK`], and ends in an ellipsis if it still does not fit.
+/// Lay out a block's text at `zoom` for `wrap` points of width. `build` makes the job for a
+/// scale (of the text's size) and a width. The text is laid out at the reference zoom and drawn
+/// scaled (see `text_zoom`), so it breaks, is cut, ends in an ellipsis or shrinks the same at
+/// every zoom. A line that does not wrap and is set to shrink is made smaller until it fits,
+/// down to [`MIN_SHRINK`], and ends in an ellipsis if it still does not fit.
 pub fn lay_out(
     painter: &eframe::egui::Painter,
+    style: FontStyle,
+    zoom: f32,
+    wrap: f32,
+    build: impl Fn(f32, f32) -> LayoutJob,
+) -> std::sync::Arc<eframe::egui::Galley> {
+    painter.fonts(|f| lay_out_in(f, style, zoom, wrap, build))
+}
+
+/// [`lay_out`] with the fonts in hand.
+fn lay_out_in(
+    fonts: &eframe::egui::epaint::text::Fonts,
+    style: FontStyle,
+    zoom: f32,
+    wrap: f32,
+    build: impl Fn(f32, f32) -> LayoutJob,
+) -> std::sync::Arc<eframe::egui::Galley> {
+    let k = crate::text_zoom::reference_zoom(fonts) / zoom;
+    let reference = at_reference(fonts, style, wrap * k, |scale, width| {
+        build(scale * k, width)
+    });
+    crate::text_zoom::rescaled(fonts, &reference, 1.0 / k)
+}
+
+/// [`lay_out`] at the reference zoom, where `build` and `wrap` already are.
+fn at_reference(
+    fonts: &eframe::egui::epaint::text::Fonts,
     style: FontStyle,
     wrap: f32,
     build: impl Fn(f32, f32) -> LayoutJob,
 ) -> std::sync::Arc<eframe::egui::Galley> {
     use opencalc_core::document::TextOverflow;
     if style.wrap || style.overflow != TextOverflow::Shrink {
-        return painter.layout_job(build(1.0, wrap));
+        return fonts.layout_job(build(1.0, wrap));
     }
     // Glyph widths do not scale exactly with the size (they are rounded to whole pixels), so
     // one proportional step can leave the line a little too wide: step again until it fits.
     let mut scale = 1.0_f32;
-    let mut galley = painter.layout_job(build(scale, f32::INFINITY));
+    let mut galley = fonts.layout_job(build(scale, f32::INFINITY));
     for _ in 0..6 {
         let width = galley.size().x;
         if width <= wrap {
@@ -34,14 +62,14 @@ pub fn lay_out(
             break;
         }
         scale = (scale * wrap / width * 0.97).max(MIN_SHRINK);
-        galley = painter.layout_job(build(scale, f32::INFINITY));
+        galley = fonts.layout_job(build(scale, f32::INFINITY));
     }
     if galley.size().x <= wrap {
         return galley;
     }
     let mut job = build(scale, wrap);
     job.wrap.overflow_character = Some('…');
-    painter.layout_job(job)
+    fonts.layout_job(job)
 }
 
 /// egui's name for where lines sit.
@@ -331,6 +359,67 @@ mod tests {
             assert_eq!(j.sections[0].format.font_id.size, 24.0 * zoom);
             assert_eq!(j.sections[0].format.color, Color32::WHITE);
             assert_eq!(j.sections[1].format.font_id.size, 13.0 * zoom);
+        }
+    }
+
+    #[test]
+    fn a_line_that_is_cut_shrunk_or_ends_in_an_ellipsis_looks_the_same_at_every_zoom() {
+        use eframe::egui::epaint::text::Fonts;
+        use opencalc_core::document::{TextAlign, TextOverflow};
+        let text = "Project: Extension to the plant room, second floor";
+        // (letters, and where each is, in page units)
+        let shape = |fonts: &Fonts, style: FontStyle, zoom: f32| {
+            let g = lay_out_in(fonts, style, zoom, 180.0 * zoom, |s, w| {
+                job_runs(
+                    text,
+                    style,
+                    &[],
+                    13.0 * zoom * s,
+                    zoom * s,
+                    Color32::BLACK,
+                    w,
+                )
+            });
+            let row = &g.rows[0];
+            let letters: String = row.glyphs.iter().map(|g| g.chr).collect();
+            let at: Vec<f32> = row.glyphs.iter().map(|g| g.pos.x / zoom).collect();
+            (g.rows.len(), letters, at, g.size().y / zoom)
+        };
+        for ppp in [1.0, 1.5] {
+            let fonts = Fonts::new(ppp, 8192, crate::fonts::definitions());
+            for overflow in [
+                TextOverflow::Cut,
+                TextOverflow::Ellipsis,
+                TextOverflow::Shrink,
+            ] {
+                for align in [TextAlign::Left, TextAlign::Centre] {
+                    let style = FontStyle {
+                        wrap: false,
+                        overflow,
+                        align,
+                        ..FontStyle::default()
+                    };
+                    let first = shape(&fonts, style, 1.0);
+                    assert_eq!(first.0, 1, "one line");
+                    if overflow == TextOverflow::Ellipsis {
+                        assert!(first.1.ends_with('…'), "{}", first.1);
+                    }
+                    for zoom in (0..30).map(|i| 0.5 + i as f32 * 0.0731) {
+                        let here = shape(&fonts, style, zoom);
+                        let at = format!("{overflow:?} {align:?} zoom {zoom} at {ppp}");
+                        assert_eq!(here.1, first.1, "{at}");
+                        for (a, b) in here.2.iter().zip(&first.2) {
+                            // Each letter is snapped to this zoom's pixels and to 100 %'s.
+                            let px = 0.51 / (zoom * ppp) + 0.51 / ppp;
+                            assert!((a - b).abs() <= px, "{a} against {b}, {at}");
+                        }
+                        assert!(
+                            (here.3 - first.3).abs() <= 0.51 / (zoom * ppp) + 0.51 / ppp,
+                            "{at}"
+                        );
+                    }
+                }
+            }
         }
     }
 

@@ -45,7 +45,7 @@ pub fn axes(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCm
         ui.add_space(LABEL_W + 4.0);
         let pop = Id::new(("plot-scales", id.0));
         let tip = "Where the axes start and end, and logarithmic scales";
-        kit::popover(ui, theme, pop, icons::RULER, "Limits", tip, |ui| {
+        kit::popover(ui, theme, pop, icons::LIMITS, "Limits", tip, |ui| {
             scales(ui, state, theme, out);
         });
     });

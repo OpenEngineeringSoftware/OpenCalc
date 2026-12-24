@@ -233,6 +233,7 @@ impl AppState {
             page: self.page,
             in_master: sheet.is_some_and(|s| s.master_view.is_some()),
             selected: crate::panels::ribbon_host::selected_kind(self),
+            picture_empty: crate::panels::ribbon_host::picture::selected_is_empty(self),
         }
     }
 
@@ -251,6 +252,7 @@ impl AppState {
         .into_iter()
         .filter_map(|(on, command)| on.then_some(command))
         .chain(self.unit_system_command())
+        .chain(crate::panels::ribbon_host::table::typing(self).then_some(CommandId::TableEditCells))
         .chain(self.notation_commands())
         .chain(self.render.then_some(CommandId::ViewRender))
         .chain(Some(match self.palette {

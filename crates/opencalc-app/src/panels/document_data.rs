@@ -1,7 +1,7 @@
 //! The Document data window: the named text that describes the document (project number,
 //! revision, who checked it). Each piece is a labelled box; whatever is typed shows wherever
 //! text says `{name}`, such as the banner and footer of a page master, and in data boxes.
-//! Opened from Worksheet > Document data, and from a data box's tab. Every change is an
+//! Opened from Page > Document data, and from a data box's tab. Every change is an
 //! edit, so it undoes; typing in one box is one undo step.
 
 use eframe::egui::{self, Context, Id, RichText, TextEdit, Ui};

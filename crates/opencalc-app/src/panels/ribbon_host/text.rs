@@ -41,7 +41,7 @@ pub fn font(
                 cmds.push(command);
             }
         }
-        colour(ui, state, theme, &target, out);
+        colour(ui, theme, &target, out);
     });
     let applies = if target.marked {
         "To the marked characters"
@@ -84,27 +84,16 @@ fn size(ui: &mut Ui, theme: &Theme, target: &TextTarget, out: &mut Vec<CanvasCmd
     }
 }
 
-/// The colour of the marked characters (or all the text). "Default" is the normal text
+/// The colour of the marked characters (or all the text). "Automatic" is the normal text
 /// colour.
-fn colour(
-    ui: &mut Ui,
-    state: &AppState,
-    theme: &Theme,
-    target: &TextTarget,
-    out: &mut Vec<CanvasCmd>,
-) {
-    let normal = state.theme.text.to_array();
+fn colour(ui: &mut Ui, theme: &Theme, target: &TextTarget, out: &mut Vec<CanvasCmd>) {
+    // Text with no colour of its own is drawn in the page's ink, whatever the window theme.
+    let normal = crate::theme::Theme::paper().text.to_array();
     let id = egui::Id::new(("text-colour", target.id.0));
     let width = ui.available_width();
-    let picked = kit::colour(
-        ui,
-        theme,
-        id,
-        target.runs_colour(),
-        normal,
-        "Default",
-        width,
-    );
+    // No colour of its own is the normal text colour: the well shows it, not "none".
+    let current = target.runs_colour().or(Some(Colour::Auto));
+    let picked = kit::colour(ui, theme, id, current, normal, "", width);
     if let Some(p) = picked {
         let colour = p.colour.filter(|c| *c != Colour::Auto);
         out.push(CanvasCmd::Edit(Edit::SetRuns {
@@ -131,9 +120,12 @@ pub fn value(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasC
     let units = sheet.doc.unit_system();
     let defaults = crate::app::formatting::defaults(state);
     let mut chosen = None;
-    kit::note(ui, theme, "A calculated value");
-    kit::row(ui, |ui| {
-        kit::dropdown(ui, theme, "text-value", "Insert value...", |ui| {
+    let tip = "Put a calculated value or document data into the text, as {name}. It shows the \
+               value wherever the text is shown or printed. Written {name:2} sets the decimals \
+               and {name:kW} the unit.";
+    let id = egui::Id::new(("text-value", target.id.0));
+    kit::large_menu(ui, theme, id, (icons::FIELD, "Insert value", tip), |ui| {
+        {
             // Document data first, then the page, then what the calculation defines.
             for p in sheet.doc.properties() {
                 let shown = if p.value.is_empty() {
@@ -168,12 +160,8 @@ pub fn value(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasC
                     chosen = Some((*name).clone());
                 }
             }
-        })
-        .on_hover_text(
-            "Written {name} in the text. {name:2} sets the decimals and {name:kW} the unit.",
-        );
+        }
     });
-    kit::note(ui, theme, "Written {name} in the text");
     if let Some(name) = chosen {
         insert_value(sheet, target.id, &name, out);
     }

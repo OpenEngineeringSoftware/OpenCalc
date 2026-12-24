@@ -202,7 +202,7 @@ pub fn button(
     let face = current.map(|c| c.resolve(auto));
     // The same size, well and border as a drop-down beside it: a swatch and a chevron.
     // The height of the controls around it: a panel row, or a ribbon row.
-    let width = ui.available_width().clamp(56.0, 160.0);
+    let width = ui.available_width().clamp(56.0, 240.0);
     let (rect, resp) = ui.allocate_exact_size(
         Vec2::new(width, ui.spacing().interact_size.y),
         Sense::click(),
@@ -303,7 +303,8 @@ pub fn button(
             ) {
                 chosen(Some(Colour::Auto));
             }
-            if bar(ui, none_label, None, current.is_none(), theme) {
+            // An empty label: the choice has no "none" (text always has a colour).
+            if !none_label.is_empty() && bar(ui, none_label, None, current.is_none(), theme) {
                 chosen(None);
             }
             let c = current.map_or(auto, |c| c.resolve(auto));

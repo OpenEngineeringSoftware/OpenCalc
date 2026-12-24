@@ -7,6 +7,7 @@
 mod grid;
 mod names;
 mod program;
+pub mod scale;
 mod shapes;
 mod source;
 

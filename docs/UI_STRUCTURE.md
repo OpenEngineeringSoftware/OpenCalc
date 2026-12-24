@@ -21,7 +21,7 @@ pane to see what is wrong with it.
 
 | Surface | Holds | Never holds |
 |---|---|---|
-| **Ribbon**, ordinary tabs | Commands and settings by task: Home, Insert, Draw, Page, Worksheet, View, Help | Lists to browse |
+| **Ribbon**, ordinary tabs | Commands and settings by task: Home, Insert, Draw, Calculate, Page, View, Help | Lists to browse |
 | **Ribbon**, contextual tab | Every setting of the selected kind of block (Math, Text, Shape, Plot, Table, Picture, Data box), and Master while a page master is edited | Settings of other things |
 | **Page** | Direct work: select, move, resize, type in place (math, text, table cells, data boxes), double-click master content to edit its master, the right-click menu | Anything with no ribbon equivalent |
 | **Left pane** (Navigate) | Pages (pictures, jump to a page), Find, Functions | Settings |
@@ -33,7 +33,7 @@ pane to see what is wrong with it.
 ## 3. Rules
 
 1. **Ribbon first.** A setting is added to the ribbon. If it belongs to a kind of block, it goes
-   on that kind's contextual tab; if it belongs to the worksheet, on Page or Worksheet.
+   on that kind's contextual tab; if it belongs to the worksheet, on Calculate or Page.
 2. **One home per setting.** A setting has one control. A command may also appear in the
    right-click menu and on a contextual tab when the selection needs it close at hand (the
    draw-order commands on the Shape tab), but each command sits on one ordinary tab at most.
@@ -73,8 +73,8 @@ pane to see what is wrong with it.
 |---|---|
 | Properties panel, Element tab (per kind) | That kind's contextual tab |
 | Properties panel, Worksheet tab: paper, orientation, margins, background | Page tab |
-| Worksheet tab: unit system, default notation and decimals | Worksheet tab (the ribbon tab that was Units) |
-| Worksheet tab: document data form | Worksheet > Document data (a dialog) |
+| Worksheet tab: unit system, default notation and decimals | Calculate tab (the ribbon tab that was Units, then Worksheet) |
+| Worksheet tab: document data form | Page > Document data (a dialog) |
 | Properties panel, Problems tab | The right pane, which shows nothing else |
 | Pages pane: master for this page, the list of masters | Page tab, Master group; the Master tab while one is edited |
 | Format tab (bold, decimals, border) | The Text and Math tabs |

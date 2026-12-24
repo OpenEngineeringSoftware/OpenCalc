@@ -27,6 +27,8 @@ mod text_block;
 /// Draws the ribbon's custom columns for the worksheet in view.
 pub struct Host<'a> {
     pub state: &'a AppState,
+    /// For the ribbon commands a group shows among its controls (enabled, lit, tooltip).
+    pub registry: &'a crate::commands::Registry,
     pub cmds: &'a mut Vec<CommandId>,
     pub out: &'a mut Vec<CanvasCmd>,
 }
@@ -38,8 +40,9 @@ impl ControlHost for Host<'_> {
             return;
         }
         match which {
-            Custom::MathResult => math::result(ui, state, theme, out),
+            Custom::MathResult => math::result(ui, state, theme, self.cmds, out),
             Custom::WorksheetResults => math::worksheet(ui, state, theme, out),
+            Custom::WorksheetUnits => math::units(ui, state, theme, self.registry, self.cmds),
             Custom::TextFont => text::font(ui, state, theme, self.cmds, out),
             Custom::TextParagraph => text_block::paragraph(ui, state, theme, out),
             Custom::TextBlock => text_block::block(ui, state, theme, out),
@@ -59,7 +62,7 @@ impl ControlHost for Host<'_> {
             Custom::DataBoxLabel => data_box::label(ui, state, theme, out),
             Custom::PageSetup => page::setup(ui, state, theme, self.cmds),
             Custom::PageBackground => page::background(ui, state, theme, out),
-            Custom::PageMaster => page::master(ui, state, theme, out),
+            Custom::PageMaster => page::master(ui, state, theme, self.registry, (self.cmds, out)),
             Custom::MasterName => page::master_name(ui, state, theme, out),
         }
     }

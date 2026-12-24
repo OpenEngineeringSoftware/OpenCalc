@@ -123,7 +123,7 @@ pub fn data(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCm
     });
 }
 
-/// Which series; its values; its name in the legend.
+/// Which series (with its own axis and x values in a popover); its values; its legend name.
 pub fn series(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCmd>) {
     let Some((id, spec)) = selected_plot(state) else {
         return;
@@ -132,7 +132,9 @@ pub fn series(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
     let k = current(ui, id, spec);
     let name = |n: usize| format!("{} {}", if polar { "Radius" } else { "Series" }, n + 1);
     kit::row(ui, |ui| {
-        let width = ui.available_width() - 2.0 * (kit::ROW_H + 4.0);
+        // After the list: add, remove and (not polar) the popover for the series' own axis.
+        let popover = if polar { 0.0 } else { kit::ROW_H + 14.0 + 4.0 };
+        let width = ui.available_width() - 2.0 * (kit::ROW_H + 4.0) - popover;
         let mut chosen = k;
         ui.allocate_ui(egui::vec2(width, kit::ROW_H), |ui| {
             kit::dropdown(ui, theme, ("plot-series-pick", id.0), &name(k), |ui| {
@@ -166,6 +168,9 @@ pub fn series(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
             send(out, id, spec.clone().without_series(k));
             set_current(ui, id, k.saturating_sub(1));
         }
+        if !polar {
+            own_axis(ui, theme, out, id, spec, k);
+        }
     });
     let Some(values) = spec.series.get(k) else {
         return;
@@ -196,8 +201,8 @@ pub fn series(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<Canvas
     });
 }
 
-/// How the chosen series is drawn: lines or markers, which marker, its colour, and which
-/// axis it is measured on.
+/// How the chosen series is drawn: lines or markers, which marker, and its colour. (The
+/// axis it is measured on is in the Series group's popover.)
 pub fn style(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasCmd>) {
     let Some((id, spec)) = selected_plot(state) else {
         return;
@@ -255,43 +260,29 @@ pub fn style(ui: &mut Ui, state: &AppState, theme: &Theme, out: &mut Vec<CanvasC
     let colours: Vec<Option<u8>> = std::iter::once(None)
         .chain((0..PALETTE_SIZE).map(Some))
         .collect();
-    let polar = spec.options.kind == PlotKind::Polar;
-    kit::row(ui, |ui| {
-        kit::caption(ui, theme, "Colour", LABEL_W);
-        let width = if polar {
-            ui.available_width()
-        } else {
-            ui.available_width() - 56.0
-        };
-        let picked = ui
-            .allocate_ui(egui::vec2(width, kit::ROW_H), |ui| {
-                kit::choose(
-                    ui,
-                    theme,
-                    ("plot-colour", id.0),
-                    style.colour,
-                    &colours,
-                    &|c| match c {
-                        None => "Automatic".to_owned(),
-                        Some(n) => format!("\u{25a0} {}", n + 1),
-                    },
-                )
-            })
-            .inner;
-        if let Some(colour) = picked {
-            send(
-                out,
-                id,
-                restyle(SeriesStyle {
-                    colour,
-                    ..style.clone()
-                }),
-            );
-        }
-        if !polar {
-            own_axis(ui, theme, out, id, spec, k);
-        }
+    let picked = kit::labelled(ui, theme, "Colour", LABEL_W, |ui| {
+        kit::choose(
+            ui,
+            theme,
+            ("plot-colour", id.0),
+            style.colour,
+            &colours,
+            &|c| match c {
+                None => "Automatic".to_owned(),
+                Some(n) => format!("\u{25a0} {}", n + 1),
+            },
+        )
     });
+    if let Some(colour) = picked {
+        send(
+            out,
+            id,
+            restyle(SeriesStyle {
+                colour,
+                ..style.clone()
+            }),
+        );
+    }
 }
 
 /// Which y axis series `k` is measured on, and its own x values: a popover, as both are

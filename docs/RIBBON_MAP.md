@@ -1,6 +1,7 @@
 # Ribbon map
 
-Status: **built (ribbon first, 2026-11-16).** The ribbon holds every command and every setting;
+Status: **built (ribbon first, 2026-11-16; tabs rearranged after `RIBBON_REVIEW.md`,
+2026-11-17).** The ribbon holds every command and every setting;
 which surface holds what, and why, is in `UI_STRUCTURE.md`. This replaces the 2026-11-12 layout,
 in which the ribbon held commands only and every setting of a selected block was in a
 Properties side panel.
@@ -11,20 +12,25 @@ other product's ribbon. The ribbon is data in `ribbon/defs.rs` and `ribbon/defs/
 ## Rules
 
 1. **One task per ordinary tab.** A tab answers "what am I doing": everyday editing,
-   inserting, drawing, laying out the printed page, setting up the worksheet as a calculation,
-   or changing the view.
+   inserting, drawing, calculating and checking, laying out the printed page, or changing the
+   view.
 2. **One contextual tab per kind of block.** It shows only while that kind is selected, holds
    everything that kind has, and the ribbon switches to it (`UI_STRUCTURE.md` rule 3). Its
    title is in the accent colour, after the ordinary tabs.
-3. **A command sits on one ordinary tab at most.** (A test checks it.) A contextual tab may
-   repeat one the selection needs close at hand (the draw order on the Shape tab, Functions on
-   the Math tab); the right-click menu repeats commands too.
+3. **A command sits on one ordinary tab at most.** (A test checks it.) The one exception:
+   Insert lists every kind of block, so it repeats Math region and Text region from Home. A
+   contextual tab may repeat one the selection needs close at hand (the draw order on the Shape
+   tab, Functions on the Math tab); the right-click menu repeats commands too.
 4. **No near-empty ordinary tab.** Every ordinary tab but Help holds at least four controls in
    at least two groups (a test checks it).
 5. **Large buttons for the main action of a group**, small stacked rows for the rest. Settings
    with a value (a list, a field, a colour, a number) are **hosted controls** (`Column::Custom`):
    at most three rows of one small-button height, so the ribbon never grows (a test checks
-   every tab, contextual ones with their kind selected).
+   every tab, contextual ones with their kind selected). A hosted group may show ribbon
+   commands among its controls (`kit::command`: same look, enablement and tooltip). A row
+   holds a control or a live readout ("3 rows, 2 columns"), never a sentence that explains:
+   explanations go in tooltips. On/off options are checkboxes; lit buttons are for formatting
+   toggles (bold, alignment) and panes.
 6. **No form in the ribbon.** A setting that needs several fields together is a dialog opened
    from a button (Document data, Units). A rare setting goes in a popover from a small button
    (a plot's axis limits and log scales, a series' own x values).
@@ -39,50 +45,46 @@ other product's ribbon. The ribbon is data in `ribbon/defs.rs` and `ribbon/defs/
 | **Home** | Clipboard | Paste (large), Cut, Copy, Duplicate |
 | | Regions | Math region (large), Text region (large) |
 | | Edit | Find, Replace, Select all |
-| | Region | Delete, Lock, Tag |
-| | Calculate | Recalculate all (large), Automatic calculation (toggle) |
-| | Check | Run checks (large; opens the Problems pane), Next, Previous |
-| **Insert** | Data | Matrix, Range, Table (large) |
-| | Objects | Plot, Picture, Area, Data box (large) |
-| | Programming | Solve block, Program (large) |
-| | Functions | Insert function (large, opens the Functions list) |
-| **Draw** | Shapes | Rectangle, Ellipse, Line, Triangle, Diamond, Polygon (large; pick one, then drag on the page) |
+| | Arrange | Align horizontally, Align vertically, Separate regions; Lock, Tag, Delete |
+| **Insert** | Regions | Math region, Text region (large; as on Home) |
+| | Data | Matrix, Range, Table (large) |
+| | Objects | Plot, Picture, Data box, Area (large) |
+| | Calculation | Solve block, Program, Functions (large; Functions opens the Functions list) |
+| **Draw** | Shapes | Rectangle, Ellipse, Line, Triangle, Diamond, Polygon (a 2 x 3 grid; pick one, then drag on the page) |
 | | Order | Bring to front, Bring forward, Send backward, Send to back |
-| | Align | Align horizontally, Align vertically, Separate regions |
+| **Calculate** | Calculation | Recalculate (large), Automatic calculation (toggle) |
+| | Check | Run checks (large; opens the Problems pane), Next problem, Previous problem |
+| | Units | System (SI, USCS, CGS), Define unit, Manage units |
+| | Results | The worksheet's default notation and decimals |
 | **Page** | Page setup | Size, Orientation, Margins |
 | | Background | Pattern, Paper colour, Print the background |
-| | Pages | Add Page (large), Move Page Up, Move Page Down, Remove Page |
-| | Master | The master of the page in view, Edit master (large; makes one if the page has none), New master, Use on all pages |
-| **Worksheet** | Unit system | SI, USCS, CGS (split button) |
-| | Results | The worksheet's default notation and decimals |
-| | Custom units | Define unit, Manage units |
-| | Document | Document data (large; the window that names and fills in project, revision, checked by) |
-| **View** | Zoom | In, Out, Fit, 100% |
-| | Mode | Print view (toggle: Draft or Print view; also in the status bar) |
-| | Show | Grid, Snap, Labels, Warnings, References |
-| | Panes | Navigation pane, Problems pane, Reset layout (large) |
+| | Pages | Add page (large), Move page up, Move page down, Remove page |
+| | Master | The master of the page in view, New master, Use on all pages; Edit master (large; makes one if the page has none) |
+| | Document | Document data (large; the window that names and fills in project, revision, checked by, which the masters' title blocks show) |
+| **View** | Zoom | Zoom in, Zoom out; Fit, 100% |
+| | Show | Checkboxes: Print view (also in the status bar), Grid, Snap; Labels, Warnings, References |
+| | Panes | Navigation pane, Problems pane (large), Reset layout |
 | **Help** | Help | Shortcuts, About (User guide returns when it is written) |
 
 ## Contextual tabs
 
 | Tab (shows while) | Group | Contents |
 |---|---|---|
-| **Math** (one or more math regions) | Result | Notation and Decimals (each "Worksheet (…)" or its own), Same as worksheet; More decimals, Fewer decimals |
-| | Unit | The unit the result is shown in: Automatic, then the units of its kind |
+| **Math** (one or more math regions) | Result | Notation and Decimals (each "Worksheet (…)" or its own), Unit ("Automatic (kN)" or a unit of its kind); More decimals, Fewer decimals |
 | | Symbols | Greek letters (large, opens a flyout; while typing) |
 | | Functions | Insert function |
-| | Region | Border |
+| | Region | Border, Lock, Tag |
 | **Text** (one text region) | Font | Size; Bold, Italic, Underline, Colour (on the marked characters, else all the text) |
-| | Paragraph | Align left, centre, right; top, middle, bottom (with a set height); Wrap text; what a long line does |
-| | Region | Fill, Set height and the height; Border |
-| | Insert | Insert value: document data, page fields, calculated values, written `{name}` |
+| | Paragraph | Align left, centre, right; Wrap text; what a long line does |
+| | Region | Fill; Height (a number, with Auto lit while it is as tall as the text); Vertical: top, middle, bottom (with a set height); Border |
+| | Field | Insert value (large menu): document data, page fields, calculated values, written `{name}` |
 | **Shape** (one shape) | Shape | Kind; Corners (a polygon's Sides) |
 | | Style | Fill, Outline and line width, Line (solid, dashed, dotted) |
 | | Arrows | Start and End heads (lines only) |
 | | Order | The draw order, as on Draw |
 | **Plot** (one plot) | Plot | Type, Title, x values (angles for polar) |
-| | Series | Which series, add, remove; its values; its legend name |
-| | Series style | Draw (line, markers, ...), Marker, Colour; a popover with the axis it is measured on and its own x values |
+| | Series | Which series, add, remove, a popover with the axis it is measured on and its own x values; its values; its legend name |
+| | Series style | Draw (line, markers, ...), Marker, Colour |
 | | Axes | x and y captions; Limits popover (limits, right axis caption, log scales) |
 | | Show | Grid, Legend, Explore (the larger plot view) |
 | **Table** (one table) | Table | Name; its size |
